@@ -47,36 +47,36 @@ const generateWorkerTest = async (workerId) => {
         throw new AppError("Worker not found", 404);
     }
 
-    const selectedServices = worker.services || [];
-    if (selectedServices.length === 0) {
-        throw new AppError("No services selected. Please complete profile registration first.", 400);
+    const selectedSkills = worker.skills || [];
+    if (selectedSkills.length === 0) {
+        throw new AppError("No skills selected. Please complete profile registration and select your skills first.", 400);
     }
 
-    const serviceIds = selectedServices.map(s => (s._id || s).toString());
-    const S = serviceIds.length;
+    const skillIds = selectedSkills.map(s => (s._id || s).toString());
+    const S = skillIds.length;
 
-    // 1. Fetch questions for all services
-    const serviceQuestions = {};
-    for (const serviceId of serviceIds) {
-        let questions = await questionRepository.findQuestionsByServiceId(serviceId);
+    // 1. Fetch questions for all skills
+    const skillQuestions = {};
+    for (const skillId of skillIds) {
+        let questions = await questionRepository.findQuestionsBySkillId(skillId);
         // Shuffle the questions for random selection
-        serviceQuestions[serviceId] = questions.sort(() => Math.random() - 0.5);
+        skillQuestions[skillId] = questions.sort(() => Math.random() - 0.5);
     }
 
     // 2. Determine target allocations
-    const baseCount = Math.floor(16 / S);
-    let remainder = 16 % S;
-    const allocations = serviceIds.map((serviceId, index) => {
+    const baseCount = Math.floor(20 / S);
+    let remainder = 20 % S;
+    const allocations = skillIds.map((skillId, index) => {
         const target = baseCount + (index < remainder ? 1 : 0);
-        return { serviceId, target };
+        return { skillId, target };
     });
 
     const selectedQuestions = [];
     const extraPool = [];
 
-    // 3. Initial pass: allocate up to target for each service
+    // 3. Initial pass: allocate up to target for each skill
     for (const alloc of allocations) {
-        const questions = serviceQuestions[alloc.serviceId] || [];
+        const questions = skillQuestions[alloc.skillId] || [];
         const initialSelections = questions.slice(0, alloc.target);
         selectedQuestions.push(...initialSelections);
 
@@ -84,10 +84,10 @@ const generateWorkerTest = async (workerId) => {
         extraPool.push(...extras);
     }
 
-    // 4. Second pass: if less than 16, fill remainder from extra pool
-    if (selectedQuestions.length < 16 && extraPool.length > 0) {
+    // 4. Second pass: if less than 20, fill remainder from extra pool
+    if (selectedQuestions.length < 20 && extraPool.length > 0) {
         const shuffledExtras = extraPool.sort(() => Math.random() - 0.5);
-        const needed = 16 - selectedQuestions.length;
+        const needed = 20 - selectedQuestions.length;
         const additional = shuffledExtras.slice(0, needed);
         selectedQuestions.push(...additional);
     }

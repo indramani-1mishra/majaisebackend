@@ -51,6 +51,12 @@ const createWorkerSchema = Joi.object({
     upiId: Joi.string().allow("").optional(),
     scanner: Joi.string().allow("").optional(),
 
+    // Onboarding Upgrades
+    alternativeNumber: Joi.string().allow("").optional(),
+    experience: Joi.number().min(0).optional(),
+    skills: Joi.array().items(Joi.string()).optional(),
+    applyingFor: Joi.string().valid("GDA", "NURSE", "OTHERS").optional(),
+
     // 🎯 Tracking Status
     test: Joi.boolean().optional(),
     testMark: Joi.number().optional(),
@@ -107,6 +113,12 @@ const updateWorkerSchema = Joi.object({
     upiId: Joi.string().allow("").optional(),
     scanner: Joi.string().allow("").optional(),
 
+    // Onboarding Upgrades
+    alternativeNumber: Joi.string().allow("").optional(),
+    experience: Joi.number().min(0).optional(),
+    skills: Joi.array().items(Joi.string()).optional(),
+    applyingFor: Joi.string().valid("GDA", "NURSE", "OTHERS").optional(),
+
     // 🎯 Tracking Status
     test: Joi.boolean().optional(),
     testMark: Joi.number().optional(),
@@ -126,7 +138,11 @@ const completeWorkerSelfRegistrationSchema = Joi.object({
     city: Joi.string().optional(),
     prefer_city: Joi.string().allow("").optional(),
     Religion: Joi.string().allow("").optional(),
-    services: Joi.array().items(Joi.string()).optional()
+    services: Joi.array().items(Joi.string()).optional(),
+    alternativeNumber: Joi.string().allow("").optional(),
+    experience: Joi.number().min(0).optional(),
+    skills: Joi.array().items(Joi.string()).optional(),
+    applyingFor: Joi.string().valid("GDA", "NURSE", "OTHERS").optional()
 });
 
 module.exports = {

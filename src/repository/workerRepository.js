@@ -1,12 +1,13 @@
 const Worker = require("../modals/workerModel");
 const Service = require("../modals/serviceModel");
+const Skill = require("../modals/skillModel");
 
 
 
 const createWorker = async (data) => {
     const worker = new Worker(data);
     const savedWorker = await worker.save();
-    return await savedWorker.populate({ path: 'services', model: Service });
+    return await savedWorker.populate([{ path: 'services', model: Service }, { path: 'skills', model: Skill }]);
 };
 
 
@@ -19,7 +20,7 @@ const findWorkerByPhone = async (phone) => {
 };
 
 const findWorkerById = async (id) => {
-    return await Worker.findById(id).populate({ path: 'services', model: Service });
+    return await Worker.findById(id).populate([{ path: 'services', model: Service }, { path: 'skills', model: Skill }]);
 };
 
 const calculateTotalMinutes = (time) => {
@@ -151,7 +152,7 @@ const updateWorker = async (id, data) => {
         id,
         { $set: data },
         { returnDocument: 'after', runValidators: true }
-    ).populate({ path: 'services', model: Service });
+    ).populate([{ path: 'services', model: Service }, { path: 'skills', model: Skill }]);
 };
 
 
@@ -176,7 +177,7 @@ const getAllWorkers = async (query = {}) => {
     }
 
     return await Worker.find(filter)
-        .populate({ path: 'services', model: Service })
+        .populate([{ path: 'services', model: Service }, { path: 'skills', model: Skill }])
         .populate({ path: 'adminId', select: 'name' })
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
@@ -186,7 +187,7 @@ const getAllWorkers = async (query = {}) => {
 
 
 const getWorkerById = async (id) => {
-    const worker = await Worker.findById(id).populate({ path: 'services', model: Service });
+    const worker = await Worker.findById(id).populate([{ path: 'services', model: Service }, { path: 'skills', model: Skill }]);
     if (!worker) throw new Error("Worker not found");
     return worker;
 };
@@ -209,6 +210,7 @@ const findWorkerByRefreshToken = async (refreshToken) => {
 
 const workerPopulateOptions = [
     { path: "services", model: Service },
+    { path: "skills", model: Skill },
     { path: "adminId", select: "name email" },
 ];
 

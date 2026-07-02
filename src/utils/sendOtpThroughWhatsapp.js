@@ -12,7 +12,7 @@ const sendOtpThroughWhatsapp = async (phone, otp) => {
 
     const url = `https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`;
 
-    console.log(`[WhatsApp] Attempting to send OTP to: ${cleanPhone}`);
+    console.log(`[WhatsApp] Attempting to send OTP to: ${cleanPhone} (OTP: ${otp})`);
 
     try {
         const payload = {

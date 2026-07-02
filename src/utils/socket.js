@@ -39,13 +39,109 @@ module.exports = {
                 }
             });
 
-            socket.on("joinjobRoom", (jobCardId) => {
+            // Client/Worker joins the room for a specific jobCard
+            socket.on("joinjobRoom", (jobCardId, ack) => {
                 if (jobCardId) {
-                    socket.join("job" + jobCardId.toString());
-                    console.log(`jobcard room : job${jobCardId}`);
+                    socket.join("job" + jobCardId);
+                    console.log(`🚪 Client joined job room: job${jobCardId}`);
+                    if (typeof ack === "function") {
+                        ack({ success: true, message: `Joined room job${jobCardId}` });
+                    }
+                } else {
+                    if (typeof ack === "function") {
+                        ack({ success: false, message: "jobCardId is required" });
+                    }
                 }
-            })
+            });
 
+            // Update tracking status
+            socket.on("update_tracking_status", async (data, ack) => {
+                try {
+                    const { jobCardId, workerId, status } = data;
+                    if (!jobCardId || !workerId || !status) {
+                        throw new Error("Missing required fields: jobCardId, workerId, status");
+                    }
+                    const jobcartService = require("../services/jobcartservice");
+                    
+                    const updatedJobCard = await jobcartService.updateTrackingStatusService(jobCardId, workerId, status);
+                    
+                    const room = "job" + jobCardId;
+                    const ioInstance = module.exports.getIo();
+                    ioInstance.to(room).emit("tracking_update", {
+                        ontimeTrackingstatus: updatedJobCard.ontimeTrackingstatus,
+                        message: `Tracking status updated to ${status}`
+                    });
+                    
+                    if (typeof ack === "function") {
+                        ack({ success: true, data: updatedJobCard });
+                    }
+                } catch (error) {
+                    console.error("Error in update_tracking_status socket:", error.message);
+                    if (typeof ack === "function") {
+                        ack({ success: false, message: error.message });
+                    }
+                }
+            });
+
+            // Request OTP
+            socket.on("request_otp", async (data, ack) => {
+                try {
+                    const { jobCardId, workerId, serviceType, type } = data;
+                    if (!jobCardId || !workerId) {
+                        throw new Error("Missing required fields: jobCardId, workerId");
+                    }
+                    const attendenceWorkerService = require("../services/AttendenceWorker");
+                    const response = await attendenceWorkerService.requestAttendanceOtpService({
+                        jobCardId,
+                        workerId,
+                        serviceType,
+                        type
+                    });
+                    if (typeof ack === "function") {
+                        ack(response);
+                    }
+                } catch (error) {
+                    console.error("Error in request_otp socket:", error.message);
+                    if (typeof ack === "function") {
+                        ack({ success: false, message: error.message });
+                    }
+                }
+            });
+
+            // Verify OTP / Complete job
+            socket.on("verify_otp", async (data, ack) => {
+                try {
+                    const { jobCardId, workerId, otp, type, serviceType } = data;
+                    if (!jobCardId || !workerId || !otp) {
+                        throw new Error("Missing required fields: jobCardId, workerId, otp");
+                    }
+                    const attendenceWorkerService = require("../services/AttendenceWorker");
+                    const response = await attendenceWorkerService.verifyAttendanceOtpService({
+                        jobCardId,
+                        workerId,
+                        otp,
+                        type,
+                        serviceType
+                    });
+                    
+                    // Broadcast tracking update to job room
+                    const room = "job" + jobCardId;
+                    const ioInstance = module.exports.getIo();
+                    ioInstance.to(room).emit("tracking_update", {
+                        ontimeTrackingstatus: "jobcompleted",
+                        message: "Service completed and verified"
+                    });
+                    
+                    if (typeof ack === "function") {
+                        ack(response);
+                    }
+                } catch (error) {
+                    console.error("Error in verify_otp socket:", error.message);
+                    if (typeof ack === "function") {
+                        ack({ success: false, message: error.message });
+                    }
+                }
+            });
 
             // Admin joins admin room (Requires verification)
             socket.on("join_admin", (tokenFromClient) => {
