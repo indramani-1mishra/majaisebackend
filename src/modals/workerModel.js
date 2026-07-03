@@ -107,7 +107,23 @@ const workerSchema = new mongoose.Schema({
     accountHolderName: { type: String, default: "" },
     upiId: { type: String, default: "" },
     scanner: { type: String, default: "" },
-    skills: [String],
+    alternativeNumber: {
+        type: String,
+        default: ""
+    },
+    experience: {
+        type: Number,
+        default: 0 // in months
+    },
+    skills: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Skill"
+    }],
+    applyingFor: {
+        type: String,
+        enum: ["GDA", "NURSE", "OTHERS"],
+        default: "OTHERS"
+    },
     createdBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Admin"

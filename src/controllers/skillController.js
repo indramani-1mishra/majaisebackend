@@ -1,0 +1,101 @@
+const skillService = require("../services/skillService");
+
+const createSkillController = async (req, res) => {
+    try {
+        const skill = await skillService.createSkill(req.body);
+        return res.status(201).json({
+            success: true,
+            message: "Skill created successfully",
+            data: skill
+        });
+    } catch (error) {
+        const statusCode = error.statusCode || 400;
+        return res.status(statusCode).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+const getSkillsController = async (req, res) => {
+    try {
+        const filter = {};
+        if (req.query.category) {
+            filter.category = req.query.category;
+        }
+        if (req.query.isActive !== undefined) {
+            filter.isActive = req.query.isActive === "true";
+        }
+        const skills = await skillService.getAllSkills(filter);
+        return res.status(200).json({
+            success: true,
+            data: skills
+        });
+    } catch (error) {
+        const statusCode = error.statusCode || 500;
+        return res.status(statusCode).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+const getSkillByIdController = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const skill = await skillService.getSkillById(id);
+        return res.status(200).json({
+            success: true,
+            data: skill
+        });
+    } catch (error) {
+        const statusCode = error.statusCode || 400;
+        return res.status(statusCode).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+const updateSkillController = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const skill = await skillService.updateSkill(id, req.body);
+        return res.status(200).json({
+            success: true,
+            message: "Skill updated successfully",
+            data: skill
+        });
+    } catch (error) {
+        const statusCode = error.statusCode || 400;
+        return res.status(statusCode).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+const deleteSkillController = async (req, res) => {
+    try {
+        const { id } = req.params;
+        await skillService.deleteSkill(id);
+        return res.status(200).json({
+            success: true,
+            message: "Skill deleted successfully"
+        });
+    } catch (error) {
+        const statusCode = error.statusCode || 400;
+        return res.status(statusCode).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+module.exports = {
+    createSkillController,
+    getSkillsController,
+    getSkillByIdController,
+    updateSkillController,
+    deleteSkillController
+};

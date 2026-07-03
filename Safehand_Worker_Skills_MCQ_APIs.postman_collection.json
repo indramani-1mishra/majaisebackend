@@ -1,0 +1,612 @@
+{
+  "info": {
+    "name": "Safehand — Worker Skills Onboarding & MCQ Test Collection",
+    "description": "Comprehensive Postman collection detailing the updated worker registration flow, the new Skill management APIs, and the skill-based MCQ testing system.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://api.safehandlifecare.com",
+      "type": "string"
+    },
+    {
+      "key": "worker_phone",
+      "value": "9876543210",
+      "type": "string"
+    },
+    {
+      "key": "worker_id",
+      "value": "REPLACE_WITH_WORKER_ID",
+      "type": "string"
+    },
+    {
+      "key": "skill_id",
+      "value": "REPLACE_WITH_SKILL_ID",
+      "type": "string"
+    },
+    {
+      "key": "question_id",
+      "value": "REPLACE_WITH_QUESTION_ID",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "🔐 1. Worker Auth",
+      "item": [
+        {
+          "name": "1. Send OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{worker_phone}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/worker-auth/send-otp",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "worker-auth",
+                "send-otp"
+              ]
+            },
+            "description": "Starts login or signup. If the phone is new, auto-creates a draft worker record."
+          }
+        },
+        {
+          "name": "2. Verify OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{worker_phone}}\",\n  \"otp\": \"123456\",\n  \"fcmToken\": \"device_token_abc123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/worker-auth/verify-otp",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "worker-auth",
+                "verify-otp"
+              ]
+            },
+            "description": "Verifies the OTP code. On success, sets 'workerAccessToken' and 'workerRefreshToken' HTTP-only cookies and returns worker profile details."
+          }
+        },
+        {
+          "name": "3. Resend OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{worker_phone}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/worker-auth/resend-otp",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "worker-auth",
+                "resend-otp"
+              ]
+            }
+          }
+        },
+        {
+          "name": "4. Refresh Token",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/worker-auth/refresh-token",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "worker-auth",
+                "refresh-token"
+              ]
+            },
+            "description": "Uses 'workerRefreshToken' cookie to issue new tokens and returns updated status flags."
+          }
+        },
+        {
+          "name": "5. Logout",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/api/worker-auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "worker-auth",
+                "logout"
+              ]
+            },
+            "description": "Clears authentication cookies and updates worker online status."
+          }
+        }
+      ]
+    },
+    {
+      "name": "👷 2. Worker Self-Onboarding",
+      "item": [
+        {
+          "name": "6. Complete Registration Profile (UPDATED)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Raman Kumar\",\n  \"email\": \"raman@example.com\",\n  \"age\": 26,\n  \"gender\": \"male\",\n  \"city\": \"Noida\",\n  \"prefer_city\": \"Greater Noida\",\n  \"Religion\": \"Hindu\",\n  \"alternativeNumber\": \"9876543210\",\n  \"experience\": 24,\n  \"applyingFor\": \"GDA\",\n  \"skills\": [\"{{skill_id}}\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/workers/complete-registration",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "workers",
+                "complete-registration"
+              ]
+            },
+            "description": "Requires workerAccessToken cookie. Submits worker profile details, including the new onboarding fields (alternativeNumber, experience, skills array, and applyingFor)."
+          }
+        },
+        {
+          "name": "7. Upload Documents",
+          "request": {
+            "method": "PUT",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "documents",
+                  "type": "file",
+                  "src": [],
+                  "description": "Select front/back of Aadhar Card, PAN Card, and certificates"
+                },
+                {
+                  "key": "documentNames",
+                  "value": "[\"Aadhar Card Front\",\"Aadhar Card Back\"]",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/workers/documents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "workers",
+                "documents"
+              ]
+            },
+            "description": "Requires workerAccessToken cookie. Uploads identity and credential files. Sets documentsUpload: true."
+          }
+        },
+        {
+          "name": "8. Update Bank Details",
+          "request": {
+            "method": "PUT",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "bankName",
+                  "value": "HDFC Bank",
+                  "type": "text"
+                },
+                {
+                  "key": "accountNumber",
+                  "value": "50100012345678",
+                  "type": "text"
+                },
+                {
+                  "key": "ifscCode",
+                  "value": "HDFC0000123",
+                  "type": "text"
+                },
+                {
+                  "key": "accountHolderName",
+                  "value": "Raman Kumar",
+                  "type": "text"
+                },
+                {
+                  "key": "upiId",
+                  "value": "raman@okhdfcbank",
+                  "type": "text"
+                },
+                {
+                  "key": "scanner",
+                  "type": "file",
+                  "src": [],
+                  "description": "Optional QR Code image file"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/workers/bank-details",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "workers",
+                "bank-details"
+              ]
+            },
+            "description": "Requires workerAccessToken cookie. Submits bank details and QR scanner code. Sets bankDetails: true."
+          }
+        }
+      ]
+    },
+    {
+      "name": "📝 3. MCQ Test Paper (Worker)",
+      "item": [
+        {
+          "name": "9. Get Worker Test Questions (UPDATED)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/questions/worker-test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "worker-test"
+              ]
+            },
+            "description": "Requires workerAccessToken cookie. Generates exactly 16 MCQ questions selected randomly and evenly from the worker's selected skills. All correct answers are stripped out."
+          }
+        },
+        {
+          "name": "10. Submit Test Answers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    { \"questionId\": \"REPLACE_WITH_QUESTION_ID_1\", \"selectedOptionIndex\": 0 },\n    { \"questionId\": \"REPLACE_WITH_QUESTION_ID_2\", \"selectedOptionIndex\": 2 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/questions/submit-test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "submit-test"
+              ]
+            },
+            "description": "Requires workerAccessToken cookie. Submits answers, grades, and sets test: true, testMark, and testResult (pass/fail) on the worker profile."
+          }
+        }
+      ]
+    },
+    {
+      "name": "🛠️ 4. Admin — Skills Management (NEW)",
+      "item": [
+        {
+          "name": "Create Skill",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Patient Hygiene\",\n  \"category\": \"GDA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/skills",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "skills"
+              ]
+            },
+            "description": "Requires adminToken cookie. Creates a new skill under category GDA, NURSE, or OTHERS."
+          }
+        },
+        {
+          "name": "Get All Skills",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/skills?category=GDA",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "skills"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "GDA"
+                }
+              ]
+            },
+            "description": "Can filter by category (GDA, NURSE, OTHERS)."
+          }
+        },
+        {
+          "name": "Update Skill",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Advanced Patient Hygiene\",\n  \"isActive\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/skills/{{skill_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "skills",
+                "{{skill_id}}"
+              ]
+            },
+            "description": "Requires adminToken cookie. Updates the skill name, category, or active status."
+          }
+        },
+        {
+          "name": "Delete Skill",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/api/skills/{{skill_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "skills",
+                "{{skill_id}}"
+              ]
+            },
+            "description": "Requires adminToken cookie. Deletes a skill."
+          }
+        }
+      ]
+    },
+    {
+      "name": "📝 5. Admin — Questions Management (UPDATED)",
+      "item": [
+        {
+          "name": "Create Skill Question",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionText\": \"What is the ideal angle for feeding a patient in Fowler's position?\",\n  \"options\": [\n    \"15 degrees\",\n    \"30-45 degrees\",\n    \"60-90 degrees\",\n    \"Flat on back\"\n  ],\n  \"correctOptionIndex\": 1,\n  \"skillId\": \"{{skill_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/questions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "questions"
+              ]
+            },
+            "description": "Requires adminToken cookie. Creates an MCQ question linked to a Skill."
+          }
+        },
+        {
+          "name": "Get All Questions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/questions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "questions"
+              ]
+            },
+            "description": "Requires adminToken cookie. Fetches all questions."
+          }
+        },
+        {
+          "name": "Update Question",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionText\": \"Updated question content?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/questions/{{question_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{question_id}}"
+              ]
+            },
+            "description": "Requires adminToken cookie. Updates question contents."
+          }
+        },
+        {
+          "name": "Delete Question",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/api/questions/{{question_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "questions",
+                "{{question_id}}"
+              ]
+            },
+            "description": "Requires adminToken cookie. Deletes a question."
+          }
+        }
+      ]
+    },
+    {
+      "name": "👑 6. Admin — Worker Approval",
+      "item": [
+        {
+          "name": "Admin Approve & Verify Worker",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vcallVerification\": true,\n  \"fullWorkerApproved\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/workers/admin-approve/{{worker_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "workers",
+                "admin-approve",
+                "{{worker_id}}"
+              ]
+            },
+            "description": "Requires adminToken cookie. Admin approves the worker after completing video verification and checking profiles."
+          }
+        }
+      ]
+    }
+  ]
+}

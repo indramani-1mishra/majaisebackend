@@ -25,13 +25,18 @@ const deleteQuestion = async (id) => {
     return await Question.findByIdAndDelete(id);
 };
 
+const findQuestionsBySkillId = async (skillId) => {
+    return await Question.find({ skillId, isActive: true });
+};
+
 const getAllQuestions = async (filter = {}) => {
-    return await Question.find(filter).populate("serviceId", "name");
+    return await Question.find(filter).populate("serviceId", "name").populate("skillId", "name");
 };
 
 module.exports = {
     createQuestion,
     findQuestionsByServiceId,
+    findQuestionsBySkillId,
     findQuestionById,
     updateQuestion,
     deleteQuestion,

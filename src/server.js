@@ -71,6 +71,7 @@ const locationRoutes = require('./routes/locationRoutes');
 const jobPostRoutes = require('./routes/jobPostRoutes');
 const appVersionRoutes = require('./routes/appVersionRoutes');
 const questionRoutes = require('./routes/questionRoutes');
+const skillRoutes = require('./routes/skillRoutes');
 
 // API Routing setup
 app.use('/api/services', serviceRoutes);
@@ -103,6 +104,7 @@ app.use('/api/location', locationRoutes);
 app.use('/api/jobposts', jobPostRoutes);
 app.use('/api/app', appVersionRoutes);
 app.use('/api/questions', questionRoutes);
+app.use('/api/skills', skillRoutes);
 
 
 
