@@ -53,7 +53,7 @@ module.exports = {
                     const cookieHeader = socket.handshake.headers.cookie;
                     const cookies = parseCookies(cookieHeader);
                     const token = tokenFromClient || cookies.adminToken || socket.handshake.query?.adminToken;
-                    
+
                     if (!token) {
                         console.log("Unauthorized: join_admin failed - No token found");
                         socket.emit("auth_error", { message: "Unauthorized: No token found" });

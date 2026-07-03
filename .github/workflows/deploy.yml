@@ -1,0 +1,41 @@
+name: Deploy Backend to EC2
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    name: Deploy to EC2
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v4
+
+      - name: Execute remote SSH commands
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          script: |
+            # Navigate to the backend directory
+            cd ~/safehandbackend
+            
+            # Pull the latest changes from the main branch
+            git pull origin main
+            
+            # Install production dependencies
+            npm install --omit=dev
+            
+            # Restart backend using PM2 (highly recommended for production Node.js apps)
+            if command -v pm2 >/dev/null 2>&1; then
+              pm2 restart safehand-backend || pm2 start src/server.js --name "safehand-backend"
+            else
+              echo "WARNING: PM2 is not installed on the EC2 server."
+              echo "It is highly recommended to run production Node.js apps under a process manager like PM2."
+              echo "To install PM2 on your EC2 instance, run: npm install -g pm2"
+            fi
