@@ -164,7 +164,7 @@ const generateWorkerPdfTemplate = (jobcart, worker, client) => {
                 </div>
                 <div class="info-item">
                     <label>Assigned Date</label>
-                    <span>${jobcart.assignedDate ? new Date(jobcart.assignedDate).toLocaleDateString() : 'N/A'}</span>
+                    <span>${jobcart.assignedDate ? new Date(jobcart.assignedDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric' }) : 'N/A'}</span>
                 </div>
                 <div class="info-item full-width">
                     <label>Special Instructions</label>

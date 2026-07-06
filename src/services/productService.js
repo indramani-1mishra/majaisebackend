@@ -1,33 +1,84 @@
-const Product = require("../modals/Product");
+const productRepo = require("../repository/productrepo");
+const AppError = require("../utils/AppError");
+const { createProductSchema, updateProductSchema } = require("../validations/productValidation");
 
 const createProduct = async (data) => {
-    return await Product.create(data);
+    // Map legacy 'price' to 'basePrice' if only 'price' is supplied
+    if (data.price !== undefined && data.basePrice === undefined) {
+        data.basePrice = data.price;
+    }
+
+    const { error, value } = createProductSchema.validate(data);
+    if (error) {
+        throw new AppError(error.details[0].message, 400);
+    }
+
+    // Ensure image is converted to an array of strings as required by the schema
+    if (value.image && !Array.isArray(value.image)) {
+        value.image = [value.image];
+    }
+
+    return await productRepo.createProduct(value);
 };
 
-const getAllProducts = async () => {
-    return await Product.find().populate({
-        path: "subCategoryId",
-        populate: { path: "categoryId" }
-    }).sort({ createdAt: -1 });
+const getAllProducts = async (options) => {
+    return await productRepo.getAllProducts(options);
 };
 
-const getProductsBySubCategory = async (subCategoryId) => {
-    return await Product.find({ subCategoryId }).sort({ createdAt: -1 });
+const getProductsBySubCategory = async (subCategoryId, options) => {
+    if (!subCategoryId) {
+        throw new AppError("subCategoryId is required", 400);
+    }
+    return await productRepo.getProductsBySubCategory(subCategoryId, options);
 };
 
 const getProductById = async (id) => {
-    return await Product.findById(id).populate({
-        path: "subCategoryId",
-        populate: { path: "categoryId" }
-    });
+    if (!id) {
+        throw new AppError("Product ID is required", 400);
+    }
+    const product = await productRepo.getProductById(id);
+    if (!product) {
+        throw new AppError("Product not found", 404);
+    }
+    return product;
 };
 
 const updateProduct = async (id, data) => {
-    return await Product.findByIdAndUpdate(id, data, { new: true });
+    if (!id) {
+        throw new AppError("Product ID is required", 400);
+    }
+
+    // Map legacy 'price' to 'basePrice' if only 'price' is supplied
+    if (data.price !== undefined && data.basePrice === undefined) {
+        data.basePrice = data.price;
+    }
+
+    const { error, value } = updateProductSchema.validate(data);
+    if (error) {
+        throw new AppError(error.details[0].message, 400);
+    }
+
+    // Ensure image is converted to an array of strings as required by the schema
+    if (value.image && !Array.isArray(value.image)) {
+        value.image = [value.image];
+    }
+
+    const product = await productRepo.updateProduct(id, value);
+    if (!product) {
+        throw new AppError("Product not found", 404);
+    }
+    return product;
 };
 
 const deleteProduct = async (id) => {
-    return await Product.findByIdAndDelete(id);
+    if (!id) {
+        throw new AppError("Product ID is required", 400);
+    }
+    const product = await productRepo.deleteProduct(id);
+    if (!product) {
+        throw new AppError("Product not found", 404);
+    }
+    return product;
 };
 
 module.exports = {

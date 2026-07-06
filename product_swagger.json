@@ -1,0 +1,635 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "SafeHand Product, Category, and Subcategory API",
+    "version": "1.0.0",
+    "description": "API documentation for managing Product Categories, Product Subcategories, and Products in SafeHand. You can import this JSON file directly into Postman."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local Development Server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Product Categories",
+      "description": "Operations on product categories"
+    },
+    {
+      "name": "Product Subcategories",
+      "description": "Operations on product subcategories"
+    },
+    {
+      "name": "Products",
+      "description": "Operations on products"
+    }
+  ],
+  "paths": {
+    "/api/product-categories/all": {
+      "get": {
+        "tags": ["Product Categories"],
+        "summary": "Get all product categories",
+        "responses": {
+          "200": {
+            "description": "List of all categories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/ProductCategory" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/product-categories/create": {
+      "post": {
+        "tags": ["Product Categories"],
+        "summary": "Create a new product category (Admin)",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "example": "Wellness & Health" },
+                  "image": { "type": "string", "format": "binary", "description": "Category banner image file" }
+                },
+                "required": ["name", "image"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Category created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string", "example": "Category created" },
+                    "data": { "$ref": "#/components/schemas/ProductCategory" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/product-categories/update/{id}": {
+      "patch": {
+        "tags": ["Product Categories"],
+        "summary": "Update an existing category (Admin)",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Category ID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "example": "Wellness & Health" },
+                  "image": { "type": "string", "format": "binary" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Category updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string", "example": "Category updated" },
+                    "data": { "$ref": "#/components/schemas/ProductCategory" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/product-categories/delete/{id}": {
+      "delete": {
+        "tags": ["Product Categories"],
+        "summary": "Delete a product category (Admin)",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Category ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Category deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string", "example": "Category deleted" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/product-subcategories/all": {
+      "get": {
+        "tags": ["Product Subcategories"],
+        "summary": "Get all product subcategories",
+        "responses": {
+          "200": {
+            "description": "List of all subcategories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/ProductSubCategory" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/product-subcategories/by-category/{categoryId}": {
+      "get": {
+        "tags": ["Product Subcategories"],
+        "summary": "Get product subcategories by Category ID",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Category ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of subcategories in the category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/ProductSubCategory" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/product-subcategories/create": {
+      "post": {
+        "tags": ["Product Subcategories"],
+        "summary": "Create a new product subcategory (Admin)",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "categoryId": { "type": "string", "example": "65abcdf12345678901234567", "description": "Parent category ID" },
+                  "name": { "type": "string", "example": "Health Supplements" },
+                  "description": { "type": "string", "example": "Vitamins, protein powders, and healthcare supplements" },
+                  "image": { "type": "string", "format": "binary", "description": "Subcategory banner image file" }
+                },
+                "required": ["categoryId", "name", "image"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Subcategory created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string", "example": "SubCategory created" },
+                    "data": { "$ref": "#/components/schemas/ProductSubCategory" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/product-subcategories/update/{id}": {
+      "patch": {
+        "tags": ["Product Subcategories"],
+        "summary": "Update an existing subcategory (Admin)",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Subcategory ID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "categoryId": { "type": "string", "example": "65abcdf12345678901234567" },
+                  "name": { "type": "string", "example": "Health Supplements" },
+                  "description": { "type": "string", "example": "Updated subcategory description" },
+                  "image": { "type": "string", "format": "binary" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Subcategory updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string", "example": "Subcategory updated" },
+                    "data": { "$ref": "#/components/schemas/ProductSubCategory" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/product-subcategories/delete/{id}": {
+      "delete": {
+        "tags": ["Product Subcategories"],
+        "summary": "Delete a product subcategory (Admin)",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Subcategory ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Subcategory deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string", "example": "Subcategory deleted" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/all": {
+      "get": {
+        "tags": ["Products"],
+        "summary": "Get all products with optional filters, search, and pagination",
+        "parameters": [
+          { "name": "page", "in": "query", "required": false, "schema": { "type": "integer" }, "description": "Page number for pagination" },
+          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer" }, "description": "Number of items per page" },
+          { "name": "search", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Search product name" },
+          { "name": "sortBy", "in": "query", "required": false, "schema": { "type": "string", "default": "createdAt" }, "description": "Field to sort by (e.g., basePrice, rating, createdAt)" },
+          { "name": "sortOrder", "in": "query", "required": false, "schema": { "type": "integer", "enum": [1, -1], "default": -1 }, "description": "Sort order: 1 for Ascending, -1 for Descending" }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of products",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Product" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/by-subcategory/{subCategoryId}": {
+      "get": {
+        "tags": ["Products"],
+        "summary": "Get products by Sub-Category ID with optional pagination",
+        "parameters": [
+          { "name": "subCategoryId", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Subcategory ID" },
+          { "name": "page", "in": "query", "required": false, "schema": { "type": "integer" } },
+          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer" } },
+          { "name": "sortBy", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "sortOrder", "in": "query", "required": false, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of products in the subcategory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Product" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/{id}": {
+      "get": {
+        "tags": ["Products"],
+        "summary": "Get single product by ID",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "data": { "$ref": "#/components/schemas/Product" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/create": {
+      "post": {
+        "tags": ["Products"],
+        "summary": "Create a new product (Admin)",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subCategoryId": { "type": "string", "example": "65abcde12345678901234567" },
+                  "name": { "type": "string", "example": "Multivitamin Tablets" },
+                  "description": { "type": "string", "example": "Daily dietary supplement with essential vitamins and minerals" },
+                  "basePrice": { "type": "number", "example": 499 },
+                  "discount": { "type": "number", "example": 10, "description": "Discount in percent" },
+                  "discountPrice": { "type": "number", "example": 449 },
+                  "size": { "type": "string", "example": "60 Tablets" },
+                  "howtouse": { "type": "string", "example": "Take 1 tablet daily after meals with water." },
+                  "availableQuantity": { "type": "integer", "example": 150 },
+                  "image": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "binary" },
+                    "description": "Product images (Max 5 files)"
+                  },
+                  "isBestSeller": { "type": "boolean", "example": false },
+                  "isNewArrival": { "type": "boolean", "example": true },
+                  "isFeatured": { "type": "boolean", "example": false }
+                },
+                "required": ["subCategoryId", "name", "basePrice", "image"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Product created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string", "example": "Product created" },
+                    "data": { "$ref": "#/components/schemas/Product" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/update/{id}": {
+      "patch": {
+        "tags": ["Products"],
+        "summary": "Update an existing product (Admin)",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subCategoryId": { "type": "string", "example": "65abcde12345678901234567" },
+                  "name": { "type": "string", "example": "Multivitamin Tablets" },
+                  "description": { "type": "string" },
+                  "basePrice": { "type": "number", "example": 499 },
+                  "discount": { "type": "number", "example": 15 },
+                  "discountPrice": { "type": "number", "example": 424 },
+                  "size": { "type": "string", "example": "90 Tablets" },
+                  "howtouse": { "type": "string" },
+                  "availableQuantity": { "type": "integer", "example": 100 },
+                  "image": {
+                    "type": "array",
+                    "items": { "type": "string", "format": "binary" },
+                    "description": "Updated product images (Max 5 files)"
+                  },
+                  "isBestSeller": { "type": "boolean" },
+                  "isNewArrival": { "type": "boolean" },
+                  "isFeatured": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Product updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string", "example": "Product updated" },
+                    "data": { "$ref": "#/components/schemas/Product" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/delete/{id}": {
+      "delete": {
+        "tags": ["Products"],
+        "summary": "Delete a product (Admin)",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string", "example": "Product deleted" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "ProductCategory": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string", "example": "65abcdf12345678901234567" },
+          "name": { "type": "string", "example": "Wellness & Health" },
+          "image": { "type": "string", "example": "https://s3.bucket/category.png" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ProductSubCategory": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string", "example": "65abcdf12345678901234568" },
+          "categoryId": { "type": "string", "example": "65abcdf12345678901234567" },
+          "name": { "type": "string", "example": "Health Supplements" },
+          "description": { "type": "string", "example": "Vitamins, protein powders, and healthcare supplements" },
+          "image": { "type": "string", "example": "https://s3.bucket/subcategory.png" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Product": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string", "example": "65abcde12345678901234569" },
+          "subCategoryId": { "type": "string", "example": "65abcdf12345678901234568" },
+          "name": { "type": "string", "example": "Multivitamin Tablets" },
+          "description": { "type": "string", "example": "Daily dietary supplement with essential vitamins and minerals" },
+          "basePrice": { "type": "number", "example": 499 },
+          "discount": { "type": "number", "example": 10 },
+          "discountPrice": { "type": "number", "example": 449 },
+          "size": { "type": "string", "example": "60 Tablets" },
+          "howtouse": { "type": "string", "example": "Take 1 tablet daily after meals with water." },
+          "availableQuantity": { "type": "integer", "example": 150 },
+          "image": {
+            "type": "array",
+            "items": { "type": "string", "example": "https://s3.bucket/product1.png" }
+          },
+          "isBestSeller": { "type": "boolean", "example": false },
+          "isNewArrival": { "type": "boolean", "example": true },
+          "isFeatured": { "type": "boolean", "example": false },
+          "rating": { "type": "number", "example": 4.5 },
+          "reviewCount": { "type": "integer", "example": 20 },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}

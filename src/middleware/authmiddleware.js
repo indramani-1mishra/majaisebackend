@@ -46,23 +46,32 @@ const workerAuthMiddleware = async (req, res, next) => {
 }
 
 const allowAnyAuth = (req, res, next) => {
-    const token = req.cookies.adminToken;
-    const workerToken = req.cookies.workerAccessToken;
+    const token = req.cookies?.adminToken;
+    const workerToken = req.cookies?.workerAccessToken;
     console.log("token", token);
     console.log("workerToken", workerToken);
+
     if (token) {
-        const decoded = jwt.verify(token, JWT_SECRET);
-        req.admin = decoded;
-        return next();
+        try {
+            const decoded = jwt.verify(token, JWT_SECRET);
+            req.admin = decoded;
+            return next();
+        } catch (err) {
+            console.log("adminToken verification failed in allowAnyAuth:", err.message);
+        }
     }
+
     if (workerToken) {
-        const decoded = jwt.verify(workerToken, JWT_SECRET);
-        req.worker = decoded;
-
-        return next();
+        try {
+            const decoded = jwt.verify(workerToken, JWT_SECRET);
+            req.worker = decoded;
+            return next();
+        } catch (err) {
+            console.log("workerToken verification failed in allowAnyAuth:", err.message);
+        }
     }
 
-    return res.status(403).json({ message: "Unauthorized" });
+    return res.status(401).json({ message: "Unauthorized" });
 };
 
 const clientAuthMiddleware = async (req, res, next) => {

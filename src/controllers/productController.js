@@ -2,15 +2,26 @@ const productService = require("../services/productService");
 
 const createProductController = async (req, res) => {
     try {
-        const { subCategoryId, name, description, price, availableQuantity } = req.body;
-        if (!subCategoryId || !name || !price) return res.status(400).json({ success: false, message: "subCategoryId, name, and price are required" });
-        if (!req.file) return res.status(400).json({ success: false, message: "Image is required" });
 
-        const image = req.file.location || req.file.path;
-        const product = await productService.createProduct({ 
-            subCategoryId, name, description, price, availableQuantity, image 
+        const { subCategoryId, name } = req.body;
+
+        if (!subCategoryId || !name) {
+            return res.status(400).json({ success: false, message: "subCategoryId, name, and price are required" });
+        }
+
+        // Multer upload.array stores files in req.files
+        const files = req.files || [];
+        if (files.length === 0) {
+            return res.status(400).json({ success: false, message: "At least one image is required" });
+        }
+
+        const images = files.map(file => file.location || file.path);
+
+        const product = await productService.createProduct({
+            ...req.body,
+            image: images
         });
-        
+
         res.status(201).json({ success: true, message: "Product created", data: product });
     } catch (error) {
         res.status(400).json({ success: false, message: error.message });
@@ -19,7 +30,7 @@ const createProductController = async (req, res) => {
 
 const getAllProductsController = async (req, res) => {
     try {
-        const products = await productService.getAllProducts();
+        const products = await productService.getAllProducts(req.query);
         res.status(200).json({ success: true, data: products });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
@@ -29,7 +40,7 @@ const getAllProductsController = async (req, res) => {
 const getProductsBySubCategoryController = async (req, res) => {
     try {
         const { subCategoryId } = req.params;
-        const products = await productService.getProductsBySubCategory(subCategoryId);
+        const products = await productService.getProductsBySubCategory(subCategoryId, req.query);
         res.status(200).json({ success: true, data: products });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
@@ -51,8 +62,10 @@ const updateProductController = async (req, res) => {
     try {
         const { id } = req.params;
         const updateData = { ...req.body };
-        if (req.file) {
-            updateData.image = req.file.location || req.file.path;
+
+        // Handle image updates (multiple files)
+        if (req.files && req.files.length > 0) {
+            updateData.image = req.files.map(file => file.location || file.path);
         }
 
         const updatedProduct = await productService.updateProduct(id, updateData);

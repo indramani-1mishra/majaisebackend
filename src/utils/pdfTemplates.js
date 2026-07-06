@@ -12,7 +12,7 @@ try {
 }
 
 const safeValue = (value, fallback = '') => (value === undefined || value === null ? fallback : value);
-const formatDate = (value) => value ? new Date(value).toLocaleDateString() : '';
+const formatDate = (value) => value ? new Date(value).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
 const formatCurrency = (value) => (value !== undefined && value !== null && value !== '' ? `₹${value}` : '');
 const renderInfoItem = (label, value, extraStyle = '') => {
     if (value === undefined || value === null || value === '') return '';
@@ -267,7 +267,7 @@ const generateAdminPdfTemplate = (jobcart, worker, mode = 'assignment') => {
         <div class="content-wrapper">
             <div class="admin-header">
                 <div class="admin-title">${adminTitle}</div>
-                <div style="font-size: 11px; color: #64748b">${adminSubtitle}${jobId ? ` Job ID: ${jobId}` : ''} | Date: ${new Date().toLocaleString()}</div>
+                <div style="font-size: 11px; color: #64748b">${adminSubtitle}${jobId ? ` Job ID: ${jobId}` : ''} | Date: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</div>
             </div>
 
             <div class="grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">

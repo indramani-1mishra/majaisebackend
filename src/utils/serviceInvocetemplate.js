@@ -22,7 +22,7 @@ const generateServiceInvoiceTemplate = (paymentdetails) => {
 
     } = paymentdetails;
 
-    const formatDate = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+    const formatDate = (d) => d ? new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric' }) : '—';
     const formatCurrency = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
     const capitalize = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : '—';
 
