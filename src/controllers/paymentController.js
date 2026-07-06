@@ -1,0 +1,385 @@
+const PaymentTransaction = require("../modals/PaymentTransaction");
+const ProductOrder = require("../modals/ProductOrder");
+const ClientPayment = require("../modals/clientPayment");
+const serverConfig = require("../config/serverConfig");
+const paymentCrypto = require("../utils/paymentCrypto");
+
+// Initiate payment transaction
+const initiatePayment = async (req, res) => {
+    try {
+        const { amount, referenceType, referenceId, userId, billingName, billingTel, billingEmail, billingAddress, billingCity, billingState, billingZip } = req.body;
+
+        if (!amount || !referenceType || !referenceId || !userId) {
+            return res.status(400).json({
+                success: false,
+                message: "Missing required fields: amount, referenceType, referenceId, and userId are mandatory."
+            });
+        }
+
+        const { KOTAK_MERCHANT_ID, KOTAK_ACCESS_CODE, KOTAK_WORKING_KEY, KOTAK_BASE_URL } = serverConfig;
+
+        if (!KOTAK_MERCHANT_ID || !KOTAK_ACCESS_CODE || !KOTAK_WORKING_KEY) {
+            return res.status(500).json({
+                success: false,
+                message: "Kotak payment gateway configuration is missing on the server."
+            });
+        }
+
+        // Generate unique Order ID
+        const orderId = `ORD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+        // Create transaction in database
+        const transaction = await PaymentTransaction.create({
+            orderId,
+            userId,
+            referenceType,
+            referenceId,
+            amount,
+            status: "pending"
+        });
+
+        // Setup dynamic callback URLs based on current host
+        const protocol = req.protocol;
+        const host = req.get("host");
+        const successUrl = `${protocol}://${host}/api/payments/success`;
+        const cancelUrl = `${protocol}://${host}/api/payments/cancel`;
+
+        // Build CCAvenue query parameter string
+        let billingParams = "";
+        if (billingName) billingParams += `&billing_name=${encodeURIComponent(billingName)}`;
+        if (billingTel) billingParams += `&billing_tel=${encodeURIComponent(billingTel)}`;
+        if (billingEmail) billingParams += `&billing_email=${encodeURIComponent(billingEmail)}`;
+        if (billingAddress) billingParams += `&billing_address=${encodeURIComponent(billingAddress)}`;
+        if (billingCity) billingParams += `&billing_city=${encodeURIComponent(billingCity)}`;
+        if (billingState) billingParams += `&billing_state=${encodeURIComponent(billingState)}`;
+        if (billingZip) billingParams += `&billing_zip=${encodeURIComponent(billingZip)}`;
+
+        const plainTextRequest = `merchant_id=${KOTAK_MERCHANT_ID}&order_id=${orderId}&amount=${amount}&currency=INR&redirect_url=${encodeURIComponent(successUrl)}&cancel_url=${encodeURIComponent(cancelUrl)}&language=EN${billingParams}`;
+
+        // Encrypt payload
+        const encRequest = paymentCrypto.encrypt(plainTextRequest, KOTAK_WORKING_KEY);
+        const actionUrl = `${KOTAK_BASE_URL}/transaction/transaction.do?command=initiateTransaction`;
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                orderId,
+                paymentUrl: actionUrl,
+                encRequest,
+                accessCode: KOTAK_ACCESS_CODE,
+                transaction
+            }
+        });
+
+    } catch (error) {
+        console.error("Error in initiatePayment controller:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+// Common callback handler to decrypt and update database transaction
+const processCallback = async (req, KOTAK_WORKING_KEY) => {
+    const encResp = req.body.encResp;
+    if (!encResp) {
+        throw new Error("No encrypted response payload received from gateway.");
+    }
+
+    // Decrypt response
+    const decryptedText = paymentCrypto.decrypt(encResp, KOTAK_WORKING_KEY);
+    const responseParams = paymentCrypto.parseDecryptedString(decryptedText);
+
+    const {
+        order_id: orderId,
+        tracking_id: trackingId,
+        bank_ref_no: bankRefNo,
+        order_status: orderStatus,
+        failure_message: failureMessage,
+        payment_mode: paymentMode,
+        card_name: cardName
+    } = responseParams;
+
+    if (!orderId) {
+        throw new Error("Invalid callback response: missing order_id.");
+    }
+
+    // Find and update transaction record
+    const statusMap = {
+        "Success": "success",
+        "Failure": "failure",
+        "Aborted": "aborted",
+        "Invalid": "invalid"
+    };
+
+    const finalStatus = statusMap[orderStatus] || "invalid";
+
+    const updatedTxn = await PaymentTransaction.findOneAndUpdate(
+        { orderId },
+        {
+            trackingId,
+            bankRefNo,
+            paymentMethod: paymentMode,
+            cardName,
+            status: finalStatus,
+            failureMessage,
+            gatewayResponse: responseParams
+        },
+        { new: true }
+    );
+
+    if (!updatedTxn) {
+        throw new Error(`Transaction record not found for Order ID: ${orderId}`);
+    }
+
+    // Business Logic updates for successful payments
+    if (finalStatus === "success") {
+        if (updatedTxn.referenceType === "ProductOrder") {
+            await ProductOrder.findByIdAndUpdate(updatedTxn.referenceId, {
+                status: "confirmed",
+                paymentId: trackingId || "PAID"
+            });
+        } else if (updatedTxn.referenceType === "JobCard") {
+            // Update corresponding ClientPayment record or create one if needed
+            await ClientPayment.findOneAndUpdate(
+                { jobCardId: updatedTxn.referenceId },
+                { paymentStatus: "paid", paymentMethod: paymentMode?.toLowerCase() || "upi" }
+            );
+        }
+    }
+
+    return updatedTxn;
+};
+
+// Render payment outcome page
+const renderOutcomePage = (res, title, status, orderId, amount, errorMsg = "") => {
+    const isSuccess = status === "success";
+    const statusColor = isSuccess ? "#00c853" : "#d50000";
+    const statusIcon = isSuccess ? "✓" : "✗";
+
+    const html = `
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Payment Status</title>
+        <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+        <style>
+            body {
+                font-family: 'Outfit', sans-serif;
+                margin: 0;
+                padding: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                min-height: 100vh;
+                background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+                color: #f8fafc;
+            }
+            .card {
+                background: rgba(30, 41, 59, 0.7);
+                backdrop-filter: blur(10px);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-radius: 24px;
+                padding: 40px;
+                width: 90%;
+                max-width: 420px;
+                text-align: center;
+                box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            }
+            .icon-circle {
+                width: 80px;
+                height: 80px;
+                background: ${statusColor}22;
+                border: 2px solid ${statusColor};
+                color: ${statusColor};
+                font-size: 40px;
+                font-weight: bold;
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                margin: 0 auto 24px auto;
+                box-shadow: 0 0 20px ${statusColor}33;
+            }
+            h1 {
+                font-size: 28px;
+                margin: 0 0 12px 0;
+                font-weight: 700;
+            }
+            .subtitle {
+                color: #94a3b8;
+                font-size: 16px;
+                margin-bottom: 32px;
+            }
+            .details-box {
+                background: rgba(15, 23, 42, 0.4);
+                border-radius: 16px;
+                padding: 20px;
+                margin-bottom: 32px;
+                text-align: left;
+            }
+            .detail-row {
+                display: flex;
+                justify-content: space-between;
+                margin-bottom: 12px;
+                font-size: 14px;
+            }
+            .detail-row:last-child {
+                margin-bottom: 0;
+            }
+            .label {
+                color: #64748b;
+            }
+            .value {
+                font-weight: 600;
+                color: #e2e8f0;
+            }
+            .error-message {
+                color: #ef4444;
+                font-size: 14px;
+                margin-top: 12px;
+            }
+            .btn {
+                background: linear-gradient(90deg, #3b82f6 0%, #1d4ed8 100%);
+                border: none;
+                color: white;
+                padding: 16px 32px;
+                font-size: 16px;
+                font-weight: 600;
+                border-radius: 12px;
+                cursor: pointer;
+                transition: all 0.3s ease;
+                width: 100%;
+                box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+            }
+            .btn:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+            }
+        </style>
+    </head>
+    <body>
+        <div class="card">
+            <div class="icon-circle">${statusIcon}</div>
+            <h1>${title}</h1>
+            <p class="subtitle">${isSuccess ? "Your payment was processed successfully." : "Your transaction could not be completed."}</p>
+            
+            <div class="details-box">
+                <div class="detail-row">
+                    <span class="label">Order ID</span>
+                    <span class="value">${orderId || "N/A"}</span>
+                </div>
+                <div class="detail-row">
+                    <span class="label">Amount</span>
+                    <span class="value">₹${amount || "0.00"}</span>
+                </div>
+                ${errorMsg ? `<div class="error-message">Reason: ${errorMsg}</div>` : ""}
+            </div>
+            
+            <button class="btn" onclick="returnToApp()">Return to App</button>
+        </div>
+
+        <script>
+            function returnToApp() {
+                // Fire deep link redirection to restore mobile app control context
+                window.location.href = "safehand://payment-callback?status=${status}&orderId=${orderId}";
+            }
+            
+            // Automatically execute deep link after 3 seconds for seamless transition
+            setTimeout(returnToApp, 3000);
+        </script>
+    </body>
+    </html>
+    `;
+    res.setHeader("Content-Type", "text/html");
+    return res.status(isSuccess ? 200 : 400).send(html);
+};
+
+// Success postback redirect endpoint
+const paymentSuccessRedirect = async (req, res) => {
+    try {
+        const { KOTAK_WORKING_KEY } = serverConfig;
+        const transaction = await processCallback(req, KOTAK_WORKING_KEY);
+        
+        return renderOutcomePage(
+            res,
+            "Payment Successful!",
+            transaction.status,
+            transaction.orderId,
+            transaction.amount
+        );
+    } catch (error) {
+        console.error("Error in paymentSuccessRedirect controller:", error.message);
+        return renderOutcomePage(
+            res,
+            "Payment Failed",
+            "failure",
+            "N/A",
+            "0.00",
+            error.message
+        );
+    }
+};
+
+// Cancel postback redirect endpoint
+const paymentCancelRedirect = async (req, res) => {
+    try {
+        const { KOTAK_WORKING_KEY } = serverConfig;
+        const transaction = await processCallback(req, KOTAK_WORKING_KEY);
+        
+        return renderOutcomePage(
+            res,
+            "Payment Cancelled",
+            transaction.status,
+            transaction.orderId,
+            transaction.amount,
+            transaction.failureMessage || "Transaction aborted by user."
+        );
+    } catch (error) {
+        console.error("Error in paymentCancelRedirect controller:", error.message);
+        return renderOutcomePage(
+            res,
+            "Payment Cancelled",
+            "aborted",
+            "N/A",
+            "0.00",
+            error.message
+        );
+    }
+};
+
+// Get current payment transaction details
+const getPaymentStatus = async (req, res) => {
+    try {
+        const { orderId } = req.params;
+        const transaction = await PaymentTransaction.findOne({ orderId }).populate("userId", "name email phone");
+
+        if (!transaction) {
+            return res.status(404).json({
+                success: false,
+                message: `Transaction record not found for Order ID: ${orderId}`
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            data: transaction
+        });
+    } catch (error) {
+        console.error("Error in getPaymentStatus controller:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+module.exports = {
+    initiatePayment,
+    paymentSuccessRedirect,
+    paymentCancelRedirect,
+    getPaymentStatus
+};

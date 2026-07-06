@@ -24,8 +24,13 @@ const EMAIL_USER_ID = process.env.EMAIL_USER_ID;
 const EMAIL_PASSWORD_ID = process.env.EMAIL_PASSWORD_ID;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const FIREBASE_KEY_PATH = process.env.FIREBASE_KEY_PATH;
-
 const WHAT_MESSAGE_SECRET = process.env.WHAT_MESSAGE_SECRET;
+
+const KOTAK_MERCHANT_ID = process.env.KOTAK_MERCHANT_ID;
+const KOTAK_ACCESS_CODE = process.env.KOTAK_ACCESS_CODE;
+const KOTAK_WORKING_KEY = process.env.KOTAK_WORKING_KEY;
+const KOTAK_BASE_URL = process.env.KOTAK_BASE_URL || "https://test.ccavenue.com";
+
 module.exports = {
     PORT,
     MONGO_URL,
@@ -51,6 +56,10 @@ module.exports = {
     GEMINI_API_KEY,
 
     WHAT_MESSAGE_SECRET,
-    FIREBASE_KEY_PATH
+    FIREBASE_KEY_PATH,
 
+    KOTAK_MERCHANT_ID,
+    KOTAK_ACCESS_CODE,
+    KOTAK_WORKING_KEY,
+    KOTAK_BASE_URL
 }

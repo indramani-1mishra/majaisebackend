@@ -43,7 +43,6 @@ const normalizeDateOnly = (value) => {
     const ist = getISTComponents(parsed);
     return new Date(`${ist.year}-${String(ist.month).padStart(2, '0')}-${String(ist.day).padStart(2, '0')}T00:00:00.000+05:30`);
 };
-
 const processCheckoutService = async (userId, checkoutData) => {
     try {
         const {
@@ -55,6 +54,21 @@ const processCheckoutService = async (userId, checkoutData) => {
             servicesData,
             equipmentsData
         } = checkoutData;
+
+        // Secure Verification check of the paymentId from Kotak / CCAvenue
+        if (paymentId && !paymentId.startsWith("pay_razorpay_sim_") && !paymentId.startsWith("pay_direct_")) {
+            const PaymentTransaction = require("../modals/PaymentTransaction");
+            const txn = await PaymentTransaction.findOne({
+                $or: [
+                    { orderId: paymentId },
+                    { trackingId: paymentId }
+                ]
+            });
+
+            if (!txn || txn.status !== "success") {
+                throw new Error("Payment verification failed. No successful transaction found for the provided payment ID.");
+            }
+        }
 
         // 1. Fetch Cart
         const cart = await Cart.findOne({ userId })
