@@ -2,6 +2,27 @@ const jwt = require("jsonwebtoken");
 const { JWT_SECRET } = require("../config/serverConfig");
 
 let io;
+let vcallQueue = [];
+
+function sendQueuePosition(workerId) {
+    const index = vcallQueue.findIndex(item => item.workerId === workerId);
+    if (index !== -1) {
+        io.to(vcallQueue[index].socketId).emit("queue_position_update", {
+            position: index + 1,
+            totalWaiting: vcallQueue.length
+        });
+    }
+}
+
+function broadcastQueueToAdmins() {
+    io.to("admin_room").emit("queue_list_update", vcallQueue.map(item => ({
+        workerId: item.workerId,
+        name: item.name,
+        phone: item.phone,
+        requestedAt: item.requestedAt,
+        socketId: item.socketId
+    })));
+}
 
 function parseCookies(cookieHeader) {
     if (!cookieHeader) return {};
@@ -36,6 +57,152 @@ module.exports = {
                 if (workerId) {
                     socket.join(workerId.toString());
                     console.log(`👷 Worker joined room: ${workerId}`);
+                }
+            });
+
+            // 📞 Video Call Verification System
+
+            // 1. Worker joins the vcall queue
+            socket.on("join_vcall_queue", (data) => {
+                const { workerId, name, phone } = data;
+                if (!workerId) return;
+
+                // Prevent duplicate entries for the same worker
+                vcallQueue = vcallQueue.filter(item => item.workerId !== workerId);
+
+                vcallQueue.push({
+                    workerId,
+                    socketId: socket.id,
+                    name: name || "Unknown Worker",
+                    phone: phone || "",
+                    requestedAt: new Date()
+                });
+
+                console.log(`👷 Worker ${name || workerId} joined vcall verification queue. Queue size: ${vcallQueue.length}`);
+
+                // Send position to this worker
+                sendQueuePosition(workerId);
+
+                // Broadcast updated list to admins
+                broadcastQueueToAdmins();
+            });
+
+            // 2. Admin accepts a worker from the queue
+            socket.on("admin_accept_call", (data) => {
+                const { workerId } = data;
+                const workerEntry = vcallQueue.find(item => item.workerId === workerId);
+                if (!workerEntry) {
+                    socket.emit("error_message", { message: "Worker not found in queue" });
+                    return;
+                }
+
+                // Notify worker that call is accepted
+                io.to(workerEntry.socketId).emit("call_accepted_by_admin", {
+                    adminSocketId: socket.id,
+                    workerId
+                });
+
+                // Notify admin that connection is ready
+                socket.emit("call_ready", {
+                    workerSocketId: workerEntry.socketId,
+                    workerId
+                });
+
+                // Remove worker from the queue
+                vcallQueue = vcallQueue.filter(item => item.workerId !== workerId);
+                
+                // Broadcast updated queue to remaining admins and update positions
+                broadcastQueueToAdmins();
+                vcallQueue.forEach(item => {
+                    sendQueuePosition(item.workerId);
+                });
+            });
+
+            // 3. Admin requests a specific worker to come online / join call
+            socket.on("admin_request_worker_now", (data) => {
+                const { workerId } = data;
+                if (!workerId) return;
+
+                io.to(workerId.toString()).emit("admin_request_vcall_join", {
+                    message: "Admin is requesting you to join video call verification now."
+                });
+                console.log(`✉️ Admin requested worker ${workerId} to join video verification.`);
+            });
+
+            // 4. WebRTC Signaling Relay
+            socket.on("send_sdp_offer", (data) => {
+                const { targetSocketId, sdp } = data;
+                io.to(targetSocketId).emit("receive_sdp_offer", {
+                    fromSocketId: socket.id,
+                    sdp
+                });
+            });
+
+            socket.on("send_sdp_answer", (data) => {
+                const { targetSocketId, sdp } = data;
+                io.to(targetSocketId).emit("receive_sdp_answer", {
+                    fromSocketId: socket.id,
+                    sdp
+                });
+            });
+
+            socket.on("send_ice_candidate", (data) => {
+                const { targetSocketId, candidate } = data;
+                io.to(targetSocketId).emit("receive_ice_candidate", {
+                    fromSocketId: socket.id,
+                    candidate
+                });
+            });
+
+            // 5. Admin control (Mute/Unmute Worker)
+            socket.on("admin_control_worker_audio", (data) => {
+                const { workerSocketId, muteState } = data;
+                io.to(workerSocketId).emit("worker_audio_state_change", {
+                    muteState
+                });
+            });
+
+            // 6. Admin ends the call (and saves verification to database)
+            socket.on("admin_end_call", async (data) => {
+                const { workerSocketId, workerId } = data;
+
+                if (workerSocketId) {
+                    io.to(workerSocketId).emit("call_ended_by_admin", {
+                        message: "The video call verification has been completed by the admin."
+                    });
+                }
+
+                try {
+                    const Worker = require("../modals/workerModel");
+                    const mongoose = require("mongoose");
+                    let targetId = workerId;
+
+                    if (!mongoose.Types.ObjectId.isValid(workerId)) {
+                        const w = await Worker.findOne({ workerId: workerId });
+                        if (w) {
+                            targetId = w._id;
+                        }
+                    }
+
+                    const result = await Worker.findByIdAndUpdate(
+                        targetId,
+                        { vcallVerification: true },
+                        { new: true }
+                    );
+
+                    if (result) {
+                        console.log(`✅ Worker ${workerId} verification status updated to true in database.`);
+                        socket.emit("admin_end_call_success", {
+                            success: true,
+                            workerId,
+                            message: "Worker verification saved successfully."
+                        });
+                    } else {
+                        socket.emit("error_message", { message: "Worker not found in database" });
+                    }
+                } catch (err) {
+                    console.error("❌ Error updating worker verification in socket:", err.message);
+                    socket.emit("error_message", { message: "Failed to update verification status in database" });
                 }
             });
 
@@ -161,6 +328,15 @@ module.exports = {
                         socket.join("admin_room");
                         console.log(` Admin joined room: admin_room (User ID: ${decoded.id || decoded.name})`);
                         socket.emit("auth_success", { message: "Successfully joined admin room" });
+
+                        // Send initial queue to the newly joined admin
+                        socket.emit("queue_list_update", vcallQueue.map(item => ({
+                            workerId: item.workerId,
+                            name: item.name,
+                            phone: item.phone,
+                            requestedAt: item.requestedAt,
+                            socketId: item.socketId
+                        })));
                     } else {
                         console.log("Forbidden: join_admin failed - User role is not admin");
                         socket.emit("auth_error", { message: "Forbidden: Not an admin" });
@@ -172,7 +348,20 @@ module.exports = {
             });
 
             socket.on("disconnect", () => {
-                console.log(" Client Disconnected");
+                console.log(` Client Disconnected: ${socket.id}`);
+
+                // Clean up worker from queue if they disconnected
+                const removedWorker = vcallQueue.find(item => item.socketId === socket.id);
+                if (removedWorker) {
+                    vcallQueue = vcallQueue.filter(item => item.socketId !== socket.id);
+                    console.log(`🔌 Worker ${removedWorker.workerId} disconnected. Removed from vcall queue.`);
+                    
+                    // Broadcast updated list to admins and remaining workers
+                    broadcastQueueToAdmins();
+                    vcallQueue.forEach(item => {
+                        sendQueuePosition(item.workerId);
+                    });
+                }
             });
         });
 
