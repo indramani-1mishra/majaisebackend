@@ -24,6 +24,14 @@ const createProductSchema = Joi.object({
         Joi.array().items(Joi.string().trim()),
         Joi.string().trim()
     ).optional(),
+    existingImages: Joi.alternatives().try(
+        Joi.array().items(Joi.string().trim()),
+        Joi.string().trim()
+    ).optional(),
+    "existingImages[]": Joi.alternatives().try(
+        Joi.array().items(Joi.string().trim()),
+        Joi.string().trim()
+    ).optional(),
     isBestSeller: Joi.boolean().optional().default(false),
     isNewArrival: Joi.boolean().optional().default(false),
     isFeatured: Joi.boolean().optional().default(false),
@@ -43,6 +51,14 @@ const updateProductSchema = Joi.object({
     howtouse: Joi.string().trim().optional().allow(""),
     availableQuantity: Joi.number().integer().min(0).optional(),
     image: Joi.alternatives().try(
+        Joi.array().items(Joi.string().trim()),
+        Joi.string().trim()
+    ).optional(),
+    existingImages: Joi.alternatives().try(
+        Joi.array().items(Joi.string().trim()),
+        Joi.string().trim()
+    ).optional(),
+    "existingImages[]": Joi.alternatives().try(
         Joi.array().items(Joi.string().trim()),
         Joi.string().trim()
     ).optional(),

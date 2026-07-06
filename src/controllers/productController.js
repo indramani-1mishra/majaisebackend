@@ -63,9 +63,27 @@ const updateProductController = async (req, res) => {
         const { id } = req.params;
         const updateData = { ...req.body };
 
-        // Handle image updates (multiple files)
-        if (req.files && req.files.length > 0) {
-            updateData.image = req.files.map(file => file.location || file.path);
+        // Parse existing images
+        let existing = updateData.existingImages || updateData['existingImages[]'] || [];
+        if (typeof existing === 'string') {
+            existing = [existing];
+        } else if (!Array.isArray(existing)) {
+            existing = [];
+        }
+
+        // Clean up from updateData to prevent Joi validation errors
+        delete updateData.existingImages;
+        delete updateData['existingImages[]'];
+
+        // Get new uploaded images
+        const newImages = (req.files || []).map(file => file.location || file.path);
+
+        // If the user changed the images (by uploading new ones or sending existing ones), update the image list
+        const hasExisting = 'existingImages' in req.body || 'existingImages[]' in req.body;
+        const hasNew = req.files && req.files.length > 0;
+
+        if (hasExisting || hasNew) {
+            updateData.image = [...existing, ...newImages];
         }
 
         const updatedProduct = await productService.updateProduct(id, updateData);
