@@ -3,6 +3,7 @@ const { JWT_SECRET } = require("../config/serverConfig");
 
 let io;
 let vcallQueue = [];
+let activeCalls = {};
 
 function sendQueuePosition(workerId) {
     const index = vcallQueue.findIndex(item => item.workerId === workerId);
@@ -67,6 +68,28 @@ module.exports = {
                 const { workerId, name, phone } = data;
                 if (!workerId) return;
 
+                // Check if this worker is in an active call
+                if (activeCalls[workerId]) {
+                    console.log(`🔄 Worker ${name || workerId} reconnected. Resuming active call with admin.`);
+                    
+                    // Update worker's socket ID in active call mapping
+                    activeCalls[workerId].workerSocketId = socket.id;
+
+                    // Immediately accept call and notify worker
+                    socket.emit("call_accepted_by_admin", {
+                        adminSocketId: activeCalls[workerId].adminSocketId,
+                        workerId
+                    });
+
+                    // Notify admin that connection is ready with new socket ID
+                    io.to(activeCalls[workerId].adminSocketId).emit("call_ready", {
+                        workerSocketId: socket.id,
+                        workerId
+                    });
+                    
+                    return; // Do NOT add to vcallQueue
+                }
+
                 // Prevent duplicate entries for the same worker
                 vcallQueue = vcallQueue.filter(item => item.workerId !== workerId);
 
@@ -107,6 +130,12 @@ module.exports = {
                     workerSocketId: workerEntry.socketId,
                     workerId
                 });
+
+                // Add to active calls mapping
+                activeCalls[workerId] = {
+                    adminSocketId: socket.id,
+                    workerSocketId: workerEntry.socketId
+                };
 
                 // Remove worker from the queue
                 vcallQueue = vcallQueue.filter(item => item.workerId !== workerId);
@@ -170,6 +199,11 @@ module.exports = {
                     io.to(workerSocketId).emit("call_ended_by_admin", {
                         message: "The video call verification has been completed by the admin."
                     });
+                }
+
+                // Remove from active calls
+                if (workerId && activeCalls[workerId]) {
+                    delete activeCalls[workerId];
                 }
 
                 try {
@@ -362,6 +396,18 @@ module.exports = {
                         sendQueuePosition(item.workerId);
                     });
                 }
+
+                // Clean up active calls if admin disconnects
+                Object.keys(activeCalls).forEach(workerId => {
+                    if (activeCalls[workerId].adminSocketId === socket.id) {
+                        console.log(`🔌 Admin disconnected. Cleaning up active call with worker: ${workerId}`);
+                        // Notify worker if they are still online
+                        io.to(activeCalls[workerId].workerSocketId).emit("call_ended_by_admin", {
+                            message: "The video call has ended because the admin disconnected."
+                        });
+                        delete activeCalls[workerId];
+                    }
+                });
             });
         });
 
