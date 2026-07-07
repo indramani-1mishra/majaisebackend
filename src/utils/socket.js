@@ -1,18 +1,29 @@
 const jwt = require("jsonwebtoken");
-const { JWT_SECRET } = require("../config/serverConfig");
+const { JWT_SECRET, TURN_URLS, TURN_USERNAME, TURN_CREDENTIAL } = require("../config/serverConfig");
 
 let io;
 let vcallQueue = [];
 let activeCalls = {};
 
 async function getDynamicIceServers() {
-    return [
+    const iceServers = [
         { urls: "stun:stun.l.google.com:19302" },
         { urls: "stun:stun1.l.google.com:19302" },
         { urls: "stun:stun2.l.google.com:19302" },
         { urls: "stun:stun3.l.google.com:19302" },
         { urls: "stun:stun4.l.google.com:19302" }
     ];
+
+    if (TURN_URLS) {
+        const urls = TURN_URLS.split(",").map(url => url.trim());
+        iceServers.push({
+            urls: urls,
+            username: TURN_USERNAME,
+            credential: TURN_CREDENTIAL
+        });
+    }
+
+    return iceServers;
 }
 
 function sendQueuePosition(workerId) {

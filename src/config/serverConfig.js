@@ -25,6 +25,9 @@ const EMAIL_PASSWORD_ID = process.env.EMAIL_PASSWORD_ID;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const FIREBASE_KEY_PATH = process.env.FIREBASE_KEY_PATH;
 const WHAT_MESSAGE_SECRET = process.env.WHAT_MESSAGE_SECRET;
+const TURN_URLS = process.env.TURN_URLS;
+const TURN_USERNAME = process.env.TURN_USERNAME;
+const TURN_CREDENTIAL = process.env.TURN_CREDENTIAL;
 
 const KOTAK_MERCHANT_ID = process.env.KOTAK_MERCHANT_ID;
 const KOTAK_ACCESS_CODE = process.env.KOTAK_ACCESS_CODE;
@@ -57,6 +60,9 @@ module.exports = {
 
     WHAT_MESSAGE_SECRET,
     FIREBASE_KEY_PATH,
+    TURN_URLS,
+    TURN_USERNAME,
+    TURN_CREDENTIAL,
 
     KOTAK_MERCHANT_ID,
     KOTAK_ACCESS_CODE,
