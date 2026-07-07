@@ -5,6 +5,16 @@ let io;
 let vcallQueue = [];
 let activeCalls = {};
 
+async function getDynamicIceServers() {
+    return [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun2.l.google.com:19302" },
+        { urls: "stun:stun3.l.google.com:19302" },
+        { urls: "stun:stun4.l.google.com:19302" }
+    ];
+}
+
 function sendQueuePosition(workerId) {
     const index = vcallQueue.findIndex(item => item.workerId === workerId);
     if (index !== -1) {
@@ -64,7 +74,7 @@ module.exports = {
             // 📞 Video Call Verification System
 
             // 1. Worker joins the vcall queue
-            socket.on("join_vcall_queue", (data) => {
+            socket.on("join_vcall_queue", async (data) => {
                 const { workerId, name, phone } = data;
                 if (!workerId) return;
 
@@ -72,19 +82,31 @@ module.exports = {
                 if (activeCalls[workerId]) {
                     console.log(`🔄 Worker ${name || workerId} reconnected. Resuming active call with admin.`);
                     
+                    const call = activeCalls[workerId];
+                    // Clear worker cleanup timeout since they returned
+                    if (call.workerCleanupTimeout) {
+                        clearTimeout(call.workerCleanupTimeout);
+                        delete call.workerCleanupTimeout;
+                        console.log(`✅ Cleared worker cleanup timeout for ${workerId}`);
+                    }
+
                     // Update worker's socket ID in active call mapping
-                    activeCalls[workerId].workerSocketId = socket.id;
+                    call.workerSocketId = socket.id;
+
+                    const iceServers = await getDynamicIceServers();
 
                     // Immediately accept call and notify worker
                     socket.emit("call_accepted_by_admin", {
-                        adminSocketId: activeCalls[workerId].adminSocketId,
-                        workerId
+                        adminSocketId: call.adminSocketId,
+                        workerId,
+                        iceServers
                     });
 
                     // Notify admin that connection is ready with new socket ID
-                    io.to(activeCalls[workerId].adminSocketId).emit("call_ready", {
+                    io.to(call.adminSocketId).emit("call_ready", {
                         workerSocketId: socket.id,
-                        workerId
+                        workerId,
+                        iceServers
                     });
                     
                     return; // Do NOT add to vcallQueue
@@ -111,7 +133,7 @@ module.exports = {
             });
 
             // 2. Admin accepts a worker from the queue
-            socket.on("admin_accept_call", (data) => {
+            socket.on("admin_accept_call", async (data) => {
                 const { workerId } = data;
                 const workerEntry = vcallQueue.find(item => item.workerId === workerId);
                 if (!workerEntry) {
@@ -119,22 +141,27 @@ module.exports = {
                     return;
                 }
 
+                const iceServers = await getDynamicIceServers();
+
                 // Notify worker that call is accepted
                 io.to(workerEntry.socketId).emit("call_accepted_by_admin", {
                     adminSocketId: socket.id,
-                    workerId
+                    workerId,
+                    iceServers
                 });
 
                 // Notify admin that connection is ready
                 socket.emit("call_ready", {
                     workerSocketId: workerEntry.socketId,
-                    workerId
+                    workerId,
+                    iceServers
                 });
 
                 // Add to active calls mapping
                 activeCalls[workerId] = {
                     adminSocketId: socket.id,
-                    workerSocketId: workerEntry.socketId
+                    workerSocketId: workerEntry.socketId,
+                    adminId: socket.adminId
                 };
 
                 // Remove worker from the queue
@@ -360,8 +387,37 @@ module.exports = {
                     const decoded = jwt.verify(token, JWT_SECRET);
                     if (decoded && decoded.role === "admin") {
                         socket.join("admin_room");
+                        socket.adminId = decoded.id;
                         console.log(` Admin joined room: admin_room (User ID: ${decoded.id || decoded.name})`);
                         socket.emit("auth_success", { message: "Successfully joined admin room" });
+
+                        // Check if this admin has an active call session that was temporarily disconnected
+                        Object.keys(activeCalls).forEach(async (workerId) => {
+                            const call = activeCalls[workerId];
+                            if (call.adminId === decoded.id) {
+                                console.log(`🔄 Admin ${decoded.id} reconnected. Resuming active call session with worker: ${workerId}`);
+                                
+                                // Clear cleanup timeout
+                                if (call.adminCleanupTimeout) {
+                                    clearTimeout(call.adminCleanupTimeout);
+                                    delete call.adminCleanupTimeout;
+                                    console.log(`✅ Cleared admin cleanup timeout for ${workerId}`);
+                                }
+
+                                // Update admin socket ID
+                                call.adminSocketId = socket.id;
+
+                                const iceServers = await getDynamicIceServers();
+
+                                // Re-emit call_ready to admin to trigger reconnection
+                                socket.emit("call_ready", {
+                                    workerSocketId: call.workerSocketId,
+                                    workerId,
+                                    iceServers,
+                                    isReconnect: true
+                                });
+                            }
+                        });
 
                         // Send initial queue to the newly joined admin
                         socket.emit("queue_list_update", vcallQueue.map(item => ({
@@ -397,15 +453,42 @@ module.exports = {
                     });
                 }
 
-                // Clean up active calls if admin disconnects
+                // Clean up active calls with grace period if admin/worker disconnects
                 Object.keys(activeCalls).forEach(workerId => {
-                    if (activeCalls[workerId].adminSocketId === socket.id) {
-                        console.log(`🔌 Admin disconnected. Cleaning up active call with worker: ${workerId}`);
-                        // Notify worker if they are still online
-                        io.to(activeCalls[workerId].workerSocketId).emit("call_ended_by_admin", {
-                            message: "The video call has ended because the admin disconnected."
+                    const call = activeCalls[workerId];
+                    if (call.adminSocketId === socket.id) {
+                        console.log(`🔌 Admin disconnected. Setting 25s grace period for worker: ${workerId}`);
+                        
+                        // Notify worker that admin is temporarily disconnected
+                        io.to(call.workerSocketId).emit("admin_temp_disconnected", {
+                            message: "Admin disconnected. Waiting to reconnect..."
                         });
-                        delete activeCalls[workerId];
+
+                        call.adminCleanupTimeout = setTimeout(() => {
+                            console.log(`☠️ Grace period expired. Cleaning up active call with worker: ${workerId}`);
+                            io.to(call.workerSocketId).emit("call_ended_by_admin", {
+                                message: "The video call has ended because the admin disconnected."
+                            });
+                            delete activeCalls[workerId];
+                        }, 25000); // 25 seconds grace period
+                    }
+                    
+                    if (call.workerSocketId === socket.id) {
+                        console.log(`🔌 Worker disconnected. Setting 25s grace period for workerId: ${workerId}`);
+                        
+                        // Notify admin that worker is temporarily disconnected
+                        io.to(call.adminSocketId).emit("worker_temp_disconnected", {
+                            message: "Worker disconnected. Waiting to reconnect..."
+                        });
+
+                        call.workerCleanupTimeout = setTimeout(() => {
+                            console.log(`☠️ Grace period expired. Cleaning up active call with worker: ${workerId}`);
+                            io.to(call.adminSocketId).emit("error_message", {
+                                message: "Worker failed to reconnect. Call timed out."
+                            });
+                            io.to(call.adminSocketId).emit("call_timed_out", { workerId });
+                            delete activeCalls[workerId];
+                        }, 25000); // 25 seconds grace period
                     }
                 });
             });
