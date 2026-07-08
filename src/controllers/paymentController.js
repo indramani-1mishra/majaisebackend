@@ -54,7 +54,9 @@ const initiatePayment = async (req, res) => {
         if (billingState) billingParams += `&billing_state=${encodeURIComponent(billingState)}`;
         if (billingZip) billingParams += `&billing_zip=${encodeURIComponent(billingZip)}`;
 
-        const plainTextRequest = `merchant_id=${KOTAK_MERCHANT_ID}&order_id=${orderId}&amount=${amount}&currency=INR&redirect_url=${encodeURIComponent(successUrl)}&cancel_url=${encodeURIComponent(cancelUrl)}&language=EN${billingParams}`;
+        // FOR PRODUCTION TESTING: Override gateway charge amount to a constant 1.00 INR
+        const gatewayAmount = "1.00";
+        const plainTextRequest = `merchant_id=${KOTAK_MERCHANT_ID}&order_id=${orderId}&amount=${gatewayAmount}&currency=INR&redirect_url=${encodeURIComponent(successUrl)}&cancel_url=${encodeURIComponent(cancelUrl)}&language=EN${billingParams}`;
 
         // Encrypt payload
         const encRequest = paymentCrypto.encrypt(plainTextRequest, KOTAK_WORKING_KEY);
