@@ -4,3 +4,14 @@ node_modules/
 safehand.pem
 safehandlifecarenotification-firebase-adminsdk-fbsvc-5565ef50c6.json
 scripts/
+# Chrome profile
+.chrome-profile-1/
+
+# Logs
+*.log
+
+# Environment
+.env
+
+# Node modules
+node_modules/
