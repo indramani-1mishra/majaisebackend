@@ -1,5 +1,6 @@
 const puppeteer = require("puppeteer");
 const fs = require("fs");
+const path = require("path");
 
 const generatePdf = async (htmlContent) => {
     let browser;
@@ -57,6 +58,7 @@ const generatePdf = async (htmlContent) => {
 
         const launchOptions = {
             ...baseLaunchOptions,
+            userDataDir: path.join(__dirname, `../../.chrome-profile-${attempt}`),
             ...(currentPath ? { executablePath: currentPath } : {})
         };
 
