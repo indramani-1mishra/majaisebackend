@@ -17,9 +17,7 @@ const generatePdf = async (htmlContent) => {
                 "--disable-background-networking",
                 "--disable-sync",
                 "--no-first-run",
-                "--no-default-browser-check",
-                "--no-zygote",
-                "--single-process"
+                "--no-default-browser-check"
             ]
         };
 
@@ -45,16 +43,46 @@ const generatePdf = async (htmlContent) => {
 
         browser = await puppeteer.launch(launchOptions);
 
-        const page = await browser.newPage();
+        let page = await browser.newPage();
 
         await page.setViewport({
             width: 1280,
             height: 720
         });
 
-        await page.setContent(htmlContent, {
-            waitUntil: ["domcontentloaded", "networkidle0"]
-        });
+        // Set content with a robust retry mechanism to handle potential "frame detached" or crash errors
+        let setContentSuccess = false;
+        let lastError;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            try {
+                await page.setContent(htmlContent, {
+                    waitUntil: ["domcontentloaded", "load"],
+                    timeout: 20000 // 20s timeout per attempt
+                });
+                setContentSuccess = true;
+                break;
+            } catch (err) {
+                console.error(`========== Puppeteer setContent attempt ${attempt} failed ==========`);
+                console.error(err.message);
+                lastError = err;
+                if (attempt < 3) {
+                    try {
+                        await page.close().catch(() => {});
+                    } catch (e) {}
+                    page = await browser.newPage();
+                    await page.setViewport({
+                        width: 1280,
+                        height: 720
+                    });
+                    // Brief delay before retrying
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                }
+            }
+        }
+
+        if (!setContentSuccess) {
+            throw lastError || new Error("Failed to set content after 3 attempts");
+        }
 
         const pdfBuffer = await page.pdf({
             format: "A4",
