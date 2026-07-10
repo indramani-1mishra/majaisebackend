@@ -223,6 +223,7 @@ const getAllWorkers = async (query = {}) => {
         const [workers, total, totalActive, totalPending, totalAll] = await Promise.all([
             Worker.find(filter)
                 .populate({ path: 'services', model: Service })
+                .populate({ path: 'skills', model: Skill })
                 .populate({ path: 'adminId', select: 'name' })
                 .sort({ createdAt: -1 })
                 .skip((pageNum - 1) * limitNum)

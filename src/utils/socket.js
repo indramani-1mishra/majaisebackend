@@ -231,7 +231,7 @@ module.exports = {
 
             // 6. Admin ends the call (and saves verification to database)
             socket.on("admin_end_call", async (data) => {
-                const { workerSocketId, workerId } = data;
+                const { workerSocketId, workerId, status } = data;
 
                 if (workerSocketId) {
                     io.to(workerSocketId).emit("call_ended_by_admin", {
@@ -256,18 +256,22 @@ module.exports = {
                         }
                     }
 
+                    const verificationStatus = status !== undefined ? !!status : true;
+
                     const result = await Worker.findByIdAndUpdate(
                         targetId,
-                        { vcallVerification: true },
+                        { vcallVerification: verificationStatus },
                         { new: true }
                     );
 
                     if (result) {
-                        console.log(`✅ Worker ${workerId} verification status updated to true in database.`);
+                        console.log(`✅ Worker ${workerId} verification status updated to ${verificationStatus} in database.`);
                         socket.emit("admin_end_call_success", {
                             success: true,
                             workerId,
-                            message: "Worker verification saved successfully."
+                            message: verificationStatus 
+                                ? "Worker verification approved successfully." 
+                                : "Worker verification rejected successfully."
                         });
                     } else {
                         socket.emit("error_message", { message: "Worker not found in database" });

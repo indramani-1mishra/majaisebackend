@@ -36,9 +36,9 @@ const workerSchema = new mongoose.Schema({
         trim: true
     },
 
-    age: {
-        type: Number,
-        min: 18
+    dob: {
+        type: Date,
+        required: false
     },
 
     gender: {
@@ -94,8 +94,8 @@ const workerSchema = new mongoose.Schema({
         default: "worker"
     },
     prefer_city: {
-        type: String,
-        default: ""
+        type: [String],
+        default: []
     },
     Religion: {
         type: String,
@@ -208,9 +208,39 @@ const workerSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    height: {
+        type: Number,
+        default: 0
+    },
+    weight: {
+        type: Number,
+        default: 0
+    },
+    hightcapitity: {
+        type: Number,
+        enum: [150, 160, 170, 180, 190, 200]
+
+    },
+    weightcapacity: {
+        type: Number,
+        enum: [60, 70, 80, 90, 100, 110, 120]
+    },
 
 
-}, { timestamps: true });
+
+
+}, { 
+    timestamps: true,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
+});
+
+workerSchema.virtual('age').get(function() {
+    if (!this.dob) return undefined;
+    const diff = Date.now() - this.dob.getTime();
+    const ageDate = new Date(diff);
+    return Math.abs(ageDate.getUTCFullYear() - 1970);
+});
 
 
 // AUTO GENERATE workerId (safehand00001)

@@ -16,14 +16,18 @@ const createWorkerSchema = Joi.object({
         .pattern(/^[0-9]{10}$/)
         .required(),
 
-    age: Joi.number().min(18).optional(),
+    dob: Joi.date().iso().allow(null, "").optional(),
+    height: Joi.number().min(0).optional(),
+    weight: Joi.number().min(0).optional(),
+    hightcapitity: Joi.number().valid(150, 160, 170, 180, 190, 200).optional(),
+    weightcapacity: Joi.number().valid(60, 70, 80, 90, 100, 110, 120).optional(),
 
     gender: Joi.string()
         .valid("male", "female", "other")
         .optional(),
 
     city: Joi.string().optional(),
-    prefer_city: Joi.string().allow("").optional(),
+    prefer_city: Joi.array().items(Joi.string()).min(1).required(),
     Religion: Joi.string().allow("").optional(),
 
     services: Joi.array().items(Joi.string()).optional(),
@@ -77,12 +81,16 @@ const updateWorkerSchema = Joi.object({
 
     phone: Joi.string().pattern(/^[0-9]{10}$/),
 
-    age: Joi.number().min(18),
+    dob: Joi.date().iso().allow(null, "").optional(),
+    height: Joi.number().min(0).optional(),
+    weight: Joi.number().min(0).optional(),
+    hightcapitity: Joi.number().valid(150, 160, 170, 180, 190, 200).optional(),
+    weightcapacity: Joi.number().valid(60, 70, 80, 90, 100, 110, 120).optional(),
 
     gender: Joi.string().valid("male", "female", "other"),
 
     city: Joi.string().allow(""),
-    prefer_city: Joi.string().allow("").optional(),
+    prefer_city: Joi.array().items(Joi.string()).min(1).optional(),
     Religion: Joi.string().allow("").optional(),
 
     isActive: Joi.boolean(),
@@ -133,10 +141,14 @@ const updateWorkerSchema = Joi.object({
 const completeWorkerSelfRegistrationSchema = Joi.object({
     name: Joi.string().trim().min(2).max(50).required(),
     email: Joi.string().email().lowercase().allow("").optional(),
-    age: Joi.number().min(18).optional(),
+    dob: Joi.date().iso().allow(null, "").optional(),
+    height: Joi.number().min(0).optional(),
+    weight: Joi.number().min(0).optional(),
+    hightcapitity: Joi.number().valid(150, 160, 170, 180, 190, 200).optional(),
+    weightcapacity: Joi.number().valid(60, 70, 80, 90, 100, 110, 120).optional(),
     gender: Joi.string().valid("male", "female", "other").optional(),
     city: Joi.string().optional(),
-    prefer_city: Joi.string().allow("").optional(),
+    prefer_city: Joi.array().items(Joi.string()).min(1).required(),
     Religion: Joi.string().allow("").optional(),
     services: Joi.array().items(Joi.string()).optional(),
     alternativeNumber: Joi.string().allow("").optional(),

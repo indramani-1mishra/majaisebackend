@@ -1,6 +1,24 @@
 const workerService = require("../services/workerService");
+const cleanArray = (arr) => {
+    if (typeof arr === "string") {
+        if (arr.trim() === "") return [];
+        try {
+            const parsed = JSON.parse(arr);
+            if (Array.isArray(parsed)) {
+                return parsed.filter(x => x !== null && x !== undefined && String(x).trim() !== "");
+            }
+            return [parsed].filter(x => x !== null && x !== undefined && String(x).trim() !== "");
+        } catch (e) {
+            return [arr].filter(x => x !== null && x !== undefined && String(x).trim() !== "");
+        }
+    }
+    if (Array.isArray(arr)) {
+        return arr.filter(x => x !== null && x !== undefined && String(x).trim() !== "");
+    }
+    return arr;
+};
 
-// 🔥 CREATE WORKER CONTROLLER
+//  CREATE WORKER CONTROLLER
 const createWorkerController = async (req, res) => {
     try {
         const workerData = { ...req.body };
@@ -48,14 +66,13 @@ const createWorkerController = async (req, res) => {
             }
         }
 
-        // Form-data sometimes sends arrays as Strings. We must parse 'services' string to array if needed.
-        if (typeof workerData.services === "string") {
-            try {
-                workerData.services = JSON.parse(workerData.services);
-            } catch (e) {
-                workerData.services = [workerData.services]; // If not stringified array, treat as single item array
-            }
-        }
+        // Set fullWorkerApproved = true if registered via admin panel
+        workerData.fullWorkerApproved = true;
+
+        // Clean and parse array inputs from FormData strings
+        workerData.services = cleanArray(workerData.services);
+        workerData.skills = cleanArray(workerData.skills);
+        workerData.prefer_city = cleanArray(workerData.prefer_city);
 
         if (workerData.phone) {
             const worker = await workerService.findWorkerByPhone(workerData.phone);
@@ -132,13 +149,10 @@ const updateWorkerController = async (req, res) => {
             }
         }
 
-        if (typeof workerData.services === "string") {
-            try {
-                workerData.services = JSON.parse(workerData.services);
-            } catch (e) {
-                workerData.services = [workerData.services];
-            }
-        }
+        // Clean and parse array inputs from FormData strings
+        workerData.services = cleanArray(workerData.services);
+        workerData.skills = cleanArray(workerData.skills);
+        workerData.prefer_city = cleanArray(workerData.prefer_city);
 
         const worker = await workerService.updateWorker(id, workerData);
 
@@ -365,14 +379,10 @@ const completeWorkerSelfRegistrationController = async (req, res) => {
 
         const data = { ...req.body };
 
-        // Parse services if sent as string
-        if (typeof data.services === "string") {
-            try {
-                data.services = JSON.parse(data.services);
-            } catch (e) {
-                data.services = [data.services];
-            }
-        }
+        // Clean and parse array inputs from FormData strings
+        data.services = cleanArray(data.services);
+        data.skills = cleanArray(data.skills);
+        data.prefer_city = cleanArray(data.prefer_city);
 
         const worker = await workerService.completeWorkerSelfRegistration(workerId, data);
 

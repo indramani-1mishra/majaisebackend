@@ -13,6 +13,7 @@ const createJobPostController = async (req, res) => {
         const image = req.files.image;
         const video = req.files.video;
 
+
         // 2. Optional Chaining (?.) use karein taaki array index error na aaye
         req.body.image = image && image[0] ? image[0].location : "";
         req.body.video = video && video[0] ? video[0].location : "";

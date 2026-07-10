@@ -17,13 +17,21 @@ const jobPostSchema = new mongoose.Schema({
             ref: "Service",
         }
     ],
+    skill: [
+        {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Skill",
+        }
+    ],
+    location: [String],
     interested: [
         {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Worker",
             default: null
         }
-    ]
+    ],
+
 }, {
     timestamps: true
 });

@@ -117,8 +117,9 @@ const getJobCardsByStatusAndWorkerIdController = async (req, res) => {
 
 const completeJobCardController = async (req, res) => {
     try {
-        const jobCard = await jobcartService.completeJobCardService(req.params.id);
-        res.status(200).json({ success: true, message: "Job card marked as completed", data: jobCard });
+        const reason = req?.body?.reason;
+        const jobCard = await jobcartService.completeJobCardService(req.params.id, reason);
+        res.status(200).json({ success: true, message: "Job card marked as completed", data: jobCard, reason });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }

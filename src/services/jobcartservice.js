@@ -15,6 +15,7 @@ const { getWorkerById, updateWorker } = require("../repository/workerRepository"
 const ashineJobCardpdf = require("../utils/ashinejobcart");
 const { sendWhatsappPdf } = require("../utils/sendjobassignment");
 const { updateWorkerGlobalBalance } = require("./WorkerPayoutService");
+const sendJobCompleteMessage = require("../utils/sendJobCompleteMessage");
 
 
 const getISTComponents = (date) => {
@@ -132,7 +133,7 @@ const parseDDMMYYYYToDate = (dStr) => {
 
 const ensureAttendanceMarkedThroughDate = async (jobCard, workerId, replacementDate) => {
     let startDate = normalizeDateToMidnight(jobCard.assignedAt || jobCard.serviceStart || jobCard.createdAt || new Date());
-    
+
     // Dynamically adjust validation start date based on the worker's first recorded attendance
     try {
         const workerAttendances = await attendenceWorkerRepository.getAttendanceByJobCardIdAndWorkerId(jobCard._id, workerId);
@@ -631,10 +632,14 @@ const getJobCardsByStatusAndWorkerIdService = async (status, workerId) => {
         throw error;
     }
 }
-const completeJobCardService = async (jobCardId) => {
+const completeJobCardService = async (jobCardId, reason) => {
     try {
         const safeJobCardId = typeof jobCardId === 'string' ? jobCardId.trim() : jobCardId;
         const jobCard = await jobcartRepository.getJobCardById(safeJobCardId);
+        const clientNumber = jobCard?.patientDetails?.phone || jobCard?.inquiryId?.phone;
+        const clientName = jobCard?.patientDetails?.name || jobCard?.inquiryId?.name;
+        console.log(clientNumber, clientName);
+
         if (!jobCard) {
             throw new Error("Job card not found");
         }
@@ -654,6 +659,7 @@ const completeJobCardService = async (jobCardId) => {
 
             }
         }
+        await sendJobCompleteMessage(clientNumber, clientName, reason)
         return updatedJobCard;
     } catch (error) {
         throw error;

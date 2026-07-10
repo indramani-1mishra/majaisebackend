@@ -37,7 +37,7 @@ const parseServices = (services) => {
 
 const createPost = async (data) => {
     try {
-        const { caption, image, video, services } = data;
+        const { caption, image, video, services, skills, location } = data;
         if (!caption) {
             throw new AppError("Caption is required", 400);
         }
@@ -46,18 +46,31 @@ const createPost = async (data) => {
         }
 
         const servicesArray = parseServices(services);
+        const skillsArray = parseServices(skills);
+        const locationArray = parseServices(location);
 
         const jobPost = await jobRepo.createJobPost({
             caption,
             image,
             video,
-            services: servicesArray
+            services: servicesArray,
+            skill: skillsArray,
+            location: locationArray,
+
         });
 
         // Query active, free (not busy) workers who possess the selected service
         const workerQuery = { isActive: true, isBusy: false };
         if (servicesArray.length > 0) {
             workerQuery.services = { $in: servicesArray };
+        }
+
+        if (skillsArray.length > 0) {
+            workerQuery.skills = { $in: skillsArray };
+        }
+
+        if (locationArray.length > 0) {
+            workerQuery.prefer_city = { $in: locationArray };
         }
 
         const workers = await Worker.find(
@@ -134,6 +147,13 @@ const updatePost = async (id, data) => {
         }
         if (data.services) {
             data.services = parseServices(data.services);
+        }
+        if (data.skills) {
+            data.skill = parseServices(data.skills);
+            delete data.skills;
+        }
+        if (data.location) {
+            data.location = parseServices(data.location);
         }
         const updatedPost = await jobRepo.updateJobPost(id, data);
         if (!updatedPost) {
