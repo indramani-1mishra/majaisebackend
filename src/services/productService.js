@@ -3,10 +3,6 @@ const AppError = require("../utils/AppError");
 const { createProductSchema, updateProductSchema } = require("../validations/productValidation");
 
 const createProduct = async (data) => {
-    // Map legacy 'price' to 'basePrice' if only 'price' is supplied
-    if (data.price !== undefined && data.basePrice === undefined) {
-        data.basePrice = data.price;
-    }
 
     const { error, value } = createProductSchema.validate(data);
     if (error) {
@@ -46,11 +42,6 @@ const getProductById = async (id) => {
 const updateProduct = async (id, data) => {
     if (!id) {
         throw new AppError("Product ID is required", 400);
-    }
-
-    // Map legacy 'price' to 'basePrice' if only 'price' is supplied
-    if (data.price !== undefined && data.basePrice === undefined) {
-        data.basePrice = data.price;
     }
 
     const { error, value } = updateProductSchema.validate(data);

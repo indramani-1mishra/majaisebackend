@@ -2,11 +2,20 @@ const productService = require("../services/productService");
 
 const createProductController = async (req, res) => {
     try {
+        if (req.body.variants) {
+            if (typeof req.body.variants === 'string') {
+                try {
+                    req.body.variants = JSON.parse(req.body.variants);
+                } catch (e) {
+                    return res.status(400).json({ success: false, message: "Invalid variants JSON format" });
+                }
+            }
+        }
 
         const { subCategoryId, name } = req.body;
 
         if (!subCategoryId || !name) {
-            return res.status(400).json({ success: false, message: "subCategoryId, name, and price are required" });
+            return res.status(400).json({ success: false, message: "subCategoryId and name are required" });
         }
 
         // Multer upload.array stores files in req.files
@@ -62,6 +71,16 @@ const updateProductController = async (req, res) => {
     try {
         const { id } = req.params;
         const updateData = { ...req.body };
+
+        if (updateData.variants) {
+            if (typeof updateData.variants === 'string') {
+                try {
+                    updateData.variants = JSON.parse(updateData.variants);
+                } catch (e) {
+                    return res.status(400).json({ success: false, message: "Invalid variants JSON format" });
+                }
+            }
+        }
 
         // Parse existing images
         let existing = updateData.existingImages || updateData['existingImages[]'] || [];

@@ -16,30 +16,23 @@ const productSchema = new mongoose.Schema({
         type: String,
         default: ""
     },
-    basePrice: {
-        type: Number,
-        required: true
-    },
-    discount: {
-        type: Number,
-        default: 0
-    },
-    discountPrice: {
-        type: Number,
-        default: 0
-    },
-    size: {
+    variantType: {
         type: String,
-        default: "",
+        enum: ['size', "color", "pack", 'weight', 'voloume'],
+    },
+    variants: {
+        type: [{
+            name: String,
+            Price: Number,
+            discountPrice: Number,
+            discount: Number,
+            availableQuantity: Number,
+        }],
+
     },
     howtouse: {
         type: String,
         default: ""
-    },
-    availableQuantity: {
-        type: Number,
-        required: true,
-        default: 0
     },
     image: [
         {
