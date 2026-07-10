@@ -3,105 +3,110 @@ const fs = require("fs");
 
 const generatePdf = async (htmlContent) => {
     let browser;
+    let lastError;
 
-    try {
-        const launchOptions = {
-            headless: true,
-            args: [
-                "--no-sandbox",
-                "--disable-setuid-sandbox",
-                "--disable-dev-shm-usage",
-                "--disable-gpu",
-                "--disable-software-rasterizer",
-                "--disable-extensions",
-                "--disable-background-networking",
-                "--disable-sync",
-                "--no-first-run",
-                "--no-default-browser-check"
-            ]
-        };
+    // Define launch options template
+    const baseLaunchOptions = {
+        headless: true,
+        args: [
+            "--no-sandbox",
+            "--disable-setuid-sandbox",
+            "--disable-dev-shm-usage",
+            "--disable-gpu",
+            "--disable-software-rasterizer",
+            "--disable-extensions",
+            "--disable-background-networking",
+            "--disable-sync",
+            "--no-first-run",
+            "--no-default-browser-check"
+        ]
+    };
 
-        // Use custom executable path if provided
-        if (process.env.PUPPETEER_EXECUTABLE_PATH) {
-            launchOptions.executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;
-        }
-        // Otherwise detect installed browser
-        else if (process.platform !== "win32") {
+    // Determine fallback executable paths if not Windows
+    const pathsToTry = [];
+    
+    // 1. If environment variable is set, prioritize it
+    if (process.env.PUPPETEER_EXECUTABLE_PATH) {
+        pathsToTry.push(process.env.PUPPETEER_EXECUTABLE_PATH);
+    } else {
+        // 2. Try default bundled browser (undefined path)
+        pathsToTry.push(undefined);
+        
+        // 3. Fallback to system-installed browsers on Linux
+        if (process.platform !== "win32") {
             if (fs.existsSync("/usr/bin/google-chrome")) {
-                launchOptions.executablePath = "/usr/bin/google-chrome";
-            } else if (fs.existsSync("/usr/bin/chromium-browser")) {
-                launchOptions.executablePath = "/usr/bin/chromium-browser";
-            } else if (fs.existsSync("/usr/bin/chromium")) {
-                launchOptions.executablePath = "/usr/bin/chromium";
+                pathsToTry.push("/usr/bin/google-chrome");
             }
-        }
-
-        console.log("========== Puppeteer ==========");
-        console.log("Platform:", process.platform);
-        console.log("Executable:", launchOptions.executablePath || "Bundled Chromium");
-        console.log("===============================");
-
-        browser = await puppeteer.launch(launchOptions);
-
-        let page = await browser.newPage();
-
-        await page.setViewport({
-            width: 1280,
-            height: 720
-        });
-
-        // Set content with a robust retry mechanism to handle potential "frame detached" or crash errors
-        let setContentSuccess = false;
-        let lastError;
-        for (let attempt = 1; attempt <= 3; attempt++) {
-            try {
-                await page.setContent(htmlContent, {
-                    waitUntil: ["domcontentloaded", "load"],
-                    timeout: 20000 // 20s timeout per attempt
-                });
-                setContentSuccess = true;
-                break;
-            } catch (err) {
-                console.error(`========== Puppeteer setContent attempt ${attempt} failed ==========`);
-                console.error(err.message);
-                lastError = err;
-                if (attempt < 3) {
-                    try {
-                        await page.close().catch(() => {});
-                    } catch (e) {}
-                    page = await browser.newPage();
-                    await page.setViewport({
-                        width: 1280,
-                        height: 720
-                    });
-                    // Brief delay before retrying
-                    await new Promise(resolve => setTimeout(resolve, 500));
-                }
+            if (fs.existsSync("/usr/bin/chromium-browser")) {
+                pathsToTry.push("/usr/bin/chromium-browser");
             }
-        }
-
-        if (!setContentSuccess) {
-            throw lastError || new Error("Failed to set content after 3 attempts");
-        }
-
-        const pdfBuffer = await page.pdf({
-            format: "A4",
-            printBackground: true,
-            preferCSSPageSize: true
-        });
-
-        return pdfBuffer;
-    } catch (error) {
-        console.error("========== Puppeteer Error ==========");
-        console.error(error);
-        console.error(error.stack);
-        console.error("====================================");
-        throw error;
-    } finally {
-        if (browser) {
-            await browser.close().catch(() => { });
+            if (fs.existsSync("/usr/bin/chromium")) {
+                pathsToTry.push("/usr/bin/chromium");
+            }
         }
     }
+
+    // Try up to 3 times to launch a browser, set up a page, and print the PDF
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        const pathIndex = (attempt - 1) % pathsToTry.length;
+        const currentPath = pathsToTry[pathIndex];
+
+        const launchOptions = {
+            ...baseLaunchOptions,
+            ...(currentPath ? { executablePath: currentPath } : {})
+        };
+
+        try {
+            console.log(`========== Puppeteer (Attempt ${attempt}/3) ==========`);
+            console.log("Platform:", process.platform);
+            console.log("Executable:", launchOptions.executablePath || "Bundled Browser (Default)");
+            console.log("==================================================");
+
+            browser = await puppeteer.launch(launchOptions);
+            const page = await browser.newPage();
+
+            await page.setViewport({
+                width: 1280,
+                height: 720
+            });
+
+            await page.setContent(htmlContent, {
+                waitUntil: ["domcontentloaded", "load"],
+                timeout: 20000 // 20 seconds timeout
+            });
+
+            const pdfBuffer = await page.pdf({
+                format: "A4",
+                printBackground: true,
+                preferCSSPageSize: true
+            });
+
+            // Clean up browser instance
+            await browser.close().catch(() => {});
+            return pdfBuffer;
+
+        } catch (error) {
+            console.error(`========== Puppeteer Attempt ${attempt} Failed ==========`);
+            console.error("Error Message:", error.message);
+            console.error("Stack Trace:", error.stack);
+            console.error("=================================================");
+            lastError = error;
+
+            if (browser) {
+                try {
+                    await browser.close().catch(() => {});
+                } catch (e) {}
+                browser = null;
+            }
+
+            if (attempt < 3) {
+                // Brief pause before trying again
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+        }
+    }
+
+    throw lastError || new Error("Failed to generate PDF after all attempts");
 };
 
 module.exports = {
