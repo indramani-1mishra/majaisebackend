@@ -166,10 +166,14 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
 };
 
 // Render payment outcome page
-const renderOutcomePage = (res, title, status, orderId, amount, errorMsg = "") => {
+const renderOutcomePage = (res, title, status, orderId, amount, errorMsg = "", req = null) => {
     const isSuccess = status === "success";
     const statusColor = isSuccess ? "#00c853" : "#d50000";
     const statusIcon = isSuccess ? "✓" : "✗";
+
+    const host = req ? (req.get("host") || "") : "api.safehandlifecare.com";
+    const isProd = host.includes("api.safehandlifecare.com");
+    const frontendUrl = isProd ? "https://www.safehandlifecare.com" : "http://localhost:3000";
 
     const html = `
     <!DOCTYPE html>
@@ -304,7 +308,7 @@ const renderOutcomePage = (res, title, status, orderId, amount, errorMsg = "") =
                 // Fallback to web redirection if deep link is not handled
                 setTimeout(function() {
                     if (Date.now() - start < 1500) {
-                        window.location.href = "/payment-status?status=${status}&orderId=${orderId}";
+                        window.location.href = "${frontendUrl}/payment-status?status=${status}&orderId=${orderId}";
                     }
                 }, 1000);
             }
@@ -330,7 +334,9 @@ const paymentSuccessRedirect = async (req, res) => {
             "Payment Successful!",
             transaction.status,
             transaction.orderId,
-            transaction.amount
+            transaction.amount,
+            "",
+            req
         );
     } catch (error) {
         console.error("Error in paymentSuccessRedirect controller:", error.message);
@@ -340,7 +346,8 @@ const paymentSuccessRedirect = async (req, res) => {
             "failure",
             "N/A",
             "0.00",
-            error.message
+            error.message,
+            req
         );
     }
 };
@@ -357,7 +364,8 @@ const paymentCancelRedirect = async (req, res) => {
             transaction.status,
             transaction.orderId,
             transaction.amount,
-            transaction.failureMessage || "Transaction aborted by user."
+            transaction.failureMessage || "Transaction aborted by user.",
+            req
         );
     } catch (error) {
         console.error("Error in paymentCancelRedirect controller:", error.message);
@@ -367,7 +375,8 @@ const paymentCancelRedirect = async (req, res) => {
             "aborted",
             "N/A",
             "0.00",
-            error.message
+            error.message,
+            req
         );
     }
 };
