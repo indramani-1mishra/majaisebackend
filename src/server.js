@@ -30,6 +30,10 @@ const corsOptions = {
         if (allowedOrigins.includes(origin)) {
             return callback(null, true);
         }
+        // Allow payment gateway callback redirects
+        if (origin.includes("ccavenue.com") || origin.includes("kotak.com")) {
+            return callback(null, true);
+        }
         callback(new Error(`CORS policy error: origin ${origin} not allowed`));
     },
     credentials: true,
