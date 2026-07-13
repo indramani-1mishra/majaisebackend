@@ -40,8 +40,12 @@ const initiatePayment = async (req, res) => {
         });
 
         // Setup dynamic callback URLs based on current host
-        const protocol = req.protocol;
-        const host = req.get("host");
+        const host = req.get("host") || "";
+        const forwardedProto = req.headers["x-forwarded-proto"];
+        const protocol = (forwardedProto && typeof forwardedProto === "string")
+            ? forwardedProto
+            : (host.includes("api.safehandlifecare.com") ? "https" : req.protocol);
+
         const successUrl = `${protocol}://${host}/api/payments/success`;
         const cancelUrl = `${protocol}://${host}/api/payments/cancel`;
 
