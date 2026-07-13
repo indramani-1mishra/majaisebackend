@@ -150,6 +150,34 @@ const createClientPayment = async (data) => {
             clientPayment: clientPayment._id
         });
 
+        // Save in PaymentTransaction schema as well!
+        try {
+            const PaymentTransaction = require("../modals/PaymentTransaction");
+            const orderId = `TXN-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+            
+            // Try to find if there is an associated Client to set userId
+            let clId = undefined;
+            if (jobCard.patientDetails?.phone) {
+                const Client = require("../modals/clientModel");
+                const client = await Client.findOne({ phone: jobCard.patientDetails.phone });
+                if (client) clId = client._id;
+            }
+
+            await PaymentTransaction.create({
+                orderId,
+                userId: clId,
+                referenceType: "JobCard",
+                referenceId: jobCardId,
+                amount: Number(amount),
+                status: "success",
+                paymentMethod: paymentMethod || "cash",
+                trackingId: data.transactionId || `MAN-${Date.now()}`,
+                proofUrl: proofUrl || ""
+            });
+        } catch (txnError) {
+            console.error("Failed to log PaymentTransaction for JobCard payment:", txnError.message);
+        }
+
         return clientPayment;
 
     } catch (error) {

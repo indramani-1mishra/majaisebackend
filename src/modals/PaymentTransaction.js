@@ -18,7 +18,7 @@ const PaymentTransactionSchema = new mongoose.Schema({
     userId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Client",
-        required: true
+        required: false
     },
     referenceType: {
         type: String,
@@ -57,6 +57,10 @@ const PaymentTransactionSchema = new mongoose.Schema({
     },
     gatewayResponse: {
         type: mongoose.Schema.Types.Mixed, // Raw decrypted JSON response for debugging/auditing
+        default: null
+    },
+    proofUrl: {
+        type: String,
         default: null
     }
 }, { timestamps: true });

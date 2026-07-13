@@ -163,6 +163,25 @@ const enquirySchema = new mongoose.Schema({
     location: {
         latitude: { type: Number, default: null },
         longitude: { type: Number, default: null }
+    },
+
+    // 🔹 Payment Info
+    paymentStatus: {
+        type: String,
+        enum: ["pending", "paid", "failed"],
+        default: "pending"
+    },
+    transactionId: {
+        type: String,
+        default: ""
+    },
+    proofUrl: {
+        type: String,
+        default: ""
+    },
+    paidAmount: {
+        type: Number,
+        default: 0
     }
 
 }, { timestamps: true }); ``

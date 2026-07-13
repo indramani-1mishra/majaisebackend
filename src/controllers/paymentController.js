@@ -1,6 +1,7 @@
 const PaymentTransaction = require("../modals/PaymentTransaction");
 const ProductOrder = require("../modals/ProductOrder");
 const ClientPayment = require("../modals/clientPayment");
+const Enquiry = require("../modals/enqueryModel");
 const serverConfig = require("../config/serverConfig");
 const paymentCrypto = require("../utils/paymentCrypto");
 
@@ -148,6 +149,12 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
                 { jobCardId: updatedTxn.referenceId },
                 { paymentStatus: "paid", paymentMethod: paymentMode?.toLowerCase() || "upi" }
             );
+        } else if (updatedTxn.referenceType === "Enquiry") {
+            await Enquiry.findByIdAndUpdate(updatedTxn.referenceId, {
+                paymentStatus: "paid",
+                transactionId: trackingId || orderId,
+                paidAmount: updatedTxn.amount
+            });
         }
     }
 
@@ -286,8 +293,16 @@ const renderOutcomePage = (res, title, status, orderId, amount, errorMsg = "") =
 
         <script>
             function returnToApp() {
-                // Fire deep link redirection to restore mobile app control context
+                // Try deep link first
+                const start = Date.now();
                 window.location.href = "safehand://payment-callback?status=${status}&orderId=${orderId}";
+                
+                // Fallback to web redirection if deep link is not handled
+                setTimeout(function() {
+                    if (Date.now() - start < 1500) {
+                        window.location.href = "/payment-status?status=${status}&orderId=${orderId}";
+                    }
+                }, 1000);
             }
             
             // Automatically execute deep link after 3 seconds for seamless transition
@@ -379,9 +394,70 @@ const getPaymentStatus = async (req, res) => {
     }
 };
 
+// Record a manual payment (cash / bank transfer upload) for an Enquiry booking by Admin
+const recordManualBookingPayment = async (req, res) => {
+    try {
+        const { enquiryId, transactionId, amount, paymentMethod } = req.body;
+        const proofUrl = req.file?.location || "";
+
+        if (!enquiryId) {
+            return res.status(400).json({
+                success: false,
+                message: "Missing required field: enquiryId is mandatory."
+            });
+        }
+
+        const enquiry = await Enquiry.findById(enquiryId);
+        if (!enquiry) {
+            return res.status(404).json({
+                success: false,
+                message: "Enquiry not found."
+            });
+        }
+
+        // Generate unique Order ID for database transaction logging
+        const orderId = `TXN-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+        // Create transaction in PaymentTransaction schema
+        const transaction = await PaymentTransaction.create({
+            orderId,
+            referenceType: "Enquiry",
+            referenceId: enquiryId,
+            amount: Number(amount) || 0,
+            status: "success",
+            paymentMethod: paymentMethod || "upi",
+            trackingId: transactionId || "",
+            proofUrl: proofUrl || ""
+        });
+
+        // Update the Enquiry document
+        enquiry.paymentStatus = "paid";
+        enquiry.transactionId = transactionId || orderId;
+        enquiry.proofUrl = proofUrl || "";
+        enquiry.paidAmount = Number(amount) || 0;
+        await enquiry.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Payment recorded successfully",
+            data: {
+                transaction,
+                enquiry
+            }
+        });
+    } catch (error) {
+        console.error("Error in recordManualBookingPayment controller:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     initiatePayment,
     paymentSuccessRedirect,
     paymentCancelRedirect,
-    getPaymentStatus
+    getPaymentStatus,
+    recordManualBookingPayment
 };
