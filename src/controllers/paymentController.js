@@ -9,7 +9,7 @@ const paymentCrypto = require("../utils/paymentCrypto");
 const initiatePayment = async (req, res) => {
     try {
         const { amount, referenceType, referenceId, userId, billingName, billingTel, billingEmail, billingAddress, billingCity, billingState, billingZip } = req.body;
-
+        console.log(req.body);
         if (!amount || !referenceType || !referenceId || !userId) {
             return res.status(400).json({
                 success: false,
@@ -59,8 +59,7 @@ const initiatePayment = async (req, res) => {
         if (billingState) billingParams += `&billing_state=${encodeURIComponent(billingState)}`;
         if (billingZip) billingParams += `&billing_zip=${encodeURIComponent(billingZip)}`;
 
-        // FOR PRODUCTION TESTING: Override gateway charge amount to a constant 1.00 INR
-        const gatewayAmount = "1.00";
+        const gatewayAmount = amount ? amount : "1.00";
         const plainTextRequest = `merchant_id=${KOTAK_MERCHANT_ID}&order_id=${orderId}&amount=${gatewayAmount}&currency=INR&redirect_url=${encodeURIComponent(successUrl)}&cancel_url=${encodeURIComponent(cancelUrl)}&language=EN${billingParams}`;
 
         // Encrypt payload
@@ -328,7 +327,7 @@ const paymentSuccessRedirect = async (req, res) => {
     try {
         const { KOTAK_WORKING_KEY } = serverConfig;
         const transaction = await processCallback(req, KOTAK_WORKING_KEY);
-        
+
         return renderOutcomePage(
             res,
             "Payment Successful!",
@@ -357,7 +356,7 @@ const paymentCancelRedirect = async (req, res) => {
     try {
         const { KOTAK_WORKING_KEY } = serverConfig;
         const transaction = await processCallback(req, KOTAK_WORKING_KEY);
-        
+
         return renderOutcomePage(
             res,
             "Payment Cancelled",
