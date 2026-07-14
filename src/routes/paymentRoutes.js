@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const paymentController = require("../controllers/paymentController");
-const { allowAnyAuth } = require("../middleware/authmiddleware");
+const { allowAnyAuth, authMiddleware, isAdmin } = require("../middleware/authmiddleware");
 const upload = require("../middleware/multer");
 
 // Initiate payment transaction - Secured (Client / Admin / Worker can initiate)
@@ -18,5 +18,8 @@ router.get("/status/:orderId", paymentController.getPaymentStatus);
 
 // Record manual booking payment by Admin
 router.post("/record-manual-booking-payment", upload.single("proof"), paymentController.recordManualBookingPayment);
+
+// Get all gateway transactions for Admin - Secured
+router.get("/all-transactions", authMiddleware, isAdmin, paymentController.getAllTransactions);
 
 module.exports = router;

@@ -2,6 +2,7 @@ const PaymentTransaction = require("../modals/PaymentTransaction");
 const ProductOrder = require("../modals/ProductOrder");
 const ClientPayment = require("../modals/clientPayment");
 const Enquiry = require("../modals/enqueryModel");
+const Client = require("../modals/clientModel");
 const serverConfig = require("../config/serverConfig");
 const paymentCrypto = require("../utils/paymentCrypto");
 
@@ -10,7 +11,7 @@ const initiatePayment = async (req, res) => {
     try {
         const { amount, referenceType, referenceId, userId, billingName, billingTel, billingEmail, billingAddress, billingCity, billingState, billingZip } = req.body;
         console.log(req.body);
-        if (!amount || !referenceType || !referenceId || !userId) {
+        if (!amount || !referenceType || !referenceId) {
             return res.status(400).json({
                 success: false,
                 message: "Missing required fields: amount, referenceType, referenceId, and userId are mandatory."
@@ -36,7 +37,16 @@ const initiatePayment = async (req, res) => {
             referenceType,
             referenceId,
             amount,
-            status: "pending"
+            status: "pending",
+            gatewayResponse: {
+                billing_name: billingName || "",
+                billing_tel: billingTel || "",
+                billing_email: billingEmail || "",
+                billing_address: billingAddress || "",
+                billing_city: billingCity || "",
+                billing_state: billingState || "",
+                billing_zip: billingZip || ""
+            }
         });
 
         // Setup dynamic callback URLs based on current host
@@ -121,6 +131,12 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
 
     const finalStatus = statusMap[orderStatus] || "invalid";
 
+    const existingTxn = await PaymentTransaction.findOne({ orderId });
+    const mergedResponse = {
+        ...(existingTxn?.gatewayResponse || {}),
+        ...responseParams
+    };
+
     const updatedTxn = await PaymentTransaction.findOneAndUpdate(
         { orderId },
         {
@@ -130,7 +146,7 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
             cardName,
             status: finalStatus,
             failureMessage,
-            gatewayResponse: responseParams
+            gatewayResponse: mergedResponse
         },
         { new: true }
     );
@@ -466,10 +482,85 @@ const recordManualBookingPayment = async (req, res) => {
     }
 };
 
+// Get all payment transactions for Admin
+const getAllTransactions = async (req, res) => {
+    try {
+        const transactions = await PaymentTransaction.find({}).sort({ createdAt: -1 });
+
+        // Resolve additional names, phone, emails from Enquiries and Clients in bulk
+        const enquiryIds = transactions
+            .filter(t => t.referenceType === "Enquiry" && t.referenceId)
+            .map(t => t.referenceId);
+        const clientIds = transactions
+            .filter(t => t.userId && t.userId.toString() !== "600000000000000000000001")
+            .map(t => t.userId);
+
+        const enquiries = await Enquiry.find({ _id: { $in: enquiryIds } }).select("name phone email");
+        const clients = await Client.find({ _id: { $in: clientIds } }).select("name phone email");
+
+        const enquiryMap = enquiries.reduce((acc, eq) => {
+            acc[eq._id.toString()] = eq;
+            return acc;
+        }, {});
+
+        const clientMap = clients.reduce((acc, c) => {
+            acc[c._id.toString()] = c;
+            return acc;
+        }, {});
+
+        const formattedTransactions = transactions.map(t => {
+            const rawResponse = t.gatewayResponse || {};
+            
+            // Resolve user info from gatewayResponse, Enquiry, or Client
+            const name = rawResponse.billing_name || enquiryMap[t.referenceId]?.name || clientMap[t.userId]?.name || "Guest";
+            const phone = rawResponse.billing_tel || enquiryMap[t.referenceId]?.phone || clientMap[t.userId]?.phone || "N/A";
+            const email = rawResponse.billing_email || enquiryMap[t.referenceId]?.email || clientMap[t.userId]?.email || "N/A";
+
+            return {
+                _id: t._id,
+                orderId: t.orderId,
+                trackingId: t.trackingId,
+                bankRefNo: t.bankRefNo,
+                amount: t.amount,
+                status: t.status,
+                paymentMethod: t.paymentMethod || rawResponse.payment_mode || "N/A",
+                cardName: t.cardName || rawResponse.card_name || "N/A",
+                referenceType: t.referenceType,
+                referenceId: t.referenceId,
+                failureMessage: t.failureMessage || rawResponse.failure_message || null,
+                createdAt: t.createdAt,
+                updatedAt: t.updatedAt,
+                billingInfo: {
+                    name,
+                    phone,
+                    email,
+                    address: rawResponse.billing_address || "N/A",
+                    city: rawResponse.billing_city || "N/A",
+                    state: rawResponse.billing_state || "N/A",
+                    zip: rawResponse.billing_zip || "N/A"
+                },
+                rawResponse: t.gatewayResponse
+            };
+        });
+
+        return res.status(200).json({
+            success: true,
+            data: formattedTransactions
+        });
+    } catch (error) {
+        console.error("Error in getAllTransactions controller:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     initiatePayment,
     paymentSuccessRedirect,
     paymentCancelRedirect,
     getPaymentStatus,
-    recordManualBookingPayment
+    recordManualBookingPayment,
+    getAllTransactions
 };
