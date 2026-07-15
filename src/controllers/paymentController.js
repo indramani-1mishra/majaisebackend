@@ -5,6 +5,7 @@ const Enquiry = require("../modals/enqueryModel");
 const Client = require("../modals/clientModel");
 const serverConfig = require("../config/serverConfig");
 const paymentCrypto = require("../utils/paymentCrypto");
+const clientPaymentService = require("../services/clientPayementService");
 
 // Initiate payment transaction
 const initiatePayment = async (req, res) => {
@@ -163,11 +164,20 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
                 paymentId: trackingId || "PAID"
             });
         } else if (updatedTxn.referenceType === "JobCard") {
-            // Update corresponding ClientPayment record or create one if needed
-            await ClientPayment.findOneAndUpdate(
-                { jobCardId: updatedTxn.referenceId },
-                { paymentStatus: "paid", paymentMethod: paymentMode?.toLowerCase() || "upi" }
-            );
+            // Automatically post to ClientPayment and calculate days covered
+            try {
+                await clientPaymentService.createClientPayment({
+                    jobCardId: updatedTxn.referenceId.toString(),
+                    amount: updatedTxn.amount,
+                    paymentMethod: paymentMode?.toLowerCase() || "upi",
+                    proofUrl: "",
+                    userId: updatedTxn.userId ? updatedTxn.userId.toString() : undefined,
+                    transactionId: trackingId || orderId,
+                    isOnline: true
+                });
+            } catch (postError) {
+                console.error("Error auto-posting online payment to ClientPayment:", postError.message);
+            }
         } else if (updatedTxn.referenceType === "Enquiry") {
             await Enquiry.findByIdAndUpdate(updatedTxn.referenceId, {
                 paymentStatus: "paid",
@@ -556,11 +566,37 @@ const getAllTransactions = async (req, res) => {
     }
 };
 
+// Get payment transactions for the authenticated client or by userId query
+const getUserTransactions = async (req, res) => {
+    try {
+        const userId = req.user?.id || req.query.userId;
+        if (!userId) {
+            return res.status(400).json({
+                success: false,
+                message: "User ID is required."
+            });
+        }
+
+        const transactions = await PaymentTransaction.find({ userId }).sort({ createdAt: -1 });
+        return res.status(200).json({
+            success: true,
+            data: transactions
+        });
+    } catch (error) {
+        console.error("Error in getUserTransactions controller:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     initiatePayment,
     paymentSuccessRedirect,
     paymentCancelRedirect,
     getPaymentStatus,
     recordManualBookingPayment,
-    getAllTransactions
+    getAllTransactions,
+    getUserTransactions
 };

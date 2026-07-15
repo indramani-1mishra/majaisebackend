@@ -22,4 +22,7 @@ router.post("/record-manual-booking-payment", upload.single("proof"), paymentCon
 // Get all gateway transactions for Admin - Secured
 router.get("/all-transactions", authMiddleware, isAdmin, paymentController.getAllTransactions);
 
+// Get all payment transactions for the authenticated client or by userId query - Secured
+router.get("/user-transactions", allowAnyAuth, paymentController.getUserTransactions);
+
 module.exports = router;

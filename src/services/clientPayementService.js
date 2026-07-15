@@ -7,7 +7,7 @@ const { createInvoiceService } = require("./invoiceService");
 
 const createClientPayment = async (data) => {
     try {
-        const { jobCardId, amount, paymentMethod, proofUrl } = data;
+        const { jobCardId, amount, paymentMethod, proofUrl, userId } = data;
 
         const jobCard = await JobCard.findById(jobCardId);
 
@@ -15,8 +15,19 @@ const createClientPayment = async (data) => {
             throw new Error("JobCard not found");
         }
 
-        if (!proofUrl) {
+        if (!proofUrl && !data.isOnline) {
             throw new Error("Please upload a proof of payment");
+        }
+
+        let resolvedUserId = userId;
+        if (!resolvedUserId && jobCard.patientDetails?.phone) {
+            try {
+                const Client = require("../modals/clientModel");
+                const client = await Client.findOne({ phone: jobCard.patientDetails.phone });
+                if (client) resolvedUserId = client._id;
+            } catch (err) {
+                console.error("Error resolving Client userId:", err.message);
+            }
         }
 
         // Get latest payment status
@@ -111,6 +122,7 @@ const createClientPayment = async (data) => {
         // Create payment object
         const clientPaymentData = {
             jobCardId,
+            userId: resolvedUserId || undefined,
 
             amount: Number(amount),
 
@@ -144,28 +156,28 @@ const createClientPayment = async (data) => {
                 clientPaymentData
             );
 
-        // Generate invoice
-        await createInvoiceService({
-            jobcard: jobCardId,
-            clientPayment: clientPayment._id
-        });
+        // Generate invoice only if perDayCustomerCost is set and > 0
+        if (jobCard.perDayCustomerCost && jobCard.perDayCustomerCost > 0) {
+            try {
+                await createInvoiceService({
+                    jobcard: jobCardId,
+                    clientPayment: clientPayment._id
+                });
+            } catch (invErr) {
+                console.error("Failed to generate invoice in createClientPayment:", invErr.message);
+            }
+        } else {
+            console.log(`Skipping invoice generation for client payment ${clientPayment._id} because perDayCustomerCost is not set yet.`);
+        }
 
         // Save in PaymentTransaction schema as well!
         try {
             const PaymentTransaction = require("../modals/PaymentTransaction");
             const orderId = `TXN-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
-            
-            // Try to find if there is an associated Client to set userId
-            let clId = undefined;
-            if (jobCard.patientDetails?.phone) {
-                const Client = require("../modals/clientModel");
-                const client = await Client.findOne({ phone: jobCard.patientDetails.phone });
-                if (client) clId = client._id;
-            }
 
             await PaymentTransaction.create({
                 orderId,
-                userId: clId,
+                userId: resolvedUserId || undefined,
                 referenceType: "JobCard",
                 referenceId: jobCardId,
                 amount: Number(amount),
@@ -280,6 +292,99 @@ const pendingClientRemainingAmountbydate = async ({ startDate, endDate }) => {
     }
 }
 
+const recalculateJobCardPayments = async (jobCardId) => {
+    try {
+        const JobCard = require("../modals/jobcartModel");
+        const Invoice = require("../modals/invoiceModel");
+        const ClientPayment = require("../modals/clientPayment");
+
+        const jobCard = await JobCard.findById(jobCardId);
+        if (!jobCard) {
+            throw new Error("JobCard not found");
+        }
+
+        const perDayAmount = jobCard.perDayCustomerCost || 0;
+        if (perDayAmount <= 0) {
+            console.log(`recalculateJobCardPayments: perDayCustomerCost is ${perDayAmount}, skipping recalculation.`);
+            return;
+        }
+
+        const payments = await ClientPayment.find({ jobCardId }).sort({ paymentDate: 1, createdAt: 1 });
+        
+        let currentAvailable = 0;
+        let currentRemaining = 0;
+        let previousPaidUntil = null;
+
+        const serviceStartDate = new Date(
+            jobCard.serviceStart ||
+            jobCard.inquiryId?.startDate ||
+            new Date()
+        );
+
+        for (const payment of payments) {
+            const totalAvailable = currentAvailable + Number(payment.amount);
+            const paymentToDebt = currentRemaining > 0 ? Math.min(totalAvailable, currentRemaining) : 0;
+            const amountAfterDebt = totalAvailable - paymentToDebt;
+            
+            const daysCovered = Math.floor(amountAfterDebt / perDayAmount);
+            const amountUsedForDays = daysCovered * perDayAmount;
+            
+            const finalRemaining = currentRemaining > totalAvailable ? currentRemaining - totalAvailable : 0;
+            const finalAvailable = amountAfterDebt - amountUsedForDays;
+
+            let paidFromDate;
+            if (previousPaidUntil) {
+                paidFromDate = new Date(previousPaidUntil);
+                paidFromDate.setDate(paidFromDate.getDate() + 1);
+            } else {
+                paidFromDate = new Date(serviceStartDate);
+            }
+
+            let paidUntilDate = new Date(paidFromDate);
+            if (daysCovered > 0) {
+                paidUntilDate.setDate(paidUntilDate.getDate() + (daysCovered - 1));
+            }
+
+            const paymentStatus = finalRemaining > 0 ? "pending" : "paid";
+
+            payment.remainingAmount = finalRemaining;
+            payment.remainingDays = Math.ceil(finalRemaining / perDayAmount);
+            payment.availableBalance = finalAvailable;
+            payment.dayCovered = daysCovered;
+            payment.paymentStatus = paymentStatus;
+            payment.paidFromDate = paidFromDate;
+            if (daysCovered > 0) {
+                payment.paidUntilDate = paidUntilDate;
+            } else {
+                payment.paidUntilDate = undefined;
+            }
+            await payment.save();
+
+            const existingInvoice = await Invoice.findOne({ jobcard: jobCardId, clientPayment: payment._id });
+            if (!existingInvoice) {
+                try {
+                    await createInvoiceService({
+                        jobcard: jobCardId,
+                        clientPayment: payment._id
+                    });
+                    console.log(`Invoice auto-generated for payment ${payment._id} after perDayCustomerCost set.`);
+                } catch (invErr) {
+                    console.error(`Failed to auto-generate invoice during recalculate: ${invErr.message}`);
+                }
+            }
+
+            currentAvailable = finalAvailable;
+            currentRemaining = finalRemaining;
+            if (daysCovered > 0) {
+                previousPaidUntil = paidUntilDate;
+            }
+        }
+    } catch (error) {
+        console.error("Error in recalculateJobCardPayments:", error.message);
+        throw error;
+    }
+};
+
 module.exports = {
     createClientPayment,
     updateClientPayment,
@@ -291,5 +396,6 @@ module.exports = {
     getClientwithoverlimit,
     getTodayDuePayments,
     getReceivedPaymentByDate,
-    pendingClientRemainingAmountbydate
+    pendingClientRemainingAmountbydate,
+    recalculateJobCardPayments
 }
