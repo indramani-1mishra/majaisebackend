@@ -510,19 +510,20 @@ const getAllTransactions = async (req, res) => {
 
         const formattedTransactions = transactions.map(t => {
             const rawResponse = t.gatewayResponse || {};
-            
+
             // Resolve user info from gatewayResponse, Enquiry, or Client
             const name = rawResponse.billing_name || enquiryMap[t.referenceId]?.name || clientMap[t.userId]?.name || "Guest";
             const phone = rawResponse.billing_tel || enquiryMap[t.referenceId]?.phone || clientMap[t.userId]?.phone || "N/A";
             const email = rawResponse.billing_email || enquiryMap[t.referenceId]?.email || clientMap[t.userId]?.email || "N/A";
-
+            const orderStatus = rawResponse.order_status ? rawResponse.order_status.toLowerCase() : "pending";
+            const getwayAmount = rawResponse.amount ? Number(rawResponse.amount) : t.amount;
             return {
                 _id: t._id,
                 orderId: t.orderId,
                 trackingId: t.trackingId,
                 bankRefNo: t.bankRefNo,
-                amount: t.amount,
-                status: t.status,
+                amount: getwayAmount,
+                status: orderStatus,
                 paymentMethod: t.paymentMethod || rawResponse.payment_mode || "N/A",
                 cardName: t.cardName || rawResponse.card_name || "N/A",
                 referenceType: t.referenceType,

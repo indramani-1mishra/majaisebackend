@@ -56,13 +56,29 @@ const deleteQuestionController = async (req, res) => {
 const getQuestionsController = async (req, res) => {
     try {
         const filter = {};
-        if (req.query.serviceId) {
-            filter.serviceId = req.query.serviceId;
+        if (req.query.skillId && req.query.skillId !== 'all') {
+            filter.skillId = req.query.skillId;
         }
-        const questions = await questionService.getAllQuestions(filter);
+        if (req.query.search) {
+            const searchRegex = { $regex: req.query.search, $options: 'i' };
+            filter.$or = [
+                { questionText: searchRegex },
+                { options: searchRegex }
+            ];
+        }
+        const page = req.query.page ? parseInt(req.query.page) : undefined;
+        const limit = req.query.limit ? parseInt(req.query.limit) : undefined;
+        
+        const result = await questionService.getAllQuestions(filter, { page, limit });
         return res.status(200).json({
             success: true,
-            data: questions
+            data: result.questions,
+            pagination: {
+                total: result.total,
+                page: result.page,
+                limit: result.limit,
+                totalPages: result.totalPages
+            }
         });
     } catch (error) {
         const statusCode = error.statusCode || 500;

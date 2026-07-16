@@ -36,8 +36,8 @@ const deleteQuestion = async (id) => {
     return question;
 };
 
-const getAllQuestions = async (filter) => {
-    return await questionRepository.getAllQuestions(filter);
+const getAllQuestions = async (filter, options = {}) => {
+    return await questionRepository.getAllQuestions(filter, options);
 };
 
 const generateWorkerTest = async (workerId) => {

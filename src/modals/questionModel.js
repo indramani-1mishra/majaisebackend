@@ -9,7 +9,7 @@ const questionSchema = new mongoose.Schema({
     options: {
         type: [String],
         validate: {
-            validator: function(v) {
+            validator: function (v) {
                 return v && v.length === 4;
             },
             message: "A question must have exactly 4 options."
@@ -21,11 +21,6 @@ const questionSchema = new mongoose.Schema({
         required: true,
         min: 0,
         max: 3
-    },
-    serviceId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Service",
-        required: false
     },
     skillId: {
         type: mongoose.Schema.Types.ObjectId,
