@@ -329,6 +329,16 @@ const updateJobCardService = async (id, data) => {
 
         console.log(updateData, "updateData");
         const updatedJobCard = await jobcartRepository.updateJobCard(id, updateData);
+
+        if (updateData.perDayCustomerCost && Number(updateData.perDayCustomerCost) > 0) {
+            try {
+                const { recalculateJobCardPayments } = require("./clientPayementService");
+                await recalculateJobCardPayments(id);
+            } catch (recalcError) {
+                console.error("Error running recalculation after updating perDayCustomerCost:", recalcError.message);
+            }
+        }
+
         return updatedJobCard;
     } catch (error) {
         throw error;

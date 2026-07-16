@@ -6,6 +6,11 @@ const ClientPaymentSchema = new mongoose.Schema({
         ref: "JobCard",
         required: true
     },
+    userId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Client",
+        required: false
+    },
     amount: {
         type: Number,
         required: true

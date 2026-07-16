@@ -52,6 +52,7 @@ const getAllClientPayments = async (query = {}) => {
                 { path: 'serviceDetails.service', select: 'name' }
             ]
         })
+        .populate("userId", "name email phone")
         .sort({ paymentDate: -1, createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(Number(limit));
