@@ -118,7 +118,7 @@ app.use('/api/permissions', adminPermissionRoutes);
 
 
 // Swagger Documentation
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+//app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
 // Test Route for Socket.io
 app.get("/test", (req, res) => {
