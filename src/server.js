@@ -125,6 +125,11 @@ app.get("/test", (req, res) => {
     res.sendFile(path.join(__dirname, '../test-socket.html'));
 });
 
+app.get("/testing", (req, res) => {
+    res.send(`<h1>Testing Server is running..... ${TESTINGPORT}</h1>`);
+});
+
+
 app.get("/", (req, res) => {
     res.send(`<h1>Server is running..... ${PORT}</h1>`);
 });
