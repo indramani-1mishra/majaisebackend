@@ -53,6 +53,7 @@ const AdminLogin = async (req, res) => {
             return res.status(200).json({
                 success: true,
                 message: "Admin logged in successfully"
+
             });
         }
 
@@ -85,7 +86,7 @@ const AdminRefreshToken = async (req, res) => {
     try {
         const refreshToken = req.cookies.refreshToken;
 
-        // ✅ Add logging to diagnose auto-logout
+        //  Add logging to diagnose auto-logout
         console.log("[TOKEN REFRESH] Request received", {
             hasRefreshToken: !!refreshToken,
             timestamp: new Date().toISOString(),
@@ -183,8 +184,26 @@ const AdminLogout = async (req, res) => {
     }
 };
 
+const getmyprofileController = async (req, res) => {
+    try {
+        const adminId = req?.user?.id || req?.user?._id;
+        const admin = await AdminLoginService.getmyprofile(adminId);
+        res.status(200).json({
+            success: true,
+            message: "Admin profile fetched successfully",
+            admin
+        });
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+}
+
 module.exports = {
     AdminLogin,
     AdminLogout,
-    AdminRefreshToken
+    AdminRefreshToken,
+    getmyprofileController
 };

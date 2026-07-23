@@ -2,254 +2,389 @@
 
 const PERMISSIONS = [
 
-    {
-       module: "worker",
-       label: "Workers",
- 
-       actions: [
-          "create",
-          "view",
-          "update",
-          "delete",
-          "assign"
-       ]
-    },
- 
-    {
-       module: "admin",
-       label: "Admins",
- 
-       actions: [
-          "create",
-          "view",
-          "update",
-          "delete",
-          "assign"
-       ]
-    },
- 
-    {
-       module: "service",
-       label: "Services",
- 
-       actions: [
-          "create",
-          "view",
-          "update",
-          "delete"
-       ]
-    },
- 
-    {
-       module: "category",
-       label: "Categories",
- 
-       actions: [
-          "create",
-          "view",
-          "update",
-          "delete"
-       ]
-    },
- 
-    {
-       module: "enquiry",
-       label: "Enquiries",
- 
-       actions: [
-          "view",
-          "delete",
-          "assign"
-       ]
-    },
- 
-    {
-       module: "jobCard",
-       label: "Job Cards",
- 
-       actions: [
-          "create",
-          "view",
-          "update",
-          "delete",
-          "approve"
-       ]
-    },
- 
-    {
-       module: "invoice",
-       label: "Invoices",
- 
-       actions: [
-          "create",
-          "view",
-          "update",
-          "delete",
-          "approve",
-          "export"
-       ]
-    },
- 
-    {
-       module: "payment",
-       label: "Payments",
- 
-       actions: [
-          "create",
-          "view",
-          "update",
-          "approve"
-       ]
-    },
- 
-    {
-       module: "payout",
-       label: "Payouts",
- 
-       actions: [
-          "create",
-          "view",
-          "approve"
-       ]
-    },
- 
-    {
-       module: "attendance",
-       label: "Attendance",
- 
-       actions: [
-          "create",
-          "view",
-          "update",
-          "approve"
-       ]
-    },
- 
-    {
-       module: "client",
-       label: "Clients",
- 
-       actions: [
-          "create",
-          "view",
-          "update",
-          "delete"
-       ]
-    },
- 
-    {
-       module: "cart",
-       label: "Cart",
- 
-       actions: [
-          "view",
-          "update",
-          "delete"
-       ]
-    },
- 
-    {
-       module: "dashboard",
-       label: "Dashboard",
- 
-       actions: [
-          "view"
-       ]
-    },
- 
-    {
-       module: "equipment",
-       label: "Equipment",
- 
-       actions: [
-          "create",
-          "view",
-          "update",
-          "delete"
-       ]
-    },
- 
-    {
-       module: "product",
-       label: "Products",
- 
-       actions: [
-          "create",
-          "view",
-          "update",
-          "delete",
-          "export"
-       ]
-    },
- 
-    {
-       module: "order",
-       label: "Orders",
- 
-       actions: [
-          "create",
-          "view",
-          "update",
-          "delete",
-          "approve"
-       ]
-    },
- 
-    {
-       module: "checkout",
-       label: "Checkout",
- 
-       actions: [
-          "create",
-          "view"
-       ]
-    },
- 
-    {
-       module: "workerLead",
-       label: "Worker Leads",
- 
-       actions: [
-          "create",
-          "view",
-          "update",
-          "delete",
-          "assign"
-       ]
-    }
- 
- ];
- 
- 
- 
- // ===============================
- // ALL MODULES ARRAY
- // ===============================
- 
- const MODULES = PERMISSIONS.map(
-    item => item.module
- );
- 
- 
- 
- // ===============================
- // ALL ACTIONS ARRAY
- // ===============================
- 
- const ACTIONS = [
-    "create",
-    "view",
-    "update",
-    "delete",
-    "approve",
-    "assign",
-    "export"
- ];
- 
- 
- 
- module.exports = {
-    PERMISSIONS,
-    MODULES,
-    ACTIONS
- };
+   {
+      module: "worker",
+      label: "Workers",
+      icon: "FiUsers",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
+         { action: "assign", label: "Assign", icon: "FiUserCheck" }
+      ]
+   },
+
+   {
+      module: "admin",
+      label: "Admins",
+      icon: "FiShield",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
+         { action: "assign", label: "Assign", icon: "FiUserCheck" }
+      ]
+   },
+
+   {
+      module: "service",
+      label: "Services",
+      icon: "FiBriefcase",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
+      module: "category",
+      label: "Categories",
+      icon: "FiFolder",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
+      module: "enquiry",
+      label: "Enquiries",
+      icon: "FiMessageSquare",
+
+      actions: [
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
+         { action: "assign", label: "Assign", icon: "FiUserCheck" }
+      ]
+   },
+
+   {
+      module: "jobCard",
+      label: "Job Cards",
+      icon: "FiClipboard",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
+         { action: "approve", label: "Approve", icon: "FiCheckSquare" }
+      ]
+   },
+
+   {
+      module: "invoice",
+      label: "Invoices",
+      icon: "FiFileText",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
+         { action: "approve", label: "Approve", icon: "FiCheckSquare" },
+         { action: "export", label: "Export", icon: "FiDownload" }
+      ]
+   },
+
+   {
+      module: "payment",
+      label: "Payments",
+      icon: "FiCreditCard",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "approve", label: "Approve", icon: "FiCheckSquare" }
+      ]
+   },
+
+   {
+      module: "payout",
+      label: "Payouts",
+      icon: "FiDollarSign",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "approve", label: "Approve", icon: "FiCheckSquare" }
+      ]
+   },
+
+   {
+      module: "attendance",
+      label: "Attendance",
+      icon: "FiCalendar",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "approve", label: "Approve", icon: "FiCheckSquare" }
+      ]
+   },
+
+   {
+      module: "client",
+      label: "Clients",
+      icon: "FiHome",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
+      module: "cart",
+      label: "Cart",
+      icon: "FiShoppingCart",
+
+      actions: [
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
+      module: "dashboard",
+      label: "Dashboard",
+      icon: "FiPieChart",
+
+      actions: [
+         { action: "view", label: "View", icon: "FiEye" }
+      ]
+   },
+
+   {
+      module: "equipment",
+      label: "Equipment",
+      icon: "FiTool",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
+      module: "product",
+      label: "Products",
+      icon: "FiPackage",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
+         { action: "export", label: "Export", icon: "FiDownload" }
+      ]
+   },
+
+   {
+      module: "order",
+      label: "Orders",
+      icon: "FiList",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
+         { action: "approve", label: "Approve", icon: "FiCheckSquare" }
+      ]
+   },
+
+   {
+      module: "checkout",
+      label: "Checkout",
+      icon: "FiCheckSquare",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" }
+      ]
+   },
+
+   {
+      module: "workerLead",
+      label: "Worker Leads",
+      icon: "FiUserCheck",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
+         { action: "assign", label: "Assign", icon: "FiUserCheck" }
+      ]
+   },
+
+   {
+      module: "paymentTransaction",
+      label: "Payment Transactions",
+      icon: "FiRefreshCw",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
+      module: "location",
+      label: "Locations",
+      icon: "FiMapPin",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
+      module: "appVersion",
+      label: "App Versions",
+      icon: "FiSmartphone",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
+      module: "question",
+      label: "Questions",
+      icon: "FiHelpCircle",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
+      module: "skill",
+      label: "Skills",
+      icon: "FiStar",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
+      module: "jobPost",
+      label: "Job Posts",
+      icon: "FiSend",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
+      module: "review",
+      label: "Reviews",
+      icon: "FiMessageCircle",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
+      module: "adminPermission",
+      label: "Admin Permissions",
+      icon: "FiLock",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
+      module: "clientPayment",
+      label: "Client Payments",
+      icon: "FiCreditCard",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   }
+
+];
+
+
+
+// ===============================
+// ALL MODULES ARRAY
+// ===============================
+
+const MODULES = PERMISSIONS.map(
+   item => item.module
+);
+
+
+
+// ===============================
+// ALL ACTIONS ARRAY
+// ===============================
+
+const ACTIONS = [
+   { action: "create", label: "Create", icon: "FiPlus" },
+   { action: "view", label: "View", icon: "FiEye" },
+   { action: "update", label: "Update", icon: "FiEdit2" },
+   { action: "delete", label: "Delete", icon: "FiTrash2" },
+   { action: "approve", label: "Approve", icon: "FiCheckSquare" },
+   { action: "assign", label: "Assign", icon: "FiUserCheck" },
+   { action: "export", label: "Export", icon: "FiDownload" }
+];
+
+
+
+module.exports = {
+   PERMISSIONS,
+   MODULES,
+   ACTIONS
+};

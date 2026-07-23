@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { checkAppVersion, upsertAppVersion, getAppVersionConfig } = require("../controllers/appVersionController");
-const { authMiddleware, isAdmin } = require("../middleware/authmiddleware");
+const { authMiddleware, isPermission } = require("../middleware/authmiddleware");
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PUBLIC ROUTE — No auth required
@@ -17,7 +17,7 @@ router.get("/version-check", checkAppVersion);
 // POST /api/app/admin/version       → Create or update version config
 // GET  /api/app/admin/version       → View all platform version configs
 // ─────────────────────────────────────────────────────────────────────────────
-router.post("/admin/version", authMiddleware, isAdmin, upsertAppVersion);
-router.get("/admin/version", authMiddleware, isAdmin, getAppVersionConfig);
+router.post("/admin/version", authMiddleware, isPermission("appVersion", "create"), upsertAppVersion);
+router.get("/admin/version", authMiddleware, isPermission("appVersion", "view"), getAppVersionConfig);
 
 module.exports = router;

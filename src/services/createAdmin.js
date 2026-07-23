@@ -1,7 +1,12 @@
 const adminRepository = require("../repository/adminrepository");
 const jwt = require("jsonwebtoken");
 const { JWT_SECRET } = require("../config/serverConfig");
-const { createAdminPermission, updatePermissionByAdminId } = require("../repository/adminPermissionRepository");
+const {
+    createAdminPermissionRepository,
+    upsertAdminPermissionByAdminIdRepository,
+    getAdminPermissionByAdminIdRepository
+} = require("../repository/adminPermissionrepo");
+const AdminPermissionModel = require("../modals/AdminPermissionModel");
 
 
 const createAdminService = async (data) => {
@@ -37,7 +42,7 @@ const createAdminService = async (data) => {
 
     // Check Existing Admin
     const existingAdmin =
-    await adminRepository.findAdminByEmail(data.email);
+        await adminRepository.findAdminByEmail(data.email);
 
     if (existingAdmin) {
         throw new Error("Admin already exists");
@@ -46,27 +51,18 @@ const createAdminService = async (data) => {
 
     // Create Admin
     const admin =
-    await adminRepository.createAdmin(data);
+        await adminRepository.createAdmin(data);
 
 
-    // Create Permissions For HR
-    if (data.role === "hr") {
+    // Create Permissions For Non-Admin Roles (HR / Staff)
+    if (admin.role !== "admin") {
+        const initialPermissions = (data.permissions && Array.isArray(data.permissions))
+            ? data.permissions
+            : [];
 
-        if (
-            !data.permissions ||
-            !Array.isArray(data.permissions)
-        ) {
-            throw new Error(
-                "Permissions are required for HR"
-            );
-        }
-
-        await createAdminPermission({
-
+        await createAdminPermissionRepository({
             adminId: admin._id,
-
-            permissions: data.permissions
-
+            permissions: initialPermissions
         });
     }
 
@@ -74,10 +70,10 @@ const createAdminService = async (data) => {
     return admin;
 };
 
-const approveAdminService = async (id,adminId) => {
+const approveAdminService = async (id, adminId) => {
     const admin = await adminRepository.getAdminById(id);
     const approver = await adminRepository.getAdminById(adminId);
-    if(approver.role!=="admin"){
+    if (approver.role !== "admin") {
         throw new Error("Only admin can approve");
     }
     if (!admin) {
@@ -88,10 +84,10 @@ const approveAdminService = async (id,adminId) => {
     return { admin: updatedAdmin, token };
 };
 
-const deactivateAdminService = async (id,adminId) => {
+const deactivateAdminService = async (id, adminId) => {
     const admin = await adminRepository.getAdminById(id);
     const deactivator = await adminRepository.getAdminById(adminId);
-    if(deactivator.role!=="admin"){
+    if (deactivator.role !== "admin") {
         throw new Error("Only admin can deactivate");
     }
     if (!admin) {
@@ -104,18 +100,41 @@ const updateAdminService = async (id, data) => {
     if (!admin) {
         throw new Error("Admin not found");
     }
-   
-   const updateData =  await adminRepository.updateAdmin(id, data);
-   if(admin.role==="hr"){
-    await updatePermissionByAdminId(id,data.permissions)
 
-   }
- return updateData;
+    const updateData = await adminRepository.updateAdmin(id, data);
+
+    return updateData;
 
 };
 
 const getAllAdminsService = async (query) => {
-    return await adminRepository.getAllAdmins(query);
+    const admins = await adminRepository.getAllAdmins(query);
+    const adminsPlain = admins.map(admin => admin.toObject());
+    const adminIds = adminsPlain.map(admin => admin._id);
+
+    const permissionsList = await AdminPermissionModel.find({ adminId: { $in: adminIds } });
+
+    const permissionsMap = {};
+    permissionsList.forEach(p => {
+        permissionsMap[p.adminId.toString()] = p.permissions;
+    });
+
+    adminsPlain.forEach(admin => {
+        admin.permissions = permissionsMap[admin._id.toString()] || [];
+    });
+
+    return adminsPlain;
+};
+
+const getAdminByIdService = async (id) => {
+    const admin = await adminRepository.getAdminById(id);
+    if (!admin) {
+        throw new Error("Admin not found");
+    }
+    const adminObj = admin.toObject();
+    const permission = await getAdminPermissionByAdminIdRepository(id);
+    adminObj.permissions = permission ? permission.permissions : [];
+    return adminObj;
 };
 
 const makeAdminService = async (id) => {
@@ -129,13 +148,15 @@ const makeAdminService = async (id) => {
 
 
 
+
+
 module.exports = {
     createAdminService,
     findAdminByEmailService: adminRepository.findAdminByEmail,
     updateAdminService,
     deleteAdminService: adminRepository.deleteAdmin,
     getAllAdminsService,
-    getAdminByIdService: adminRepository.getAdminById,
+    getAdminByIdService,
     approveAdminService,
     deactivateAdminService,
     makeAdminService

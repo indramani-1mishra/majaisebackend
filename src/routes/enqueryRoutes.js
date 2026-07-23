@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { authMiddleware, isAdmin, optionalClientAuthMiddleware } = require("../middleware/authmiddleware");
+const { authMiddleware, isPermission, optionalClientAuthMiddleware } = require("../middleware/authmiddleware");
 const {
     createEnquiry,
     updateEnquiry,
@@ -15,14 +15,14 @@ const {
 } = require("../controllers/enqueryController");
 
 router.post("/", optionalClientAuthMiddleware, createEnquiry);
-router.get("/", authMiddleware, isAdmin, getAllEnquiries);
-router.get("/status/:status", authMiddleware, isAdmin, getEnquiriesByStatus);
-router.get("/type/:type", authMiddleware, isAdmin, getEnquiriesByType);
-router.get("/type/:type/status/:status", authMiddleware, isAdmin, getEnquiryByTypeAndStatus);
-router.get("/:id", authMiddleware, isAdmin, getEnquiryById);
-router.put("/:id", authMiddleware, isAdmin, updateEnquiry);
-router.patch("/:id/status", authMiddleware, isAdmin, updateEnquiryStatus);
-router.delete("/:id", authMiddleware, isAdmin, deleteEnquiry);
-router.patch("/:id/convert", authMiddleware, isAdmin, convertEnquiryStatus);
+router.get("/", authMiddleware, isPermission("enquiry", "view"), getAllEnquiries);
+router.get("/status/:status", authMiddleware, isPermission("enquiry", "view"), getEnquiriesByStatus);
+router.get("/type/:type", authMiddleware, isPermission("enquiry", "view"), getEnquiriesByType);
+router.get("/type/:type/status/:status", authMiddleware, isPermission("enquiry", "view"), getEnquiryByTypeAndStatus);
+router.get("/:id", authMiddleware, isPermission("enquiry", "view"), getEnquiryById);
+router.put("/:id", authMiddleware, isPermission("enquiry", "update"), updateEnquiry);
+router.patch("/:id/status", authMiddleware, isPermission("enquiry", "update"), updateEnquiryStatus);
+router.delete("/:id", authMiddleware, isPermission("enquiry", "delete"), deleteEnquiry);
+router.patch("/:id/convert", authMiddleware, isPermission("enquiry", "update"), convertEnquiryStatus);
 
 module.exports = router;

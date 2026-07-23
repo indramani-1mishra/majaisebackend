@@ -1,0 +1,677 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "SafeHand Lifecare - Admin Auth & Permissions API",
+    "description": "API Specification for Admin authentication, profile management, and permissions configuration. You can import this file directly into Postman to run tests.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local Development Server"
+    }
+  ],
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "summary": "Admin Login & OTP System",
+        "description": "Two-step authentication. First request: send only `phone` to request OTP. Second request: send both `phone` and `otp` to verify and authenticate. Upon successful verification, `adminToken` (Access Token) and `refreshToken` cookies are set.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "description": "10-digit registered phone number",
+                    "example": "9876543210"
+                  },
+                  "otp": {
+                    "type": "string",
+                    "description": "6-digit OTP received via WhatsApp (Send only when verifying)",
+                    "example": "123456"
+                  }
+                },
+                "required": [
+                  "phone"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful request. If OTP was requested, returns OTP metadata. If OTP was verified, sets cookies and logs in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "OTP sent successfully / Admin logged in successfully"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid OTP, unapproved account, or rate-limited cooldown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": false
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Invalid OTP. 4 attempts remaining."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "summary": "Refresh Access Token",
+        "description": "Refreshes expired `adminToken` using the HTTP-only `refreshToken` cookie.",
+        "responses": {
+          "200": {
+            "description": "Access token successfully refreshed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Access token refreshed successfully"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired refresh token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": false
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Invalid or expired refresh token"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "summary": "Admin Logout",
+        "description": "Invalidates active session, deletes refresh token from database, and clears authentication cookies.",
+        "responses": {
+          "200": {
+            "description": "Logged out successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Admin logged out successfully"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admins/create": {
+      "post": {
+        "summary": "Create Admin Account",
+        "description": "Creates a new Admin/HR/Staff account. Requires Super Admin cookies.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Jane Doe"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "example": "9876543210"
+                  },
+                  "email": {
+                    "type": "string",
+                    "example": "jane@safehand.com"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "hr",
+                      "staff"
+                    ],
+                    "example": "hr"
+                  },
+                  "image": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Optional profile picture upload"
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "description": "JSON stringified list of modules & actions. (Optional, defaults to empty array `[]` for non-admins)",
+                    "example": "[{\"module\":\"invoice\",\"actions\":[\"view\",\"create\"]}]"
+                  }
+                },
+                "required": [
+                  "name",
+                  "phone",
+                  "email",
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Account created successfully in pending status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Admin created successfully (pending approval)"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admins/update/{id}": {
+      "put": {
+        "summary": "Update Admin Account & Permissions",
+        "description": "Updates profile fields and dynamically alters permissions for the account. Requires Super Admin cookies.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "User ObjectId to update",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Jane Smith"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "example": "9876543210"
+                  },
+                  "email": {
+                    "type": "string",
+                    "example": "jane@safehand.com"
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "description": "Optional array of objects representing updated permissions.",
+                    "example": "[{\"module\":\"invoice\",\"actions\":[\"view\",\"create\",\"update\"]}]"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Account successfully updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admins/getall": {
+      "get": {
+        "summary": "Get All Admin Profiles",
+        "description": "Lists all administrators with their respective permission mappings loaded. Requires Super Admin cookies.",
+        "responses": {
+          "200": {
+            "description": "List of admins",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admins/get/{id}": {
+      "get": {
+        "summary": "Get Admin Profile by ID",
+        "description": "Gets profile and populated permissions for a specific Admin ID. Requires Super Admin cookies.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "User ObjectId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profile data retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admins/delete/{id}": {
+      "delete": {
+        "summary": "Delete Admin Profile",
+        "description": "Deletes an admin profile. Requires Super Admin cookies.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "User ObjectId to delete",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admins/makeadmin/{id}": {
+      "post": {
+        "summary": "Promote to Admin Role",
+        "description": "Promotes a Staff/HR account to role `admin`. Requires Super Admin cookies.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "User ObjectId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Promoted successfully"
+          }
+        }
+      }
+    },
+    "/api/admins/approve/{id}": {
+      "put": {
+        "summary": "Approve Admin Account",
+        "description": "Approves a pending account, setting status to active. Requires Super Admin cookies.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "User ObjectId to approve",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Approved successfully"
+          }
+        }
+      }
+    },
+    "/api/admins/deactivate/{id}": {
+      "put": {
+        "summary": "Deactivate Admin Account",
+        "description": "Locks an active admin account. Requires Super Admin cookies.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "User ObjectId to deactivate",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deactivated successfully"
+          }
+        }
+      }
+    },
+    "/api/admins/permissions/config": {
+      "get": {
+        "summary": "Get Permissions Configuration List",
+        "description": "Returns the dictionary of all modules, human-readable labels, and allowed actions.",
+        "responses": {
+          "200": {
+            "description": "Permissions configurations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/permissions/create": {
+      "post": {
+        "summary": "Create Dedicated Permission Record",
+        "description": "Directly creates a permission record for an adminId. Requires Admin cookies.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "adminId": {
+                    "type": "string",
+                    "description": "User ObjectId",
+                    "example": "69cb4a6894f252114504aaa7"
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "example": "[{\"module\":\"invoice\",\"actions\":[\"view\",\"create\"]}]"
+                  }
+                },
+                "required": [
+                  "adminId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Permission record created successfully"
+          }
+        }
+      }
+    },
+    "/api/permissions/admin/{adminId}": {
+      "get": {
+        "summary": "Get Permission Record by Admin ID",
+        "description": "Directly fetches a permission document by adminId. Requires Admin cookies.",
+        "parameters": [
+          {
+            "name": "adminId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Permission record returned"
+          }
+        }
+      },
+      "put": {
+        "summary": "Upsert Permissions by Admin ID",
+        "description": "Saves or overwrites permission configurations for an adminId. Requires Admin cookies.",
+        "parameters": [
+          {
+            "name": "adminId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "permissions": {
+                    "type": "array",
+                    "example": "[{\"module\":\"invoice\",\"actions\":[\"view\",\"create\",\"update\"]}]"
+                  }
+                },
+                "required": [
+                  "permissions"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Permissions updated successfully"
+          }
+        }
+      }
+    },
+    "/api/permissions/remove-action": {
+      "post": {
+        "summary": "Remove Single Action from Module",
+        "description": "Dynamically filters out a specific action from a module's permissions array. Requires Admin cookies.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "adminId": {
+                    "type": "string",
+                    "example": "69cb4a6894f252114504aaa7"
+                  },
+                  "module": {
+                    "type": "string",
+                    "example": "invoice"
+                  },
+                  "action": {
+                    "type": "string",
+                    "example": "create"
+                  }
+                },
+                "required": [
+                  "adminId",
+                  "module",
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Action permission removed successfully"
+          }
+        }
+      }
+    },
+    "/api/permissions/remove-module": {
+      "post": {
+        "summary": "Remove Entire Module Permission",
+        "description": "Dynamically deletes the permission configuration block for a module. Requires Admin cookies.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "adminId": {
+                    "type": "string",
+                    "example": "69cb4a6894f252114504aaa7"
+                  },
+                  "module": {
+                    "type": "string",
+                    "example": "invoice"
+                  }
+                },
+                "required": [
+                  "adminId",
+                  "module"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Module permissions removed successfully"
+          }
+        }
+      }
+    }
+  }
+}

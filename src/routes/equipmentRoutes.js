@@ -1,12 +1,12 @@
 const express = require("express");
 const router = express.Router();
 const equipmentController = require("../controllers/equipmentController");
-const { authMiddleware, isAdmin } = require("../middleware/authmiddleware");
+const { authMiddleware, isPermission } = require("../middleware/authmiddleware");
 
 // Admin Routes
-router.post("/create", authMiddleware, isAdmin, equipmentController.uploadImages, equipmentController.createEquipmentController);
-router.patch("/update/:id", authMiddleware, isAdmin, equipmentController.uploadImages, equipmentController.updateEquipmentController);
-router.delete("/delete/:id", authMiddleware, isAdmin, equipmentController.deleteEquipmentController);
+router.post("/create", authMiddleware, isPermission("equipment", "create"), equipmentController.uploadImages, equipmentController.createEquipmentController);
+router.patch("/update/:id", authMiddleware, isPermission("equipment", "update"), equipmentController.uploadImages, equipmentController.updateEquipmentController);
+router.delete("/delete/:id", authMiddleware, isPermission("equipment", "delete"), equipmentController.deleteEquipmentController);
 
 // Public Routes
 router.get("/getall", equipmentController.getAllEquipmentsController);

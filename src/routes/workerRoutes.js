@@ -2,13 +2,13 @@ const express = require("express");
 const router = express.Router();
 const workerController = require("../controllers/workerController");
 const upload = require("../middleware/multer");
-const { authMiddleware, isAdmin, allowAnyAuth, workerAuthMiddleware } = require("../middleware/authmiddleware");
+const { authMiddleware, allowAnyAuth, workerAuthMiddleware, isPermission } = require("../middleware/authmiddleware");
 
 // Create Worker - Admin only
 router.post(
     "/create",
     authMiddleware,
-    isAdmin,
+    isPermission("worker", "create"),
     upload.fields([
         { name: "image", maxCount: 1 },
         { name: "documents", maxCount: 10 },
@@ -16,14 +16,15 @@ router.post(
     ]),
     workerController.createWorkerController
 );
-router.get("/getbyphone/:phone", workerController.getWorkerByPhoneController);
-router.get("/getbyemail/:email", workerController.getWorkerByEmailController);
+router.get("/getbyphone/:phone", authMiddleware, isPermission("worker", "view"), workerController.getWorkerByPhoneController);
+router.get("/getbyemail/:email", authMiddleware, isPermission("worker", "view"), workerController.getWorkerByEmailController);
 
 
 // Update Worker - Admin only
 router.put(
     "/update/:id",
-    allowAnyAuth,
+    authMiddleware,
+    isPermission("worker", "update"),
     upload.fields([
         { name: "image", maxCount: 1 },
         { name: "documents", maxCount: 10 },
@@ -34,24 +35,24 @@ router.put(
 
 // Get All Workers - Admin only 
 // (If you want staff or frontend to see this without admin login, you can remove isAdmin or authMiddleware)
-router.get("/getall", authMiddleware, isAdmin, workerController.getAllWorkersController);
+router.get("/getall", authMiddleware, isPermission("worker", "view"), workerController.getAllWorkersController);
 
 // Get Worker by ID - Admin only
-router.get("/get/:id", allowAnyAuth, workerController.getWorkerByIdController);
+router.get("/get/:id", authMiddleware, isPermission("worker", "view"), workerController.getWorkerByIdController);
 
 // Delete Worker - Admin only
-router.delete("/delete/:id", authMiddleware, isAdmin, workerController.deleteWorkerController);
+router.delete("/delete/:id", authMiddleware, isPermission("worker", "delete"), workerController.deleteWorkerController);
 
-router.get("/free", authMiddleware, isAdmin, workerController.getFreeWorkersController);
+router.get("/free", authMiddleware, isPermission("worker", "view"), workerController.getFreeWorkersController);
 
 // Filter workers by admin who created them
-router.get("/by-admin/:adminId", authMiddleware, isAdmin, workerController.getWorkersByAdminIdController);
+router.get("/by-admin/:adminId", authMiddleware, isPermission("worker", "view"), workerController.getWorkersByAdminIdController);
 
 // Filter workers by busy status: "busy" or "free"
-router.get("/by-status/:status", authMiddleware, isAdmin, workerController.getWorkersByBusyStatusController);
+router.get("/by-status/:status", authMiddleware, isPermission("worker", "view"), workerController.getWorkersByBusyStatusController);
 
 // Filter workers by createdAt date range
-router.get("/by-date", authMiddleware, isAdmin, workerController.getWorkersByDateRangeController);
+router.get("/by-date", authMiddleware, isPermission("worker", "view"), workerController.getWorkersByDateRangeController);
 
 // Respond to checkin call notification (Yes/No)
 router.post("/respond-checkin-alert", allowAnyAuth, workerController.respondToCheckInAlertController);
@@ -84,7 +85,7 @@ router.put(
 router.put(
     "/admin-approve/:id",
     authMiddleware,
-    isAdmin,
+    isPermission("worker", "approve"),
     workerController.adminApproveWorkerController
 );
 

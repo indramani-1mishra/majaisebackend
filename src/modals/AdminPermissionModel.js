@@ -2,19 +2,18 @@ const mongoose = require("mongoose");
 
 const permissionSchema = new mongoose.Schema({
 
-   adminId:{
-      type:mongoose.Schema.Types.ObjectId,
-      ref:"Admin",
-      required:true,
-      unique:true
+   adminId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Admin",
+      required: true,
+      unique: true
    },
-
-   permissions:[
+   permissions: [
       {
-         module:{
-            type:String,
-            required:true,
-            enum:[
+         module: {
+            type: String,
+            required: true,
+            enum: [
                "worker",
                "admin",
                "service",
@@ -32,27 +31,38 @@ const permissionSchema = new mongoose.Schema({
                "product",
                "order",
                "checkout",
-               "workerLead"
+               "workerLead",
+               "paymentTransaction",
+               "location",
+               "appVersion",
+               "question",
+               "skill",
+               "jobPost",
+               "review",
+               "adminPermission",
+               "clientPayment"
+
             ]
          },
 
-         actions:[
+         actions: [
             {
-               type:String,
-               enum:[
+               type: String,
+               enum: [
                   "create",
                   "view",
                   "update",
                   "delete",
                   "approve",
                   "assign"
+
                ]
             }
          ]
       }
    ]
 
-},{timestamps:true})
+}, { timestamps: true })
 
 module.exports = mongoose.model(
    "Permission",

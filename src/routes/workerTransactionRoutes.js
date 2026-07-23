@@ -1,10 +1,10 @@
 const express = require("express");
 const router = express.Router();
 const workerTransactionController = require("../controllers/workerTransactionController");
-const { authMiddleware, isAdmin, allowAnyAuth } = require("../middleware/authmiddleware");
+const { authMiddleware, isPermission, allowAnyAuth } = require("../middleware/authmiddleware");
 
 // Get all transactions (Admin only)
-router.get("/getall", authMiddleware, isAdmin, workerTransactionController.getAllTransactionsController);
+router.get("/getall", authMiddleware, isPermission("paymentTransaction", "view"), workerTransactionController.getAllTransactionsController);
 
 // Get transaction by ID (Allow any authenticated admin or worker)
 router.get("/get/:id", allowAnyAuth, workerTransactionController.getTransactionByIdController);

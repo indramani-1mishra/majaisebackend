@@ -1,4 +1,5 @@
 const Admin = require("../modals/adminModal");
+require("../modals/AdminPermissionModel");
 
 const createAdmin = async (data) => {
     const admin = new Admin(data);

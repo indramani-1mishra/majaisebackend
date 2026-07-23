@@ -1,6 +1,6 @@
 const express = require("express");
 const upload = require("../middleware/multer");
-const { authMiddleware, isAdmin } = require("../middleware/authmiddleware");
+const { authMiddleware, isPermission, } = require("../middleware/authmiddleware");
 const {
     createProductController,
     getAllProductsController,
@@ -13,13 +13,13 @@ const {
 const router = express.Router();
 
 // Public Routes
-router.get("/all", getAllProductsController);
-router.get("/by-subcategory/:subCategoryId", getProductsBySubCategoryController);
-router.get("/:id", getProductByIdController);
+router.get("/all", authMiddleware, getAllProductsController);
+router.get("/by-subcategory/:subCategoryId", authMiddleware, getProductsBySubCategoryController);
+router.get("/:id", authMiddleware, getProductByIdController);
 
 // Admin Routes
-router.post("/create", authMiddleware, isAdmin, upload.array("image", 5), createProductController);
-router.patch("/update/:id", authMiddleware, isAdmin, upload.array("image", 5), updateProductController);
-router.delete("/delete/:id", authMiddleware, isAdmin, deleteProductController);
+router.post("/create", authMiddleware, upload.array("image", 5), createProductController);
+router.patch("/update/:id", authMiddleware, upload.array("image", 5), updateProductController);
+router.delete("/delete/:id", authMiddleware, deleteProductController);
 
 module.exports = router;

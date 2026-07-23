@@ -1,6 +1,8 @@
 const jwt = require("jsonwebtoken");
 const { JWT_SECRET, NODE_ENV } = require("../config/serverConfig");
 
+const AdminPermissionModel = require("../modals/AdminPermissionModel");
+const AdminModel = require("../modals/adminModal");
 const authMiddleware = async (req, res, next) => {
     try {
         const token = req.cookies.adminToken;
@@ -9,6 +11,17 @@ const authMiddleware = async (req, res, next) => {
         }
         const decoded = jwt.verify(token, JWT_SECRET);
         req.user = decoded;
+        const findRole = await AdminModel.findById(decoded.id);
+
+        if (findRole.role !== decoded.role) {
+            decoded.role = findRole.role;
+
+        }
+        const permission = await AdminPermissionModel.findOne({ adminId: decoded.id });
+
+        console.log("permissions", permission);
+        req.user.permission = permission?.permissions;
+
         next();
     } catch (error) {
         return res.status(401).json({ message: "Unauthorized", error: error.message });
@@ -109,7 +122,7 @@ const optionalClientAuthMiddleware = async (req, res, next) => {
         if (!token && req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
             token = req.headers.authorization.split(" ")[1];
         }
-        
+
         if (token) {
             const decoded = jwt.verify(token, JWT_SECRET);
             req.user = decoded;
@@ -120,11 +133,49 @@ const optionalClientAuthMiddleware = async (req, res, next) => {
     next();
 }
 
+const isPermission = (module, action) => {
+    return (req, res, next) => {
+        if (!module || !action) {
+            return res.status(400).json({
+                message: "Module and action are required"
+            });
+        }
+        if (!req.user) {
+
+            return res.status(401).json({
+                message: "User not authenticated"
+            });
+        }
+
+        if (req.user.role === "admin") {
+            return next();
+        }
+
+        const hasPermission = req.user?.permission?.length > 0 && req.user?.permission?.some(
+            (permission) => {
+                return permission.module === module &&
+                    permission.actions.includes(action)
+            }
+        );
+
+
+
+        if (!hasPermission) {
+            return res.status(403).json({
+                message: "You don't have permission to perform this action"
+            });
+        }
+
+        next();
+    };
+};
+
 module.exports = {
     authMiddleware,
     isAdmin,
     workerAuthMiddleware,
     allowAnyAuth,
     clientAuthMiddleware,
-    optionalClientAuthMiddleware
+    optionalClientAuthMiddleware,
+    isPermission
 };

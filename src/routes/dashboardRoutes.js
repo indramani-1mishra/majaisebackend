@@ -1,10 +1,10 @@
 const express = require("express");
 const router = express.Router();
 const dashboardService = require("../services/dashboardService");
-const { authMiddleware, isAdmin } = require("../middleware/authmiddleware");
+const { authMiddleware, isPermission } = require("../middleware/authmiddleware");
 
 // GET /api/dashboard/summary?filter=today
-router.get("/summary", authMiddleware, isAdmin, async (req, res) => {
+router.get("/summary", authMiddleware, isPermission("dashboard", "view"), async (req, res) => {
     try {
         const { filter } = req.query;
         const response = await dashboardService.getAdminDashboardSummary(filter);

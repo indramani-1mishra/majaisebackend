@@ -33,32 +33,11 @@ const adminSchema = new mongoose.Schema({
         ],
         default: "staff"
     },
-
-    permissions: [
-
-        {
-            module: {
-                type: String,
-                
-            },
-
-            actions: [{
-                type: String,
-                enum: [
-                    "create",
-                    "view",
-                    "edit",
-                    "delete",
-                    "assign",
-                    "approve",
-                    "export"
-                ]
-            }]
-        }
-
-    ],
-
-
+    permissions: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Permissions",
+        default: null
+    },
     // Account Status
     isActive: {
         type: Boolean,
@@ -74,7 +53,6 @@ const adminSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
-
 
     // OTP
     otp: {
@@ -144,5 +122,4 @@ const adminSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 
-module.exports =
-mongoose.model("Admin", adminSchema);
+module.exports = mongoose.model("Admin", adminSchema);

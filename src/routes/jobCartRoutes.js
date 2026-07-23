@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { authMiddleware, isAdmin } = require("../middleware/authmiddleware");
+const { authMiddleware, isPermission } = require("../middleware/authmiddleware");
 const {
     createJobCardController,
     updateJobCardController,
@@ -21,17 +21,17 @@ const {
 // ----------------------------------------------------
 // ADMIN ROUTES (Requires Admin Auth)
 // ----------------------------------------------------
-router.post("/", authMiddleware, isAdmin, createJobCardController);
-router.get("/", authMiddleware, isAdmin, getAllJobCardsController);
-router.get("/:id", authMiddleware, isAdmin, getJobCardByIdController);
-router.put("/:id", authMiddleware, isAdmin, updateJobCardController);
-router.delete("/:id", authMiddleware, isAdmin, deleteJobCardController);
+router.post("/", authMiddleware, isPermission("jobCard", "create"), createJobCardController);
+router.get("/", authMiddleware, isPermission("jobCard", "view"), getAllJobCardsController);
+router.get("/:id", authMiddleware, isPermission("jobCard", "view"), getJobCardByIdController);
+router.put("/:id", authMiddleware, isPermission("jobCard", "update"), updateJobCardController);
+router.delete("/:id", authMiddleware, isPermission("jobCard", "delete"), deleteJobCardController);
 
 // Admin Action: Finalize one worker for the Job
-router.post("/:id/assign", authMiddleware, isAdmin, assignWorkerToJobCardController);
-router.post("/:id/replace", authMiddleware, isAdmin, replaceWorkerInJobCardController);
+router.post("/:id/assign", authMiddleware, isPermission("jobCard", "assign"), assignWorkerToJobCardController);
+router.post("/:id/replace", authMiddleware, isPermission("jobCard", "assign"), replaceWorkerInJobCardController);
 
-router.get("/status/:status", authMiddleware, isAdmin, getJobCardsByStatusController);
+router.get("/status/:status", authMiddleware, isPermission("jobCard", "view"), getJobCardsByStatusController);
 
 
 // ----------------------------------------------------

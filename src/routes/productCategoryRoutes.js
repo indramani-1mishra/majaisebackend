@@ -1,6 +1,6 @@
 const express = require("express");
 const upload = require("../middleware/multer");
-const { authMiddleware, isAdmin } = require("../middleware/authmiddleware");
+const { authMiddleware, isPermission } = require("../middleware/authmiddleware");
 const {
     createCategoryController,
     getAllCategoriesController,
@@ -14,8 +14,8 @@ const router = express.Router();
 router.get("/all", getAllCategoriesController);
 
 // Admin Routes
-router.post("/create", authMiddleware, isAdmin, upload.single("image"), createCategoryController);
-router.patch("/update/:id", authMiddleware, isAdmin, upload.single("image"), updateCategoryController);
-router.delete("/delete/:id", authMiddleware, isAdmin, deleteCategoryController);
+router.post("/create", authMiddleware, isPermission("product", "create"), upload.single("image"), createCategoryController);
+router.patch("/update/:id", authMiddleware, isPermission("product", "update"), upload.single("image"), updateCategoryController);
+router.delete("/delete/:id", authMiddleware, isPermission("product", "delete"), deleteCategoryController);
 
 module.exports = router;

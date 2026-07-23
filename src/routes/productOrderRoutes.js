@@ -1,5 +1,5 @@
 const express = require("express");
-const { clientAuthMiddleware, authMiddleware, isAdmin } = require("../middleware/authmiddleware");
+const { clientAuthMiddleware, authMiddleware, isPermission } = require("../middleware/authmiddleware");
 const {
     createDirectBuyOrderController,
     getUserOrdersController,
@@ -14,7 +14,7 @@ router.post("/direct-buy", clientAuthMiddleware, createDirectBuyOrderController)
 router.get("/my-orders", clientAuthMiddleware, getUserOrdersController);
 
 // Admin Routes
-router.get("/all", authMiddleware, isAdmin, getAllOrdersController);
-router.patch("/status/:id", authMiddleware, isAdmin, updateOrderStatusController);
+router.get("/all", authMiddleware, isPermission("order", "view"), getAllOrdersController);
+router.patch("/status/:id", authMiddleware, isPermission("order", "update"), updateOrderStatusController);
 
 module.exports = router;

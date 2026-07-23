@@ -1,12 +1,12 @@
 const express = require("express");
 const router = express.Router();
 const serviceController = require("../controllers/serviceController");
-const { authMiddleware, isAdmin } = require("../middleware/authmiddleware");
+const { authMiddleware, isPermission } = require("../middleware/authmiddleware");
 
 // CRUD Operations
-router.post("/create", authMiddleware, isAdmin, serviceController.uploadImages, serviceController.createServiceController);
-router.patch("/update/:id", authMiddleware, isAdmin, serviceController.uploadImages, serviceController.updateServiceController);
-router.delete("/delete/:id", authMiddleware, isAdmin, serviceController.deleteServiceController);
+router.post("/create", authMiddleware, isPermission("service", "create"), serviceController.uploadImages, serviceController.createServiceController);
+router.patch("/update/:id", authMiddleware, isPermission("service", "update"), serviceController.uploadImages, serviceController.updateServiceController);
+router.delete("/delete/:id", authMiddleware, isPermission("service", "delete"), serviceController.deleteServiceController);
 
 // Public Retrieval
 router.get("/getall", serviceController.getAllServicesController);

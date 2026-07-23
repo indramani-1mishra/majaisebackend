@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { authMiddleware, isAdmin, allowAnyAuth } = require("../middleware/authmiddleware");
+const { authMiddleware, isPermission, allowAnyAuth } = require("../middleware/authmiddleware");
 const uploadJobPost = require("../middleware/jobPostUpload");
 const {
     createJobPostController,
@@ -16,7 +16,7 @@ const {
 router.post(
     "/", 
     authMiddleware, 
-    isAdmin, 
+    isPermission("jobPost", "create"), 
     uploadJobPost.fields([
         { name: "image", maxCount: 1 },
         { name: "video", maxCount: 1 }
@@ -27,7 +27,7 @@ router.post(
 router.put(
     "/:id", 
     authMiddleware, 
-    isAdmin, 
+    isPermission("jobPost", "update"), 
     uploadJobPost.fields([
         { name: "image", maxCount: 1 },
         { name: "video", maxCount: 1 }
@@ -35,7 +35,7 @@ router.put(
     updateJobPostController
 );
 
-router.delete("/:id", authMiddleware, isAdmin, deleteJobPostController);
+router.delete("/:id", authMiddleware, isPermission("jobPost", "delete"), deleteJobPostController);
 
 // Shared / Worker operations
 router.get("/", allowAnyAuth, getAllJobPostsController);

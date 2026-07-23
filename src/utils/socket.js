@@ -67,7 +67,7 @@ module.exports = {
                     'https://safehandwebsite.vercel.app'
                 ],
                 credentials: true,
-                methods: ["GET", "POST"]
+                methods: ["GET", "POST",]
             }
         });
 
@@ -92,7 +92,7 @@ module.exports = {
                 // Check if this worker is in an active call
                 if (activeCalls[workerId]) {
                     console.log(`🔄 Worker ${name || workerId} reconnected. Resuming active call with admin.`);
-                    
+
                     const call = activeCalls[workerId];
                     // Clear worker cleanup timeout since they returned
                     if (call.workerCleanupTimeout) {
@@ -119,7 +119,7 @@ module.exports = {
                         workerId,
                         iceServers
                     });
-                    
+
                     return; // Do NOT add to vcallQueue
                 }
 
@@ -177,7 +177,7 @@ module.exports = {
 
                 // Remove worker from the queue
                 vcallQueue = vcallQueue.filter(item => item.workerId !== workerId);
-                
+
                 // Broadcast updated queue to remaining admins and update positions
                 broadcastQueueToAdmins();
                 vcallQueue.forEach(item => {
@@ -269,8 +269,8 @@ module.exports = {
                         socket.emit("admin_end_call_success", {
                             success: true,
                             workerId,
-                            message: verificationStatus 
-                                ? "Worker verification approved successfully." 
+                            message: verificationStatus
+                                ? "Worker verification approved successfully."
                                 : "Worker verification rejected successfully."
                         });
                     } else {
@@ -305,16 +305,16 @@ module.exports = {
                         throw new Error("Missing required fields: jobCardId, workerId, status");
                     }
                     const jobcartService = require("../services/jobcartservice");
-                    
+
                     const updatedJobCard = await jobcartService.updateTrackingStatusService(jobCardId, workerId, status);
-                    
+
                     const room = "job" + jobCardId;
                     const ioInstance = module.exports.getIo();
                     ioInstance.to(room).emit("tracking_update", {
                         ontimeTrackingstatus: updatedJobCard.ontimeTrackingstatus,
                         message: `Tracking status updated to ${status}`
                     });
-                    
+
                     if (typeof ack === "function") {
                         ack({ success: true, data: updatedJobCard });
                     }
@@ -366,7 +366,7 @@ module.exports = {
                         type,
                         serviceType
                     });
-                    
+
                     // Broadcast tracking update to job room
                     const room = "job" + jobCardId;
                     const ioInstance = module.exports.getIo();
@@ -374,7 +374,7 @@ module.exports = {
                         ontimeTrackingstatus: "jobcompleted",
                         message: "Service completed and verified"
                     });
-                    
+
                     if (typeof ack === "function") {
                         ack(response);
                     }
@@ -400,7 +400,7 @@ module.exports = {
                     }
 
                     const decoded = jwt.verify(token, JWT_SECRET);
-                    if (decoded && decoded.role === "admin") {
+                    if (decoded && (decoded.role === "hr" || decoded.role === "admin" || decoded.role === "staff" || decoded.role === "support" || decoded.role === "manager")) {
                         socket.join("admin_room");
                         socket.adminId = decoded.id;
                         console.log(` Admin joined room: admin_room (User ID: ${decoded.id || decoded.name})`);
@@ -411,7 +411,7 @@ module.exports = {
                             const call = activeCalls[workerId];
                             if (call.adminId === decoded.id) {
                                 console.log(`🔄 Admin ${decoded.id} reconnected. Resuming active call session with worker: ${workerId}`);
-                                
+
                                 // Clear cleanup timeout
                                 if (call.adminCleanupTimeout) {
                                     clearTimeout(call.adminCleanupTimeout);
@@ -460,7 +460,7 @@ module.exports = {
                 if (removedWorker) {
                     vcallQueue = vcallQueue.filter(item => item.socketId !== socket.id);
                     console.log(`🔌 Worker ${removedWorker.workerId} disconnected. Removed from vcall queue.`);
-                    
+
                     // Broadcast updated list to admins and remaining workers
                     broadcastQueueToAdmins();
                     vcallQueue.forEach(item => {
@@ -473,7 +473,7 @@ module.exports = {
                     const call = activeCalls[workerId];
                     if (call.adminSocketId === socket.id) {
                         console.log(`🔌 Admin disconnected. Setting 25s grace period for worker: ${workerId}`);
-                        
+
                         // Notify worker that admin is temporarily disconnected
                         io.to(call.workerSocketId).emit("admin_temp_disconnected", {
                             message: "Admin disconnected. Waiting to reconnect..."
@@ -487,10 +487,10 @@ module.exports = {
                             delete activeCalls[workerId];
                         }, 25000); // 25 seconds grace period
                     }
-                    
+
                     if (call.workerSocketId === socket.id) {
                         console.log(`🔌 Worker disconnected. Setting 25s grace period for workerId: ${workerId}`);
-                        
+
                         // Notify admin that worker is temporarily disconnected
                         io.to(call.adminSocketId).emit("worker_temp_disconnected", {
                             message: "Worker disconnected. Waiting to reconnect..."

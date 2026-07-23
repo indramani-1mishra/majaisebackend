@@ -77,6 +77,8 @@ const appVersionRoutes = require('./routes/appVersionRoutes');
 const questionRoutes = require('./routes/questionRoutes');
 const skillRoutes = require('./routes/skillRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
+const adminPermissionRoutes = require('./routes/adminPermissionRoutes');
+
 
 // API Routing setup
 app.use('/api/services', serviceRoutes);
@@ -111,6 +113,7 @@ app.use('/api/app', appVersionRoutes);
 app.use('/api/questions', questionRoutes);
 app.use('/api/skills', skillRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/permissions', adminPermissionRoutes);
 
 
 
