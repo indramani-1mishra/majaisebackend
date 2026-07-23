@@ -7,8 +7,7 @@ const { authMiddleware, allowAnyAuth, workerAuthMiddleware, isPermission } = req
 // Create Worker - Admin only
 router.post(
     "/create",
-    authMiddleware,
-    isPermission("worker", "create"),
+    allowAnyAuth,
     upload.fields([
         { name: "image", maxCount: 1 },
         { name: "documents", maxCount: 10 },
@@ -16,15 +15,14 @@ router.post(
     ]),
     workerController.createWorkerController
 );
-router.get("/getbyphone/:phone", authMiddleware, isPermission("worker", "view"), workerController.getWorkerByPhoneController);
-router.get("/getbyemail/:email", authMiddleware, isPermission("worker", "view"), workerController.getWorkerByEmailController);
+router.get("/getbyphone/:phone", allowAnyAuth, workerController.getWorkerByPhoneController);
+router.get("/getbyemail/:email", allowAnyAuth, workerController.getWorkerByEmailController);
 
 
 // Update Worker - Admin only
 router.put(
     "/update/:id",
-    authMiddleware,
-    isPermission("worker", "update"),
+    allowAnyAuth,
     upload.fields([
         { name: "image", maxCount: 1 },
         { name: "documents", maxCount: 10 },
@@ -38,7 +36,7 @@ router.put(
 router.get("/getall", authMiddleware, isPermission("worker", "view"), workerController.getAllWorkersController);
 
 // Get Worker by ID - Admin only
-router.get("/get/:id", authMiddleware, isPermission("worker", "view"), workerController.getWorkerByIdController);
+router.get("/get/:id", authMiddleware, workerController.getWorkerByIdController);
 
 // Delete Worker - Admin only
 router.delete("/delete/:id", authMiddleware, isPermission("worker", "delete"), workerController.deleteWorkerController);
@@ -46,13 +44,13 @@ router.delete("/delete/:id", authMiddleware, isPermission("worker", "delete"), w
 router.get("/free", authMiddleware, isPermission("worker", "view"), workerController.getFreeWorkersController);
 
 // Filter workers by admin who created them
-router.get("/by-admin/:adminId", authMiddleware, isPermission("worker", "view"), workerController.getWorkersByAdminIdController);
+router.get("/by-admin/:adminId", authMiddleware, allowAnyAuth, workerController.getWorkersByAdminIdController);
 
 // Filter workers by busy status: "busy" or "free"
-router.get("/by-status/:status", authMiddleware, isPermission("worker", "view"), workerController.getWorkersByBusyStatusController);
+router.get("/by-status/:status", authMiddleware, allowAnyAuth, workerController.getWorkersByBusyStatusController);
 
 // Filter workers by createdAt date range
-router.get("/by-date", authMiddleware, isPermission("worker", "view"), workerController.getWorkersByDateRangeController);
+router.get("/by-date", authMiddleware, allowAnyAuth, workerController.getWorkersByDateRangeController);
 
 // Respond to checkin call notification (Yes/No)
 router.post("/respond-checkin-alert", allowAnyAuth, workerController.respondToCheckInAlertController);
