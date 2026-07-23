@@ -21,7 +21,19 @@ const upsertPermissionService = async (adminId, permissions) => {
     if (!permissions || !Array.isArray(permissions)) {
         throw new Error("Permissions must be a valid array");
     }
-    return await adminPermissionRepo.upsertAdminPermissionByAdminIdRepository(adminId, permissions);
+
+    // Filter out invalid/empty permissions and actions
+    const cleanedPermissions = permissions
+        .filter(p => p && typeof p === 'object' && p.module && p.module.trim() !== '')
+        .map(p => ({
+            module: p.module.trim(),
+            actions: Array.isArray(p.actions) 
+                ? p.actions.map(act => typeof act === 'string' ? act.trim() : act).filter(act => act && act !== '') 
+                : []
+        }))
+        .filter(p => p.actions.length > 0);
+
+    return await adminPermissionRepo.upsertAdminPermissionByAdminIdRepository(adminId, cleanedPermissions);
 };
 
 const removeActionPermissionService = async (adminId, module, action) => {
