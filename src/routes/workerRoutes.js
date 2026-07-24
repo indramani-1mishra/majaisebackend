@@ -7,7 +7,6 @@ const { authMiddleware, allowAnyAuth, workerAuthMiddleware, isPermission } = req
 // Create Worker - Admin only
 router.post(
     "/create",
-
     upload.fields([
         { name: "image", maxCount: 1 },
         { name: "documents", maxCount: 10 },

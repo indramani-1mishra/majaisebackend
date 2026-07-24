@@ -866,7 +866,6 @@ const updateTrackingStatusService = async (jobCardId, workerId, targetStatus) =>
 };
 
 const getJobCardByAshindStatusService = async (query) => {
-    //perDayCustomerCost perDayNurseCost
     try {
         const jobCards = await jobcartRepository.getJobCardByAshindStatus(query);
 

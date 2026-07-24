@@ -15,7 +15,8 @@ const {
     getJobCardsByStatusController,
     getJobCardsByStatusAndWorkerIdController,
     completeJobCardController,
-    updateTrackingStatusController
+    updateTrackingStatusController,
+    getJobCardByAshindStatusController
 } = require("../controllers/jobCartController");
 
 // ----------------------------------------------------
@@ -23,6 +24,8 @@ const {
 // ----------------------------------------------------
 router.post("/", authMiddleware, isPermission("jobCard", "create"), createJobCardController);
 router.get("/", authMiddleware, isPermission("jobCard", "view"), getAllJobCardsController);
+
+router.get("/profit", authMiddleware, isPermission("jobCard", "view"), getJobCardByAshindStatusController);
 router.get("/:id", authMiddleware, isPermission("jobCard", "view"), getJobCardByIdController);
 router.put("/:id", authMiddleware, isPermission("jobCard", "update"), updateJobCardController);
 router.delete("/:id", authMiddleware, isPermission("jobCard", "delete"), deleteJobCardController);
@@ -32,6 +35,7 @@ router.post("/:id/assign", authMiddleware, isPermission("jobCard", "assign"), as
 router.post("/:id/replace", authMiddleware, isPermission("jobCard", "assign"), replaceWorkerInJobCardController);
 
 router.get("/status/:status", authMiddleware, isPermission("jobCard", "view"), getJobCardsByStatusController);
+
 
 
 // ----------------------------------------------------
