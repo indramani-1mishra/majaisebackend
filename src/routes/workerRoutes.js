@@ -7,7 +7,7 @@ const { authMiddleware, allowAnyAuth, workerAuthMiddleware, isPermission } = req
 // Create Worker - Admin only
 router.post(
     "/create",
-    allowAnyAuth,
+
     upload.fields([
         { name: "image", maxCount: 1 },
         { name: "documents", maxCount: 10 },
@@ -55,7 +55,7 @@ router.get("/by-date", authMiddleware, allowAnyAuth, workerController.getWorkers
 // Respond to checkin call notification (Yes/No)
 router.post("/respond-checkin-alert", allowAnyAuth, workerController.respondToCheckInAlertController);
 
-// 🚪 Worker Self-Registration & Onboarding Routes
+// Worker Self-Registration & Onboarding Routes
 router.put(
     "/complete-registration",
     workerAuthMiddleware,
@@ -79,7 +79,7 @@ router.put(
     workerController.uploadDocumentsController
 );
 
-// 👑 Admin Approval Route
+// Admin Approval Route
 router.put(
     "/admin-approve/:id",
     authMiddleware,

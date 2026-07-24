@@ -865,6 +865,29 @@ const updateTrackingStatusService = async (jobCardId, workerId, targetStatus) =>
     return updatedJobCard;
 };
 
+const getJobCardByAshindStatusService = async (query) => {
+    //perDayCustomerCost perDayNurseCost
+    try {
+        const jobCards = await jobcartRepository.getJobCardByAshindStatus(query);
+
+        let totalClientCost = jobCards.reduce((acc, jobCard) => {
+            return acc += jobCard.perDayCustomerCost;
+        }, 0);
+        let totalNurseCost = jobCards.reduce((acc, jobCard) => {
+            return acc += jobCard.perDayNurseCost;
+        }, 0);
+
+        const totalProfit = totalClientCost - totalNurseCost;
+
+        return { totalClientCost, totalNurseCost, totalProfit };
+
+
+    }
+    catch (err) {
+        throw err;
+    }
+}
+
 module.exports = {
     createJobCardService,
     updateJobCardService,
@@ -879,5 +902,6 @@ module.exports = {
     getJobCardsByStatusAndWorkerIdService,
     completeJobCardService,
     replaceWorkerInJobCardService,
-    updateTrackingStatusService
+    updateTrackingStatusService,
+    getJobCardByAshindStatusService
 }

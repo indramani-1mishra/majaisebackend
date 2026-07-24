@@ -31,7 +31,7 @@ const getAllJobCards = async (query = {}) => {
             { "workers.replaced": assignedWorkerId }
         ];
     }
-    
+
     const filterAnd = [];
     if (search) {
         filterAnd.push({
@@ -50,7 +50,7 @@ const getAllJobCards = async (query = {}) => {
 
     if (filterAnd.length > 0) {
         if (filter.$or) {
-            filter = { $and: [ { $or: filter.$or }, ...filterAnd ] };
+            filter = { $and: [{ $or: filter.$or }, ...filterAnd] };
         } else {
             filter = { $and: filterAnd };
         }
@@ -140,7 +140,7 @@ const getJobCardById = async (id) => {
 
 const getJobCardsByStatus = async (status, query = {}) => {
     const { page = 1, limit = 50, search, serviceType } = query;
-    
+
     let filter = { status: status };
     const filterAnd = [];
     if (search) {
@@ -159,7 +159,7 @@ const getJobCardsByStatus = async (status, query = {}) => {
     }
 
     if (filterAnd.length > 0) {
-        filter = { $and: [ { status: status }, ...filterAnd ] };
+        filter = { $and: [{ status: status }, ...filterAnd] };
     }
 
     return await JobCard.find(filter)
@@ -199,6 +199,24 @@ const completeJobCard = async (jobCardId) => {
         .populate("inquiryId", "-patientName -age -gender -address -pincode -startDate -alternateNumber -landmark -description -requestedSkills -prefreredReligion -preferredShift -name -phone -city");
 }
 
+const getJobCardByAshindStatus = async (query) => {
+    const { startDate, endDate } = query;
+
+    let filter = { status: "assigned" };
+    let filterAnd = {};
+    if (startDate && endDate) {
+        filterAnd = {
+            createdAt: {
+                $gte: new Date(startDate),
+                $lte: new Date(endDate)
+            }
+        }
+    }
+
+    return await JobCard.find({ ...filter, ...filterAnd }).select("_id perDayCustomerCost perDayNurseCost").sort({ createdAt: -1 })
+
+
+}
 module.exports = {
     createJobCard,
     updateJobCard,
@@ -211,5 +229,6 @@ module.exports = {
     assignWorkerToJobCard,
     getJobCardsByStatus,
     getJobCardsByStatusAndWorkerId,
-    completeJobCard
+    completeJobCard,
+    getJobCardByAshindStatus
 };
