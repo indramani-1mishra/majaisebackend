@@ -25,13 +25,12 @@ const createWorkerController = async (req, res) => {
 
         const adminId = req?.user?.id;
         console.log(req?.user, "req?.user from worker controller create");
-        if (!adminId) {
-            return res.status(401).json({
-                success: false,
-                message: "Unauthorized"
-            });
+        if (adminId) {
+            workerData.adminId = adminId;
+            workerData.fullWorkerApproved = true; // Auto-approved if created by admin
+        } else {
+            workerData.fullWorkerApproved = false; // Requires admin approval if self-created
         }
-        workerData.adminId = adminId;
         // Handle uploaded files (Photo & Documents)
         if (req.files) {
             // Check if frontend uses "image" or "photo" as field name
@@ -65,9 +64,6 @@ const createWorkerController = async (req, res) => {
                 workerData.scanner = req.files.scanner[0].location || req.files.scanner[0].path;
             }
         }
-
-        // Set fullWorkerApproved = true if registered via admin panel
-        workerData.fullWorkerApproved = true;
 
         // Clean and parse array inputs from FormData strings
         workerData.services = cleanArray(workerData.services);

@@ -2,11 +2,12 @@ const express = require("express");
 const router = express.Router();
 const workerController = require("../controllers/workerController");
 const upload = require("../middleware/multer");
-const { authMiddleware, allowAnyAuth, workerAuthMiddleware, isPermission } = require("../middleware/authmiddleware");
+const { authMiddleware, optionalAdminAuth, allowAnyAuth, workerAuthMiddleware, isPermission } = require("../middleware/authmiddleware");
 
-// Create Worker - Admin only
+// Create Worker - Admin only (or worker self-registration)
 router.post(
     "/create",
+    optionalAdminAuth,
     upload.fields([
         { name: "image", maxCount: 1 },
         { name: "documents", maxCount: 10 },

@@ -28,6 +28,26 @@ const authMiddleware = async (req, res, next) => {
     }
 }
 
+const optionalAdminAuth = async (req, res, next) => {
+    try {
+        const token = req.cookies.adminToken;
+        if (token) {
+            const decoded = jwt.verify(token, JWT_SECRET);
+            req.user = decoded;
+            const findRole = await AdminModel.findById(decoded.id);
+
+            if (findRole && findRole.role !== decoded.role) {
+                decoded.role = findRole.role;
+            }
+            const permission = await AdminPermissionModel.findOne({ adminId: decoded.id });
+            req.user.permission = permission?.permissions;
+        }
+    } catch (error) {
+        // Silently catch and proceed
+    }
+    next();
+}
+
 const isAdmin = (req, res, next) => {
     try {
         if (!req.user) {
@@ -158,8 +178,6 @@ const isPermission = (module, action) => {
             }
         );
 
-
-
         if (!hasPermission) {
             return res.status(403).json({
                 message: "You don't have permission to perform this action"
@@ -172,6 +190,7 @@ const isPermission = (module, action) => {
 
 module.exports = {
     authMiddleware,
+    optionalAdminAuth,
     isAdmin,
     workerAuthMiddleware,
     allowAnyAuth,
