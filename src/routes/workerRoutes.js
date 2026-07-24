@@ -34,8 +34,8 @@ router.put(
 // (If you want staff or frontend to see this without admin login, you can remove isAdmin or authMiddleware)
 router.get("/getall", authMiddleware, isPermission("worker", "view"), workerController.getAllWorkersController);
 
-// Get Worker by ID - Admin only
-router.get("/get/:id", authMiddleware, workerController.getWorkerByIdController);
+// Get Worker by ID - Admin/Worker authorized
+router.get("/get/:id", allowAnyAuth, workerController.getWorkerByIdController);
 
 // Delete Worker - Admin only
 router.delete("/delete/:id", authMiddleware, isPermission("worker", "delete"), workerController.deleteWorkerController);
