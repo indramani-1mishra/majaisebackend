@@ -30,12 +30,13 @@ router.post("/logout", clientController.logoutController);
 
 
 // --- ADMIN / CRUD ---
-
+router.get("/getCurrentUser", clientAuthMiddleware, clientController.getCurrentUserController);
 router.get("/search-by-phone", authMiddleware, isPermission("client", "view"), clientController.getClientByPhoneController);
 router.put("/update/:id", clientAuthMiddleware, upload.single("image"), clientController.updateClientController);
 router.get("/getall", clientAuthMiddleware, clientController.getAllClientsController);
 router.get("/get/:id", clientAuthMiddleware, clientController.getClientByIdController);
 router.delete("/delete/:id", clientAuthMiddleware, clientController.deleteClientController);
+
 
 // --- USER DATA FETCHING ---
 router.get("/my-jobcards", clientAuthMiddleware, clientController.getMyJobCardsController);

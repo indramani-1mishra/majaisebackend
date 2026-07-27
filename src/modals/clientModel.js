@@ -57,6 +57,15 @@ const ClientSchema = mongoose.Schema({
         default: ""
     },
 
+    latitude: {
+        type: String,
+        default: ""
+    },
+    longitude: {
+        type: String,
+        default: ""
+    }
+
 }, { timestamps: true });
 
 

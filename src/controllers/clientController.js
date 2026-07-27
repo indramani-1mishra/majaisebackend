@@ -162,12 +162,12 @@ const getMyJobCardsController = async (req, res) => {
     try {
         const JobCard = require("../modals/jobcartModel");
         const ClientRepository = require("../repository/ClientRepository1");
-        
+
         const client = await ClientRepository.getClientByIdRepository(req.user.id);
         if (!client) throw new Error("Client not found");
 
         const phone = client.phone;
-        
+
         // Find job cards linked to this phone, hiding nurse costs and interested workers
         const jobCards = await JobCard.find({ "patientDetails.phone": phone })
             .select("-perDayNurseCost -nursePaymentCycleDays -workers.interested")
@@ -200,6 +200,16 @@ const getClientByPhoneController = async (req, res) => {
     }
 }
 
+const getCurrentUserController = async (req, res) => {
+    try {
+        const client = await clientService.getClientById(req.user.id);
+        if (!client) throw new Error("Client not found");
+        res.status(200).json({ success: true, data: client });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+}
+
 module.exports = {
     sendOtpController,
     verifyOtpController,
@@ -212,5 +222,6 @@ module.exports = {
     updateClientController,
     deleteClientController,
     getMyJobCardsController,
-    getClientByPhoneController
+    getClientByPhoneController,
+    getCurrentUserController
 };

@@ -140,12 +140,14 @@ const updateTrackingStatusController = async (req, res) => {
 
 const getJobCardByAshindStatusController = async (req, res) => {
     try {
+        console.log(req.query);
         const jobCards = await jobcartService.getJobCardByAshindStatusService(req.query);
         res.status(200).json({ success: true, data: jobCards });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }
 }
+
 module.exports = {
     createJobCardController,
     updateJobCardController,
