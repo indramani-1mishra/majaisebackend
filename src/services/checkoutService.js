@@ -202,7 +202,16 @@ const processCheckoutService = async (userId, checkoutData) => {
             productObj.availableQuantity -= pItem.quantity;
             await productObj.save();
 
-            const totalPrice = productObj.price * pItem.quantity;
+            let unitPrice = productObj.price;
+            if (unitPrice === undefined || unitPrice === null) {
+                if (productObj.variants && productObj.variants.length > 0) {
+                    const firstVar = productObj.variants[0];
+                    unitPrice = firstVar.discountPrice || firstVar.Price || firstVar.price || 0;
+                } else {
+                    unitPrice = 0;
+                }
+            }
+            const totalPrice = unitPrice * pItem.quantity;
             const newProductOrder = await ProductOrder.create({
                 userId: userId,
                 productId: productObj._id,

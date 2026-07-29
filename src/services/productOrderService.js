@@ -13,16 +13,36 @@ const createDirectBuyOrder = async (userId, data) => {
         throw new Error("Product not found");
     }
 
-    if (product.availableQuantity < quantity) {
-        throw new Error(`Out of Stock! Only ${product.availableQuantity} items available.`);
+    let availableQuantity = product.availableQuantity;
+    if (availableQuantity === undefined && product.variants && product.variants.length > 0) {
+        availableQuantity = product.variants[0].availableQuantity || 0;
+    } else if (availableQuantity === undefined) {
+        availableQuantity = 0;
+    }
+
+    if (availableQuantity < quantity) {
+        throw new Error(`Out of Stock! Only ${availableQuantity} items available.`);
     }
 
     // Deduct inventory
-    product.availableQuantity -= quantity;
+    if (product.availableQuantity !== undefined) {
+        product.availableQuantity -= quantity;
+    } else if (product.variants && product.variants.length > 0) {
+        product.variants[0].availableQuantity -= quantity;
+        product.markModified('variants');
+    }
     await product.save();
 
     // Create Order
-    const totalPrice = product.price * quantity;
+    let unitPrice = product.price;
+    if (unitPrice === undefined && product.variants && product.variants.length > 0) {
+        const firstVar = product.variants[0];
+        unitPrice = firstVar.discountPrice || firstVar.Price || firstVar.price || 0;
+    } else if (unitPrice === undefined) {
+        unitPrice = 0;
+    }
+
+    const totalPrice = unitPrice * quantity;
     const order = await ProductOrder.create({
         userId,
         productId,

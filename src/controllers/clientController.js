@@ -167,9 +167,15 @@ const getMyJobCardsController = async (req, res) => {
         if (!client) throw new Error("Client not found");
 
         const phone = client.phone;
-
+        const cleanPhone = phone.toString().replace(/\D/g, "").slice(-10);
         // Find job cards linked to this phone, hiding nurse costs and interested workers
-        const jobCards = await JobCard.find({ "patientDetails.phone": phone })
+        const jobCards = await JobCard.find({
+            $or: [
+                { "patientDetails.phone": phone },
+                { "patientDetails.phone": cleanPhone },
+                { "patientDetails.phone": new RegExp(cleanPhone + '$') }
+            ]
+        })
             .select("-perDayNurseCost -nursePaymentCycleDays -workers.interested")
             .populate({
                 path: "workers.assigned",
