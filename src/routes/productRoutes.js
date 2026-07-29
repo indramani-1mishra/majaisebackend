@@ -1,6 +1,6 @@
 const express = require("express");
 const upload = require("../middleware/multer");
-const { authMiddleware, isPermission, } = require("../middleware/authmiddleware");
+const { authMiddleware, isPermission, allowAnyAuth } = require("../middleware/authmiddleware");
 const {
     createProductController,
     getAllProductsController,
@@ -13,9 +13,9 @@ const {
 const router = express.Router();
 
 // Public Routes
-router.get("/all", authMiddleware, getAllProductsController);
-router.get("/by-subcategory/:subCategoryId", authMiddleware, getProductsBySubCategoryController);
-router.get("/:id", authMiddleware, getProductByIdController);
+router.get("/all", allowAnyAuth, getAllProductsController);
+router.get("/by-subcategory/:subCategoryId", allowAnyAuth, getProductsBySubCategoryController);
+router.get("/:id", allowAnyAuth, getProductByIdController);
 
 // Admin Routes
 router.post("/create", authMiddleware, upload.array("image", 5), createProductController);

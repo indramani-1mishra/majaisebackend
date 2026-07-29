@@ -23,7 +23,14 @@ const createClientPayment = async (data) => {
         if (!resolvedUserId && jobCard.patientDetails?.phone) {
             try {
                 const Client = require("../modals/clientModel");
-                const client = await Client.findOne({ phone: jobCard.patientDetails.phone });
+                const cleanPhone = jobCard.patientDetails.phone.toString().replace(/\D/g, "").slice(-10);
+                const client = await Client.findOne({
+                    $or: [
+                        { phone: jobCard.patientDetails.phone },
+                        { phone: cleanPhone },
+                        { phone: new RegExp(cleanPhone + '$') }
+                    ]
+                });
                 if (client) resolvedUserId = client._id;
             } catch (err) {
                 console.error("Error resolving Client userId:", err.message);
