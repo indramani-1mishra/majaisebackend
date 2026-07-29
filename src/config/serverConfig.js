@@ -33,6 +33,7 @@ const KOTAK_MERCHANT_ID = process.env.KOTAK_MERCHANT_ID;
 const KOTAK_ACCESS_CODE = process.env.KOTAK_ACCESS_CODE;
 const KOTAK_WORKING_KEY = process.env.KOTAK_WORKING_KEY;
 const KOTAK_BASE_URL = process.env.KOTAK_BASE_URL || "https://test.ccavenue.com";
+const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY;
 
 module.exports = {
     PORT,
@@ -67,5 +68,6 @@ module.exports = {
     KOTAK_MERCHANT_ID,
     KOTAK_ACCESS_CODE,
     KOTAK_WORKING_KEY,
-    KOTAK_BASE_URL
+    KOTAK_BASE_URL,
+    GOOGLE_MAPS_API_KEY
 }

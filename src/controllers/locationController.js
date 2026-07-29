@@ -4,6 +4,8 @@ const Client = require("../modals/clientModel");
 const LocationLog = require("../modals/locationLogModel");
 const { sendSilentFcmMessage } = require("../utils/fcmService");
 const socketUtils = require("../utils/socket");
+const axios = require("axios");
+const { GOOGLE_MAPS_API_KEY } = require('../config/serverConfig')
 
 const requestLocation = async (req, res) => {
     try {
@@ -126,8 +128,60 @@ const getLatestLocation = async (req, res) => {
     }
 };
 
+const getWorkerDirection = async (req, res) => {
+    try {
+        const workerlat = req.body.locationdata.workerlat;
+        const workerlng = req.body.locationdata.workerlng;
+        const currentlat = req.body.locationdata.currentlat;
+        const currentlng = req.body.locationdata.currentlng;
+
+        if (!workerlat || !workerlng || !currentlat || !currentlng) {
+            return res.status(400).json({ success: false, message: 'missing required fields' });
+        }
+        if (!GOOGLE_MAPS_API_KEY) {
+            return res.status(500).json({ success: false, message: 'internal server error' });
+        }
+        const url = 'https://routes.googleapis.com/directions/v2:computeRoutes';
+        const response = await axios.post(url, {
+            origin: {
+                location: {
+                    latLng: {
+                        latitude: Number(currentlat),
+                        longitude: Number(currentlng)
+                    }
+                }
+            },
+            destination: {
+                location: {
+                    latLng: {
+                        latitude: Number(workerlat),
+                        longitude: Number(workerlng)
+                    }
+                }
+            },
+            travelMode: 'DRIVE',
+            routeModifiers: {
+                avoidTolls: false,
+                avoidHighways: false,
+                avoidFerries: false,
+            },
+        }, {
+            headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': GOOGLE_MAPS_API_KEY,
+                'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs'
+            }
+        });
+        const data = await response.data;
+        res.status(200).json({ success: true, data: data });
+    } catch (error) {
+        console.error("Error in getWorkerDirection controller:", error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+}
 module.exports = {
     requestLocation,
     reportLocation,
-    getLatestLocation
+    getLatestLocation,
+    getWorkerDirection
 };
