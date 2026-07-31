@@ -89,6 +89,10 @@ const getEnquiries = async ({ type, status, page = 1, limit = 50, search }) => {
     };
 };
 
+const getEnquiriesByClientId = async (clientId) => {
+    return await Enquiry.find({ client: clientId }).sort({ createdAt: -1 });
+};
+
 module.exports = {
     createEnquiry,
     findEnquiryByEmail,
@@ -99,5 +103,6 @@ module.exports = {
     updateEnquiryStatus,
     getEnquiryByStatus,
     getEnquiryByType,
-    getEnquiries
+    getEnquiries,
+    getEnquiriesByClientId
 };

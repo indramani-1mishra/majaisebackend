@@ -79,7 +79,7 @@ const createEnquiryService = async (data, user) => {
     const issend2 = await sendMailOnAdmin(data);
     console.log(issend, issend2);
 
-    // 🔥 Automatically create a JobCard for direct service bookings (Bypassing Unified Cart)
+    //  Automatically create a JobCard for direct service bookings (Bypassing Unified Cart)
     if (data.enquiryType === "serviceEnquery" && user) {
         try {
             await JobCard.create({
@@ -124,9 +124,10 @@ const createEnquiryService = async (data, user) => {
                 isAssigned: false
             });
 
-            // Auto-approve the enquiry since it's a direct booking
-            await enqueryRepository.updateEnquiryStatus(result._id, "approved");
-            result.status = "approved";
+            // Do not auto-approve the enquiry on creation. Keep it pending until approved by the admin.
+            // await enqueryRepository.updateEnquiryStatus(result._id, "approved");
+            // result.status = "approved";
+
 
         } catch (error) {
             console.error("Error auto-creating JobCard from Direct Enquiry:", error);
@@ -203,6 +204,10 @@ const convertEnquiryStatusService = async (id, status) => {
     return updateStatus;
 }
 
+const getEnquiriesByClientIdService = async (clientId) => {
+    return await enqueryRepository.getEnquiriesByClientId(clientId);
+};
+
 module.exports = {
     createEnquiryService,
     updateEnquiryService,
@@ -213,5 +218,6 @@ module.exports = {
     getEnquiriesByStatusService,
     getEnquiriesByTypeService,
     getEnquiryByTypeAndStatusService,
-    convertEnquiryStatusService
+    convertEnquiryStatusService,
+    getEnquiriesByClientIdService
 };

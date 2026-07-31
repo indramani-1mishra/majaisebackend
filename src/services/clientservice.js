@@ -4,6 +4,7 @@ const { JWT_SECRET, REFRESH_SECRET } = require("../config/serverConfig");
 const cartRepository = require("../repository/cartrepository");
 const { generateSecureOtp, hashOtp, verifyOtp } = require("../utils/jenratesixdigitOtp");
 const sendOtpThroughWhatsapp = require("../utils/sendOtpThroughWhatsapp");
+const convertAddressToCordinate = require("../utils/convertAdresstoCordinate");
 
 const generateTokens = (client) => {
     const accessToken = jwt.sign(
@@ -170,6 +171,16 @@ const getClientById = async (id) => {
 }
 
 const updateClient = async (id, data) => {
+    if (data.pincode || data.zip) {
+        const finalPincode = data.pincode || data.zip;
+        data.pincode = finalPincode;
+        data.zip = finalPincode;
+    }
+    if (data.email !== undefined) {
+        data.email = data.email && typeof data.email === 'string' && data.email.trim() !== ""
+            ? data.email.toLowerCase().trim()
+            : undefined;
+    }
     return await ClientRepository.updateClientRepository(id, data);
 }
 
@@ -180,6 +191,93 @@ const deleteClient = async (id) => {
 const getClientByPhone = async (phone) => {
     return await ClientRepository.findClientByPhoneRepository(phone);
 }
+
+/**
+ *  Admin / Automatic Client Account Creation (without OTP authorization)
+ * If the client already exists by phone, updates their details and returns tokens.
+ * If the client doesn't exist, creates a new one with isPhoneVerified: true.
+ */
+const autoCreateClientAccountService = async (data) => {
+    const { phone, name, email, address, city, state, zip, pincode, gender, age, landmark } = data;
+    const finalPincode = pincode || zip;
+
+    if (!phone) {
+        throw new Error("Phone number is required");
+    }
+
+    // Find if client exists by phone
+    let client = await ClientRepository.findClientByPhoneRepository(phone);
+
+    const cleanedEmail = email && typeof email === 'string' ? email.toLowerCase().trim() : null;
+
+    if (client) {
+        // Update client details if provided
+        const updateData = {};
+        if (name) updateData.name = name;
+        if (cleanedEmail) {
+            // Check if email is already in use by another client
+            const existingEmailClient = await ClientRepository.findClientByEmailRepository(cleanedEmail);
+            if (existingEmailClient && existingEmailClient._id.toString() !== client._id.toString()) {
+                throw new Error("A client already exists with this email address");
+            }
+            updateData.email = cleanedEmail;
+        }
+        if (address && city && finalPincode) {
+            updateData.address = address;
+            updateData.city = city;
+            const completeAddress = address + "," + city + "," + finalPincode;
+
+            const { latitude, longitude } = await convertAddressToCordinate(completeAddress);
+            updateData.latitude = latitude;
+            updateData.longitude = longitude;
+        }
+        if (state) updateData.state = state;
+        if (finalPincode) {
+            updateData.zip = finalPincode;
+            updateData.pincode = finalPincode;
+        }
+        if (gender) updateData.gender = gender;
+        if (age) updateData.age = age;
+        if (landmark) updateData.landmark = landmark;
+        // Pre-verified since it's created/verified by admin or direct flow
+        updateData.isPhoneVerified = true;
+
+        client = await ClientRepository.updateClientRepository(client._id, updateData);
+    } else {
+        // If email is provided, verify it's not already in use by another client
+        if (cleanedEmail) {
+            const existingEmailClient = await ClientRepository.findClientByEmailRepository(cleanedEmail);
+            if (existingEmailClient) {
+                throw new Error("A client already exists with this email address");
+            }
+        }
+
+        // Create new client
+        client = await ClientRepository.createClientRepository({
+            phone,
+            name,
+            email: cleanedEmail || undefined,
+            address,
+            city,
+            state,
+            zip: finalPincode,
+            pincode: finalPincode,
+            gender,
+            age,
+            landmark,
+            isPhoneVerified: true
+        });
+
+        // Initialize cart repository for the new client
+        await cartRepository.createCart({ userId: client._id });
+    }
+
+    // Generate tokens
+    const { accessToken, refreshToken } = generateTokens(client);
+    await ClientRepository.saveRefreshToken(client._id, refreshToken);
+
+    return { client, accessToken, refreshToken };
+};
 
 module.exports = {
     sendOtpService,
@@ -192,5 +290,6 @@ module.exports = {
     getClientById,
     updateClient,
     deleteClient,
-    getClientByPhone
+    getClientByPhone,
+    autoCreateClientAccountService
 };

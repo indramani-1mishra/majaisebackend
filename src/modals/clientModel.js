@@ -45,6 +45,19 @@ const ClientSchema = mongoose.Schema({
     zip: {
         type: String,
     },
+    pincode: {
+        type: String,
+    },
+    gender: {
+        type: String,
+
+    },
+    age: {
+        type: Number,
+    },
+    landmark: {
+        type: String,
+    },
     country: {
         type: String,
         default: "India"

@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { authMiddleware, isPermission, optionalClientAuthMiddleware } = require("../middleware/authmiddleware");
+const { authMiddleware, isPermission, optionalClientAuthMiddleware, clientAuthMiddleware } = require("../middleware/authmiddleware");
 const {
     createEnquiry,
     updateEnquiry,
@@ -11,10 +11,12 @@ const {
     getEnquiriesByStatus,
     getEnquiriesByType,
     getEnquiryByTypeAndStatus,
-    convertEnquiryStatus
+    convertEnquiryStatus,
+    getMyEnquiriesController
 } = require("../controllers/enqueryController");
 
 router.post("/", optionalClientAuthMiddleware, createEnquiry);
+router.get("/client/my-enquiries", clientAuthMiddleware, getMyEnquiriesController);
 router.get("/", authMiddleware, isPermission("enquiry", "view"), getAllEnquiries);
 router.get("/status/:status", authMiddleware, isPermission("enquiry", "view"), getEnquiriesByStatus);
 router.get("/type/:type", authMiddleware, isPermission("enquiry", "view"), getEnquiriesByType);

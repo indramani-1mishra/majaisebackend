@@ -25,4 +25,7 @@ router.get("/all-transactions", authMiddleware, isPermission("payment", "view"),
 // Get all payment transactions for the authenticated client or by userId query - Secured
 router.get("/user-transactions", allowAnyAuth, paymentController.getUserTransactions);
 
+// Get payment transaction by enquiryId - Public/Secured
+router.get("/enquiry/:enquiryId", paymentController.getPaymentByEnquiryId);
+
 module.exports = router;

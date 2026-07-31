@@ -124,7 +124,10 @@ const allowAnyAuth = (req, res, next) => {
 
 const clientAuthMiddleware = async (req, res, next) => {
     try {
-        const token = req.cookies.clientAccessToken;
+        let token = req.cookies?.clientAccessToken;
+        if (!token && req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
+            token = req.headers.authorization.split(" ")[1];
+        }
         if (!token) {
             return res.status(401).json({ success: false, message: "Authentication required. Please login." });
         }

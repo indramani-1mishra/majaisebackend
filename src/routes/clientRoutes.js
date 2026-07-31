@@ -20,6 +20,9 @@ router.post(
     clientController.completeRegistrationController
 );
 
+// 4. Auto-create Client Account (No OTP verification, used for direct admin bookings)
+router.post("/auto-create", clientController.autoCreateClientController);
+
 
 // --- SESSION MANAGEMENT ---
 

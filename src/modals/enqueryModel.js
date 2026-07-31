@@ -8,6 +8,11 @@ const enquirySchema = new mongoose.Schema({
         enum: ["quickEnquery", "urgentEnquery", "serviceEnquery", "incompleteBooking"],
         default: "quickEnquery"
     },
+    // added client id to client can tract enquiry status in their dashboard
+    client: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Client"
+    },
 
     //  Common Fields (all types)
     name: String,
@@ -29,16 +34,16 @@ const enquirySchema = new mongoose.Schema({
             return this.enquiryType === "urgentEnquery";
         }
     },
-    height:{
+    height: {
         type: Number,
     },
-    weight:{
+    weight: {
         type: Number,
     },
     gender: {
         type: String,
         enum: ["Male", "male", "Female", "female", "Other", "other"],
-       
+
     },
     address: {
         type: String,
@@ -64,7 +69,7 @@ const enquirySchema = new mongoose.Schema({
             return this.enquiryType === "urgentEnquery";
         }
     },
-  
+
     paymentMode: {
         type: String,
         required: function () {

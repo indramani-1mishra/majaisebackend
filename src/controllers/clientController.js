@@ -164,7 +164,9 @@ const getMyJobCardsController = async (req, res) => {
         const ClientRepository = require("../repository/ClientRepository1");
 
         const client = await ClientRepository.getClientByIdRepository(req.user.id);
-        if (!client) throw new Error("Client not found");
+        if (!client) {
+            return res.status(401).json({ success: false, message: "Client not found" });
+        }
 
         const phone = client.phone;
         const cleanPhone = phone.toString().replace(/\D/g, "").slice(-10);
@@ -209,10 +211,51 @@ const getClientByPhoneController = async (req, res) => {
 const getCurrentUserController = async (req, res) => {
     try {
         const client = await clientService.getClientById(req.user.id);
-        if (!client) throw new Error("Client not found");
+        if (!client) {
+            return res.status(401).json({ success: false, message: "Client not found" });
+        }
         res.status(200).json({ success: true, data: client });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
+    }
+}
+
+const autoCreateClientController = async (req, res) => {
+    try {
+        const { phone, name, email, address, city, state, zip, pincode, gender, age, landmark } = req.body;
+        if (!phone) {
+            throw new Error("Phone number is required");
+        }
+
+        const result = await clientService.autoCreateClientAccountService({
+            phone,
+            name,
+            email,
+            address,
+            city,
+            state,
+            zip,
+            pincode,
+            gender,
+            age,
+            landmark
+        });
+
+        const { client, accessToken, refreshToken } = result;
+
+        // Set cookies (useful if we want to immediately log the user in)
+        res.cookie("clientAccessToken", accessToken, getCookieOptions(15 * 60 * 1000));
+        res.cookie("clientRefreshToken", refreshToken, getCookieOptions(7 * 24 * 60 * 60 * 1000));
+
+        res.status(200).json({
+            success: true,
+            message: "Client account created/retrieved successfully",
+            data: client,
+            accessToken,
+            refreshToken
+        });
+    } catch (error) {
+        res.status(400).json({ success: false, message: error.message });
     }
 }
 
@@ -229,5 +272,6 @@ module.exports = {
     deleteClientController,
     getMyJobCardsController,
     getClientByPhoneController,
-    getCurrentUserController
+    getCurrentUserController,
+    autoCreateClientController
 };

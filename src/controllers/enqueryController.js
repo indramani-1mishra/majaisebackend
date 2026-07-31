@@ -8,7 +8,8 @@ const {
     getEnquiriesByStatusService,
     getEnquiriesByTypeService,
     getEnquiryByTypeAndStatusService,
-    convertEnquiryStatusService
+    convertEnquiryStatusService,
+    getEnquiriesByClientIdService
 } = require("../services/EnqueryService");
 
 const createEnquiry = async (req, res) => {
@@ -116,6 +117,16 @@ const convertEnquiryStatus = async (req, res) => {
     }
 };
 
+const getMyEnquiriesController = async (req, res) => {
+    try {
+        const clientId = req.user.id;
+        const enquiries = await getEnquiriesByClientIdService(clientId);
+        res.status(200).json({ success: true, data: enquiries });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
 module.exports = {
     createEnquiry,
     updateEnquiry,
@@ -126,5 +137,6 @@ module.exports = {
     getEnquiriesByStatus,
     getEnquiriesByType,
     getEnquiryByTypeAndStatus,
-    convertEnquiryStatus
+    convertEnquiryStatus,
+    getMyEnquiriesController
 };
