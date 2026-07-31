@@ -222,15 +222,8 @@ const autoCreateClientAccountService = async (data) => {
             }
             updateData.email = cleanedEmail;
         }
-        if (address && city && finalPincode) {
-            updateData.address = address;
-            updateData.city = city;
-            const completeAddress = address + "," + city + "," + finalPincode;
-
-            const { latitude, longitude } = await convertAddressToCordinate(completeAddress);
-            updateData.latitude = latitude;
-            updateData.longitude = longitude;
-        }
+        if (address) updateData.address = address;
+        if (city) updateData.city = city;
         if (state) updateData.state = state;
         if (finalPincode) {
             updateData.zip = finalPincode;
@@ -239,6 +232,22 @@ const autoCreateClientAccountService = async (data) => {
         if (gender) updateData.gender = gender;
         if (age) updateData.age = age;
         if (landmark) updateData.landmark = landmark;
+
+        const activeAddress = address || client.address;
+        const activeCity = city || client.city;
+        const activePincode = finalPincode || client.pincode || client.zip;
+
+        if (activeAddress && activeCity && activePincode && (address || city || finalPincode)) {
+            const completeAddress = activeAddress + "," + activeCity + "," + activePincode;
+            try {
+                const { latitude, longitude } = await convertAddressToCordinate(completeAddress);
+                updateData.latitude = latitude;
+                updateData.longitude = longitude;
+            } catch (err) {
+                console.error("Geocoding failed during client auto-update:", err.message);
+            }
+        }
+
         // Pre-verified since it's created/verified by admin or direct flow
         updateData.isPhoneVerified = true;
 
