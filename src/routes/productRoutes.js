@@ -18,8 +18,8 @@ router.get("/by-subcategory/:subCategoryId", allowAnyAuth, getProductsBySubCateg
 router.get("/:id", allowAnyAuth, getProductByIdController);
 
 // Admin Routes
-router.post("/create", authMiddleware, upload.array("image", 5), createProductController);
-router.patch("/update/:id", authMiddleware, upload.array("image", 5), updateProductController);
+router.post("/create", authMiddleware, upload.any(), createProductController);
+router.patch("/update/:id", authMiddleware, upload.any(), updateProductController);
 router.delete("/delete/:id", authMiddleware, deleteProductController);
 
 module.exports = router;
