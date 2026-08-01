@@ -3,6 +3,7 @@ const ProductOrder = require("../modals/ProductOrder");
 const ClientPayment = require("../modals/clientPayment");
 const Enquiry = require("../modals/enqueryModel");
 const Client = require("../modals/clientModel");
+const Order = require("../modals/Order");
 const serverConfig = require("../config/serverConfig");
 const paymentCrypto = require("../utils/paymentCrypto");
 const clientPaymentService = require("../services/clientPayementService");
@@ -184,6 +185,20 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
                 transactionId: trackingId || orderId,
                 paidAmount: updatedTxn.amount
             });
+        } else if (updatedTxn.referenceType === "Order") {
+            await Order.findByIdAndUpdate(updatedTxn.referenceId, {
+                paymentStatus: "paid",
+                paymentId: trackingId || "PAID"
+            });
+            const orderDoc = await Order.findById(updatedTxn.referenceId);
+            if (orderDoc) {
+                orderDoc.items.forEach(item => {
+                    if (item.status === "pending") {
+                        item.status = "confirmed";
+                    }
+                });
+                await orderDoc.save();
+            }
         }
     }
 

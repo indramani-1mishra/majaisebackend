@@ -22,7 +22,7 @@ const PaymentTransactionSchema = new mongoose.Schema({
     },
     referenceType: {
         type: String,
-        enum: ["JobCard", "ProductOrder", "EquipmentOrder", "Cart", "Enquiry", "DirectPayment"],
+        enum: ["JobCard", "ProductOrder", "EquipmentOrder", "Cart", "Enquiry", "DirectPayment", "Order"],
         required: true
     },
     referenceId: {

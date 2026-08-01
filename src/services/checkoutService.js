@@ -4,6 +4,7 @@ const JobCard = require("../modals/jobcartModel");
 const EquipmentOrder = require("../modals/EquipmentOrder");
 const Service = require("../modals/serviceModel");
 const ProductOrder = require("../modals/ProductOrder");
+const Order = require("../modals/Order");
 
 const getISTComponents = (date) => {
     const istTime = new Date(date.getTime() + (5.5 * 60 * 60 * 1000));
@@ -163,6 +164,9 @@ const processCheckoutService = async (userId, checkoutData) => {
             generatedJobCards.push(newJobCard);
         }
 
+        const orderItems = [];
+        let totalAmount = 0;
+
         // 3. Process Equipments
         for (const eqItem of cart.equipments) {
             const equipmentObj = eqItem.equipmentId;
@@ -170,29 +174,40 @@ const processCheckoutService = async (userId, checkoutData) => {
 
             const eqData = equipmentsData && equipmentsData[equipmentIdStr] ? equipmentsData[equipmentIdStr] : {};
 
-            const newEqOrder = await EquipmentOrder.create({
-                userId: userId,
-                equipmentId: equipmentObj._id,
-                orderType: eqItem.orderType,
-                bookingAmountPaid: eqData.bookingAmountPaid || 500,
-                status: "pending",
-                shippingAddress: shippingAddress,
-                city: city,
-                contactNumber: contactNumber,
-                paymentId: paymentId || ""
-            });
+            let unitPrice = 0;
+            let depositAmount = eqItem.orderType === "rent" ? (equipmentObj.bookingAmount || eqData.bookingAmountPaid || 500) : 0;
+            let durationDays = eqItem.durationDays || 30; // default rental duration
 
-            generatedEquipmentOrders.push(newEqOrder);
+            if (eqItem.orderType === "buy") {
+                unitPrice = equipmentObj.purchasePrice || equipmentObj.price || 0;
+            } else {
+                unitPrice = equipmentObj.rentPricePerMonth || 0;
+            }
+
+            const itemTotalPrice = (unitPrice * eqItem.quantity) + depositAmount;
+            totalAmount += itemTotalPrice;
+
+            orderItems.push({
+                equipmentId: equipmentObj._id,
+                itemType: eqItem.orderType === "buy" ? "equipment_buy" : "equipment_rent",
+                quantity: eqItem.quantity,
+                unitPrice: unitPrice,
+                totalPrice: itemTotalPrice,
+                status: "pending",
+                rentDetails: eqItem.orderType === "rent" ? {
+                    startDate: new Date(),
+                    endDate: new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000),
+                    durationDays: durationDays,
+                    depositAmount: depositAmount,
+                    renewalHistory: []
+                } : undefined
+            });
         }
 
         // 4. Process Products
-        const generatedProductOrders = [];
         for (const pItem of cart.products) {
             const productObj = pItem.productId;
             const productIdStr = productObj._id.toString();
-
-            // Product requires FULL AMOUNT paid. We take it from productsData or default to price * qty
-            const pData = checkoutData.productsData && checkoutData.productsData[productIdStr] ? checkoutData.productsData[productIdStr] : {};
 
             if (productObj.availableQuantity < pItem.quantity) {
                 throw new Error(`Out of Stock! Only ${productObj.availableQuantity} items available for ${productObj.name}.`);
@@ -211,23 +226,36 @@ const processCheckoutService = async (userId, checkoutData) => {
                     unitPrice = 0;
                 }
             }
-            const totalPrice = unitPrice * pItem.quantity;
-            const newProductOrder = await ProductOrder.create({
-                userId: userId,
+            const itemTotalPrice = unitPrice * pItem.quantity;
+            totalAmount += itemTotalPrice;
+
+            orderItems.push({
                 productId: productObj._id,
+                itemType: "product",
                 quantity: pItem.quantity,
-                totalPrice: totalPrice,
-                status: "pending",
+                unitPrice: unitPrice,
+                totalPrice: itemTotalPrice,
+                status: "pending"
+            });
+        }
+
+        // 5. Create the single consolidated Order
+        let createdOrder = null;
+        if (orderItems.length > 0) {
+            createdOrder = await Order.create({
+                userId: userId,
+                items: orderItems,
+                totalAmount: totalAmount,
+                paymentId: paymentId || "pay_direct_temp",
+                paymentStatus: "paid",
                 shippingAddress: shippingAddress,
                 city: city,
                 contactNumber: contactNumber,
-                paymentId: paymentId || ""
+                pincode: pincode
             });
-
-            generatedProductOrders.push(newProductOrder);
         }
 
-        // 5. Empty the Cart completely
+        // 6. Empty the Cart completely
         cart.items = [];
         cart.equipments = [];
         cart.products = [];
@@ -236,8 +264,7 @@ const processCheckoutService = async (userId, checkoutData) => {
         return {
             success: true,
             jobCards: generatedJobCards,
-            equipmentOrders: generatedEquipmentOrders,
-            productOrders: generatedProductOrders
+            order: createdOrder
         };
 
     } catch (error) {
