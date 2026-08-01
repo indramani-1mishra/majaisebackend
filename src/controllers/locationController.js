@@ -59,7 +59,7 @@ const reportLocation = async (req, res) => {
     try {
         const { requestId, targetId, targetType, latitude, longitude } = req.body;
 
-        if (!requestId || !targetId || !targetType || latitude === undefined || longitude === undefined) {
+        if (!targetId || !targetType || latitude === undefined || longitude === undefined) {
             return res.status(400).json({ success: false, message: "Missing required fields in request body" });
         }
 
