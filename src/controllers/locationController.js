@@ -210,8 +210,8 @@ const getWorkerLocationHistory = async (req, res) => {
             targetId,
             targetType
         };
-        if (date) {
-            if (startTime && endTime) {
+        if (date && date !== undefined) {
+            if (startTime && endTime && startTime !== undefined && endTime !== undefined) {
                 const start = new Date(`${date}T${startTime}:00+05:30`);
                 const end = new Date(`${date}T${endTime}:00+05:30`);
                 query.createdAt = {
