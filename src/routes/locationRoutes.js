@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { requestLocation, reportLocation, getLatestLocation, getWorkerDirection } = require("../controllers/locationController");
+const { requestLocation, reportLocation, getLatestLocation, getWorkerDirection, getWorkerLocationHistory } = require("../controllers/locationController");
 const { authMiddleware, isPermission } = require("../middleware/authmiddleware");
 
 // Admin requests a location from worker or client
@@ -12,5 +12,5 @@ router.get("/latest", authMiddleware, isPermission("location", "view"), getLates
 // Mobile app reports back location coordinates
 router.post("/report", reportLocation);
 router.post("/getworkerdirection", authMiddleware, isPermission("location", "view"), getWorkerDirection);
-
+router.get("/getworkerlocationhistory", authMiddleware, isPermission("location", "view"), getWorkerLocationHistory);
 module.exports = router;

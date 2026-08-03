@@ -6,7 +6,11 @@ const locationLogSchema = new mongoose.Schema({
     targetType: { type: String, required: true, enum: ['Worker', 'Client'] },
     latitude: { type: Number, required: true },
     longitude: { type: Number, required: true },
+    address: { type: String, default: "" },
     requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin', default: null },
 }, { timestamps: true });
 
+locationLogSchema.index({ createdAt: 1 }, {
+    expireAfterSeconds: 30 * 24 * 60 * 60,
+});
 module.exports = mongoose.model("LocationLog", locationLogSchema);

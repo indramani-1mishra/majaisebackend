@@ -238,7 +238,7 @@ const autoCreateClientController = async (req, res) => {
             zip,
             pincode,
             gender,
-            age,
+            age, 
             landmark
         });
 

@@ -16,4 +16,18 @@ const convertAddressToCordinate = async (address) => {
     }
 }
 
-module.exports = convertAddressToCordinate;
+const convertCordinateToAddress = async (lat, lng) => {
+    try {
+        const response = await axios.get(`https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${GOOGLE_MAPS_API_KEY}`);
+        if (response.data.status === "OK") {
+            const address = response.data.results[0].formatted_address;
+            return address;
+        } else {
+            throw new Error("Cordinate not found");
+        }
+    } catch (error) {
+        throw error;
+    }
+}
+
+module.exports = { convertAddressToCordinate, convertCordinateToAddress };

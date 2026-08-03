@@ -5,7 +5,8 @@ const LocationLog = require("../modals/locationLogModel");
 const { sendSilentFcmMessage } = require("../utils/fcmService");
 const socketUtils = require("../utils/socket");
 const axios = require("axios");
-const { GOOGLE_MAPS_API_KEY } = require('../config/serverConfig')
+const { GOOGLE_MAPS_API_KEY } = require('../config/serverConfig');
+const { convertCordinateToAddress } = require("../utils/convertAdresstoCordinate");
 
 const requestLocation = async (req, res) => {
     try {
@@ -65,6 +66,15 @@ const reportLocation = async (req, res) => {
 
         const finalRequestId = requestId || crypto.randomUUID();
 
+        let address = "";
+        if (latitude && longitude) {
+            try {
+                address = await convertCordinateToAddress(latitude, longitude);
+            } catch (geocodeError) {
+                console.error("Geocoding failed for coordinates:", latitude, longitude, geocodeError.message);
+                address = "";
+            }
+        }
         // Save location log to database
         const log = await LocationLog.create({
             requestId: finalRequestId,
@@ -72,6 +82,7 @@ const reportLocation = async (req, res) => {
             targetType,
             latitude,
             longitude,
+            address,
             requestedBy: req.user ? req.user.id : null // Set if request has auth user
         });
 
@@ -181,9 +192,67 @@ const getWorkerDirection = async (req, res) => {
         res.status(500).json({ success: false, message: error.message });
     }
 }
+
+const getWorkerLocationHistory = async (req, res) => {
+    try {
+        console.log(req.query);
+        const { targetId, targetType, date, startTime, endTime } = req.query;
+
+        if (!targetId || !targetType) {
+            return res.status(400).json({ success: false, message: "targetId and targetType are required" });
+        }
+
+        if (!['Worker', 'Client'].includes(targetType)) {
+            return res.status(400).json({ success: false, message: "Invalid targetType. Must be 'Worker' or 'Client'" });
+        }
+
+        const query = {
+            targetId,
+            targetType
+        };
+        if (date) {
+            if (startTime && endTime) {
+                const start = new Date(`${date}T${startTime}:00+05:30`);
+                const end = new Date(`${date}T${endTime}:00+05:30`);
+                query.createdAt = {
+                    $gte: start,
+                    $lte: end
+                };
+            } else {
+                query.createdAt = {
+                    $gte: new Date(`${date}T00:00:00+05:30`),
+                    $lte: new Date(`${date}T23:59:59.999+05:30`)
+                };
+            }
+        }
+        const logs = await LocationLog.find(query)
+            .sort({ createdAt: 1 });
+
+        if (!logs) {
+            return res.status(200).json({ success: true, message: "No location log found", data: null });
+        }
+
+
+        res.status(200).json({
+            success: true,
+            data: {
+                locations: logs.map(log => ({
+                    latitude: log.latitude,
+                    longitude: log.longitude,
+                    address: log.address || "N/A",
+                    timestamp: log.createdAt
+                }))
+            }
+        });
+    } catch (error) {
+        console.error("Error in getWorkerLocationHistory controller:", error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+}
 module.exports = {
     requestLocation,
     reportLocation,
     getLatestLocation,
-    getWorkerDirection
+    getWorkerDirection,
+    getWorkerLocationHistory
 };
