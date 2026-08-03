@@ -323,16 +323,22 @@ const recalculateJobCardPayments = async (jobCardId) => {
             return;
         }
 
-        // Self-healing: Sync any successful Enquiry transactions to ClientPayment if missing
-        if (jobCard.inquiryId) {
+        // Self-healing: Sync any successful Enquiry and JobCard transactions to ClientPayment if missing
+        try {
             const PaymentTransaction = require("../modals/PaymentTransaction");
-            const enquiryTxns = await PaymentTransaction.find({
-                referenceType: "Enquiry",
-                referenceId: jobCard.inquiryId,
+            const queryConditions = [
+                { referenceType: "JobCard", referenceId: jobCardId }
+            ];
+            if (jobCard.inquiryId) {
+                queryConditions.push({ referenceType: "Enquiry", referenceId: jobCard.inquiryId });
+            }
+
+            const relatedTxns = await PaymentTransaction.find({
+                $or: queryConditions,
                 status: "success"
             });
 
-            for (const txn of enquiryTxns) {
+            for (const txn of relatedTxns) {
                 const alreadyExists = await ClientPayment.findOne({
                     jobCardId,
                     amount: txn.amount,
@@ -343,7 +349,7 @@ const recalculateJobCardPayments = async (jobCardId) => {
                 });
 
                 if (!alreadyExists) {
-                    console.log(`Self-healing: Creating missing ClientPayment on JobCard for Enquiry txn ${txn.orderId}`);
+                    console.log(`Self-healing: Creating missing ClientPayment on JobCard for txn ${txn.orderId}`);
                     
                     let normalizedMethod = "upi";
                     const methodLower = (txn.paymentMethod || "").toLowerCase();
@@ -370,6 +376,8 @@ const recalculateJobCardPayments = async (jobCardId) => {
                     });
                 }
             }
+        } catch (selfHealingErr) {
+            console.error("Error running self-healing transaction sync:", selfHealingErr.message);
         }
 
         const payments = await ClientPayment.find({ jobCardId }).sort({ paymentDate: 1, createdAt: 1 });

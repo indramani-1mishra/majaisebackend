@@ -8,6 +8,17 @@ const serverConfig = require("../config/serverConfig");
 const paymentCrypto = require("../utils/paymentCrypto");
 const clientPaymentService = require("../services/clientPayementService");
 
+const normalizePaymentMethod = (method) => {
+    const methodLower = (method || "").toLowerCase();
+    if (methodLower.includes("cash")) {
+        return "cash";
+    }
+    if (methodLower.includes("card") || methodLower.includes("cc") || methodLower.includes("dc") || methodLower.includes("netbanking") || methodLower.includes("credit") || methodLower.includes("debit")) {
+        return "card";
+    }
+    return "upi";
+};
+
 // Initiate payment transaction
 const initiatePayment = async (req, res) => {
     try {
@@ -186,7 +197,7 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
                 await clientPaymentService.createClientPayment({
                     jobCardId: updatedTxn.referenceId.toString(),
                     amount: updatedTxn.amount,
-                    paymentMethod: paymentMode?.toLowerCase() || "upi",
+                    paymentMethod: normalizePaymentMethod(paymentMode),
                     proofUrl: "",
                     userId: updatedTxn.userId ? updatedTxn.userId.toString() : undefined,
                     transactionId: trackingId || orderId,
@@ -209,7 +220,7 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
                     await clientPaymentService.createClientPayment({
                         jobCardId: jobCard._id.toString(),
                         amount: updatedTxn.amount,
-                        paymentMethod: paymentMode?.toLowerCase() || "upi",
+                        paymentMethod: normalizePaymentMethod(paymentMode),
                         proofUrl: "",
                         userId: updatedTxn.userId ? updatedTxn.userId.toString() : undefined,
                         transactionId: trackingId || orderId,
@@ -548,7 +559,7 @@ const recordManualBookingPayment = async (req, res) => {
                 await clientPaymentService.createClientPayment({
                     jobCardId: jobCard._id.toString(),
                     amount: Number(amount) || 0,
-                    paymentMethod: paymentMethod?.toLowerCase() || "upi",
+                    paymentMethod: normalizePaymentMethod(paymentMethod),
                     proofUrl: proofUrl || "",
                     userId: enquiry.userId ? enquiry.userId.toString() : undefined,
                     transactionId: transactionId || orderId,
