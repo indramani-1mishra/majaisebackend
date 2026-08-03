@@ -323,6 +323,55 @@ const recalculateJobCardPayments = async (jobCardId) => {
             return;
         }
 
+        // Self-healing: Sync any successful Enquiry transactions to ClientPayment if missing
+        if (jobCard.inquiryId) {
+            const PaymentTransaction = require("../modals/PaymentTransaction");
+            const enquiryTxns = await PaymentTransaction.find({
+                referenceType: "Enquiry",
+                referenceId: jobCard.inquiryId,
+                status: "success"
+            });
+
+            for (const txn of enquiryTxns) {
+                const alreadyExists = await ClientPayment.findOne({
+                    jobCardId,
+                    amount: txn.amount,
+                    paymentDate: {
+                        $gte: new Date(txn.createdAt.getTime() - 60000), // +/- 1 minute
+                        $lte: new Date(txn.createdAt.getTime() + 60000)
+                    }
+                });
+
+                if (!alreadyExists) {
+                    console.log(`Self-healing: Creating missing ClientPayment on JobCard for Enquiry txn ${txn.orderId}`);
+                    
+                    let normalizedMethod = "upi";
+                    const methodLower = (txn.paymentMethod || "").toLowerCase();
+                    if (methodLower.includes("cash")) {
+                        normalizedMethod = "cash";
+                    } else if (methodLower.includes("card") || methodLower.includes("cc") || methodLower.includes("dc") || methodLower.includes("netbanking")) {
+                        normalizedMethod = "card";
+                    } else {
+                        normalizedMethod = "upi";
+                    }
+
+                    await ClientPayment.create({
+                        jobCardId,
+                        userId: txn.userId || jobCard.userId || undefined,
+                        amount: txn.amount,
+                        paymentMethod: normalizedMethod,
+                        paymentStatus: "paid",
+                        paymentDate: txn.createdAt,
+                        proofUrl: txn.proofUrl || "",
+                        remainingAmount: 0,
+                        remainingDays: 0,
+                        availableBalance: 0,
+                        dayCovered: 0
+                    });
+                }
+            }
+        }
+
         const payments = await ClientPayment.find({ jobCardId }).sort({ paymentDate: 1, createdAt: 1 });
         
         let currentAvailable = 0;
