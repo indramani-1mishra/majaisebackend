@@ -210,28 +210,41 @@ const getWorkerLocationHistory = async (req, res) => {
             targetId,
             targetType
         };
-        if (date && date !== undefined) {
-            if (startTime && endTime && startTime !== undefined && endTime !== undefined) {
-                const start = new Date(`${date}T${startTime}:00+05:30`);
-                const end = new Date(`${date}T${endTime}:00+05:30`);
+
+        const normalizedDate = typeof date === 'string' && date && date !== 'undefined' && date !== 'null' ? date : null;
+        const normalizedStartTime = typeof startTime === 'string' && startTime && startTime !== 'undefined' && startTime !== 'null' ? startTime : null;
+        const normalizedEndTime = typeof endTime === 'string' && endTime && endTime !== 'undefined' && endTime !== 'null' ? endTime : null;
+
+        if (normalizedDate) {
+            const startOfDay = new Date(`${normalizedDate}T00:00:00+05:30`);
+            const endOfDay = new Date(`${normalizedDate}T23:59:59.999+05:30`);
+
+            if (Number.isNaN(startOfDay.getTime()) || Number.isNaN(endOfDay.getTime())) {
+                return res.status(400).json({ success: false, message: "Invalid date format" });
+            }
+
+            if (normalizedStartTime && normalizedEndTime) {
+                const start = new Date(`${normalizedDate}T${normalizedStartTime}:00+05:30`);
+                const end = new Date(`${normalizedDate}T${normalizedEndTime}:00+05:30`);
+
+                if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+                    return res.status(400).json({ success: false, message: "Invalid startTime or endTime format" });
+                }
+
                 query.createdAt = {
                     $gte: start,
                     $lte: end
                 };
             } else {
                 query.createdAt = {
-                    $gte: new Date(`${date}T00:00:00+05:30`),
-                    $lte: new Date(`${date}T23:59:59.999+05:30`)
+                    $gte: startOfDay,
+                    $lte: endOfDay
                 };
             }
         }
+
         const logs = await LocationLog.find(query)
             .sort({ createdAt: 1 });
-
-        if (!logs) {
-            return res.status(200).json({ success: true, message: "No location log found", data: null });
-        }
-
 
         res.status(200).json({
             success: true,
