@@ -193,6 +193,13 @@ const createClientPayment = async (data) => {
                 trackingId: data.transactionId || `MAN-${Date.now()}`,
                 proofUrl: proofUrl || ""
             });
+
+            try {
+                const { syncJobCardTransactions } = require("./jobcartservice");
+                await syncJobCardTransactions(jobCardId);
+            } catch (syncErr) {
+                console.error("Failed to sync transactions to jobcard in createClientPayment:", syncErr.message);
+            }
         } catch (txnError) {
             console.error("Failed to log PaymentTransaction for JobCard payment:", txnError.message);
         }

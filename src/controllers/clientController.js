@@ -170,9 +170,10 @@ const getMyJobCardsController = async (req, res) => {
 
         const phone = client.phone;
         const cleanPhone = phone.toString().replace(/\D/g, "").slice(-10);
-        // Find job cards linked to this phone, hiding nurse costs and interested workers
+        // Find job cards linked to this user ID or phone, hiding nurse costs and interested workers
         const jobCards = await JobCard.find({
             $or: [
+                { userId: req.user.id },
                 { "patientDetails.phone": phone },
                 { "patientDetails.phone": cleanPhone },
                 { "patientDetails.phone": new RegExp(cleanPhone + '$') }

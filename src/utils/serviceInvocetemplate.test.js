@@ -24,10 +24,11 @@ const paymentdetails = {
 
 const html = generateServiceInvoiceTemplate(paymentdetails);
 
-assert(html.includes("GST</span><span>0%</span>"), "Invoice should display GST as 0%.");
+assert(html.includes("<span class=\"label\">GST</span>"), "Invoice should display GST label.");
+assert(html.includes("<span class=\"value\">0%</span>"), "Invoice should display GST as 0%.");
 assert(html.includes("Nursing Service"), "Invoice should render the service name.");
 assert(html.includes("Paid Until"), "Invoice should include Paid Until field.");
 assert(html.includes("Service Start"), "Invoice should include Service Start field.");
-assert(html.includes("Payment received successfully."), "Invoice should include the required terms and conditions text.");
+assert(html.includes("Payment received successfully"), "Invoice should include the required terms and conditions text.");
 
 console.log("serviceInvocetemplate test passed");

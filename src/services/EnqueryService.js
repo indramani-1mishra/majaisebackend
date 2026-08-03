@@ -82,7 +82,8 @@ const createEnquiryService = async (data, user) => {
     //  Automatically create a JobCard for direct service bookings (Bypassing Unified Cart)
     if (data.enquiryType === "serviceEnquery" && user) {
         try {
-            await JobCard.create({
+            const jobCard = await JobCard.create({
+                userId: user?._id || user?.id || null,
                 inquiryId: result._id,
                 patientDetails: {
                     name: data.patientName || data.name || "Patient",
@@ -128,7 +129,12 @@ const createEnquiryService = async (data, user) => {
             // await enqueryRepository.updateEnquiryStatus(result._id, "approved");
             // result.status = "approved";
 
-
+            try {
+                const { syncJobCardTransactions } = require("./jobcartservice");
+                await syncJobCardTransactions(jobCard._id);
+            } catch (syncErr) {
+                console.error("Failed to sync transactions on jobcard creation:", syncErr.message);
+            }
         } catch (error) {
             console.error("Error auto-creating JobCard from Direct Enquiry:", error);
         }

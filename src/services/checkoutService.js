@@ -130,6 +130,7 @@ const processCheckoutService = async (userId, checkoutData) => {
 
             // Create the JobCard automatically
             const newJobCard = await JobCard.create({
+                userId: userId || null,
                 inquiryId: newEnquiry._id,
                 patientDetails: {
                     name: data.patientDetails?.name || "Patient",
@@ -162,6 +163,13 @@ const processCheckoutService = async (userId, checkoutData) => {
             });
 
             generatedJobCards.push(newJobCard);
+
+            try {
+                const { syncJobCardTransactions } = require("./jobcartservice");
+                await syncJobCardTransactions(newJobCard._id);
+            } catch (syncErr) {
+                console.error("Failed to sync transactions on jobcard creation during checkout:", syncErr.message);
+            }
         }
 
         const orderItems = [];

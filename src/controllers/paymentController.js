@@ -51,6 +51,22 @@ const initiatePayment = async (req, res) => {
             }
         });
 
+        // Sync to JobCard
+        try {
+            const { syncJobCardTransactions } = require("../services/jobcartservice");
+            if (referenceType === "JobCard") {
+                await syncJobCardTransactions(referenceId);
+            } else if (referenceType === "Enquiry") {
+                const JobCardModel = require("../modals/jobcartModel");
+                const jobCard = await JobCardModel.findOne({ inquiryId: referenceId });
+                if (jobCard) {
+                    await syncJobCardTransactions(jobCard._id);
+                }
+            }
+        } catch (syncErr) {
+            console.error("Failed to sync JobCard transactions during initiatePayment:", syncErr.message);
+        }
+
         // Setup dynamic callback URLs based on current host
         const host = req.get("host") || "";
         const forwardedProto = req.headers["x-forwarded-proto"];
@@ -200,6 +216,20 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
                 await orderDoc.save();
             }
         }
+    // Sync status change to JobCard
+    try {
+        const { syncJobCardTransactions } = require("../services/jobcartservice");
+        if (updatedTxn.referenceType === "JobCard") {
+            await syncJobCardTransactions(updatedTxn.referenceId);
+        } else if (updatedTxn.referenceType === "Enquiry") {
+            const JobCardModel = require("../modals/jobcartModel");
+            const jobCard = await JobCardModel.findOne({ inquiryId: updatedTxn.referenceId });
+            if (jobCard) {
+                await syncJobCardTransactions(jobCard._id);
+            }
+        }
+    } catch (syncErr) {
+        console.error("Failed to sync JobCard transactions during processCallback:", syncErr.message);
     }
 
     return updatedTxn;
@@ -489,6 +519,18 @@ const recordManualBookingPayment = async (req, res) => {
         enquiry.proofUrl = proofUrl || "";
         enquiry.paidAmount = Number(amount) || 0;
         await enquiry.save();
+
+        // Sync manual booking payment transaction to JobCard
+        try {
+            const JobCardModel = require("../modals/jobcartModel");
+            const { syncJobCardTransactions } = require("../services/jobcartservice");
+            const jobCard = await JobCardModel.findOne({ inquiryId: enquiryId });
+            if (jobCard) {
+                await syncJobCardTransactions(jobCard._id);
+            }
+        } catch (syncErr) {
+            console.error("Failed to sync JobCard transactions during recordManualBookingPayment:", syncErr.message);
+        }
 
         return res.status(200).json({
             success: true,

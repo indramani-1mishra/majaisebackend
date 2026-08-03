@@ -253,6 +253,7 @@ const createJobCardService = async (data) => {
         if (data.isDirectAssignWorker && data.assignedWorkerId) {
             console.log("Direct Assignment Job Card created. Skipping worker notifications.");
             await assignWorkerToJobCardService(jobCard._id, data.assignedWorkerId);
+            await syncJobCardTransactions(jobCard._id);
             return { jobCard, matchedWorkers: [] };
         }
 
@@ -287,6 +288,7 @@ const createJobCardService = async (data) => {
                 type: "incoming_call"
             });
         }
+        await syncJobCardTransactions(jobCard._id);
         return {
             jobCard,
             matchedWorkers
@@ -887,6 +889,55 @@ const getJobCardByAshindStatusService = async (query) => {
     }
 }
 
+const syncJobCardTransactions = async (jobCardId) => {
+    try {
+        const JobCard = require("../modals/jobcartModel");
+        const PaymentTransaction = require("../modals/PaymentTransaction");
+
+        const jobCard = await JobCard.findById(jobCardId);
+        if (!jobCard) return;
+
+        // Find all successful or pending transactions related to this JobCard
+        // We will include "Enquiry" reference too if it matches inquiryId
+        const query = {
+            $or: [
+                { referenceType: "JobCard", referenceId: jobCardId },
+            ]
+        };
+        if (jobCard.inquiryId) {
+            query.$or.push({ referenceType: "Enquiry", referenceId: jobCard.inquiryId });
+        }
+
+        const transactions = await PaymentTransaction.find(query).sort({ createdAt: 1 });
+
+        // Update JobCard
+        jobCard.transactionIds = transactions.map(t => t._id);
+        jobCard.transactionCount = transactions.length;
+
+        // Update transactions array with details
+        jobCard.transactions = transactions.map(t => ({
+            transactionId: t.trackingId || t.orderId,
+            amount: t.amount,
+            status: t.status,
+            paymentDate: t.createdAt,
+            paymentMethod: t.paymentMethod || "N/A"
+        }));
+
+        // Also resolve userId if not present on jobCard but present on any transaction
+        if (!jobCard.userId) {
+            const firstWithUser = transactions.find(t => t.userId);
+            if (firstWithUser) {
+                jobCard.userId = firstWithUser.userId;
+            }
+        }
+
+        await jobCard.save();
+        console.log(`Successfully synced ${transactions.length} transactions for JobCard ${jobCardId}`);
+    } catch (error) {
+        console.error("Error in syncJobCardTransactions:", error.message);
+    }
+};
+
 module.exports = {
     createJobCardService,
     updateJobCardService,
@@ -902,5 +953,6 @@ module.exports = {
     completeJobCardService,
     replaceWorkerInJobCardService,
     updateTrackingStatusService,
-    getJobCardByAshindStatusService
+    getJobCardByAshindStatusService,
+    syncJobCardTransactions
 }

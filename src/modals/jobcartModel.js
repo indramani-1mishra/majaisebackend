@@ -130,6 +130,30 @@ const jobCardSchema = new mongoose.Schema({
         type: String,
         enum: ['booked', 'assigned', 'ontheway', 'reached', 'jobstart', 'jobcompleted'],
         default: 'booked'
+    },
+
+    // 🔹 User and Transaction details
+    userId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Client",
+        required: false,
+        default: null
+    },
+    transactionIds: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "PaymentTransaction",
+        default: []
+    }],
+    transactions: [{
+        transactionId: { type: String, required: false },
+        amount: { type: Number, required: false },
+        status: { type: String, required: false },
+        paymentDate: { type: Date, default: Date.now },
+        paymentMethod: { type: String, required: false }
+    }],
+    transactionCount: {
+        type: Number,
+        default: 0
     }
 }, { timestamps: true });
 

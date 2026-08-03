@@ -63,9 +63,11 @@ const reportLocation = async (req, res) => {
             return res.status(400).json({ success: false, message: "Missing required fields in request body" });
         }
 
+        const finalRequestId = requestId || crypto.randomUUID();
+
         // Save location log to database
         const log = await LocationLog.create({
-            requestId,
+            requestId: finalRequestId,
             targetId,
             targetType,
             latitude,
