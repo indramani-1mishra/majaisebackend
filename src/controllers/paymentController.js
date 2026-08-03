@@ -201,6 +201,24 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
                 transactionId: trackingId || orderId,
                 paidAmount: updatedTxn.amount
             });
+            // Auto-create ClientPayment for the associated JobCard if it exists
+            try {
+                const JobCardModel = require("../modals/jobcartModel");
+                const jobCard = await JobCardModel.findOne({ inquiryId: updatedTxn.referenceId });
+                if (jobCard) {
+                    await clientPaymentService.createClientPayment({
+                        jobCardId: jobCard._id.toString(),
+                        amount: updatedTxn.amount,
+                        paymentMethod: paymentMode?.toLowerCase() || "upi",
+                        proofUrl: "",
+                        userId: updatedTxn.userId ? updatedTxn.userId.toString() : undefined,
+                        transactionId: trackingId || orderId,
+                        isOnline: true
+                    });
+                }
+            } catch (postError) {
+                console.error("Error auto-posting Enquiry payment to ClientPayment:", postError.message);
+            }
         } else if (updatedTxn.referenceType === "Order") {
             await Order.findByIdAndUpdate(updatedTxn.referenceId, {
                 paymentStatus: "paid",
@@ -520,6 +538,26 @@ const recordManualBookingPayment = async (req, res) => {
         enquiry.proofUrl = proofUrl || "";
         enquiry.paidAmount = Number(amount) || 0;
         await enquiry.save();
+
+        // Auto-create ClientPayment for the associated JobCard if it exists
+        try {
+            const JobCardModel = require("../modals/jobcartModel");
+            const jobCard = await JobCardModel.findOne({ inquiryId: enquiryId });
+            if (jobCard) {
+                const clientPaymentService = require("../services/clientPayementService");
+                await clientPaymentService.createClientPayment({
+                    jobCardId: jobCard._id.toString(),
+                    amount: Number(amount) || 0,
+                    paymentMethod: paymentMethod?.toLowerCase() || "upi",
+                    proofUrl: proofUrl || "",
+                    userId: enquiry.userId ? enquiry.userId.toString() : undefined,
+                    transactionId: transactionId || orderId,
+                    isOnline: false
+                });
+            }
+        } catch (postError) {
+            console.error("Error auto-posting manual Enquiry payment to ClientPayment:", postError.message);
+        }
 
         // Sync manual booking payment transaction to JobCard
         try {
