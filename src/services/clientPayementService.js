@@ -424,8 +424,12 @@ const recalculateJobCardPayments = async (jobCardId) => {
             await payment.save();
 
             const existingInvoice = await Invoice.findOne({ jobcard: jobCardId, clientPayment: payment._id });
-            if (!existingInvoice) {
+            if (!existingInvoice || !existingInvoice.invoicepdf) {
                 try {
+                    if (existingInvoice && !existingInvoice.invoicepdf) {
+                        console.log(`Self-healing: Deleting blank invoice ${existingInvoice._id} to trigger regeneration.`);
+                        await Invoice.deleteOne({ _id: existingInvoice._id });
+                    }
                     await createInvoiceService({
                         jobcard: jobCardId,
                         clientPayment: payment._id
