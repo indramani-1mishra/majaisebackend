@@ -216,6 +216,7 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
                 await orderDoc.save();
             }
         }
+    }
     // Sync status change to JobCard
     try {
         const { syncJobCardTransactions } = require("../services/jobcartservice");
