@@ -7,6 +7,7 @@ const socketUtils = require("../utils/socket");
 const axios = require("axios");
 const { GOOGLE_MAPS_API_KEY } = require('../config/serverConfig');
 const { convertCordinateToAddress } = require("../utils/convertAdresstoCordinate");
+const getDistance = require("../utils/getDistanse");
 
 const requestLocation = async (req, res) => {
     try {
@@ -63,11 +64,30 @@ const reportLocation = async (req, res) => {
         if (!targetId || !targetType || latitude === undefined || longitude === undefined) {
             return res.status(400).json({ success: false, message: "Missing required fields in request body" });
         }
+        let shouldHavelocation = false;
+
+        const latestLog = await LocationLog.findOne({ targetId, targetType })
+            .sort({ createdAt: -1 });
+
+        if (!latestLog || latestLog.latitude === undefined || latestLog.longitude === undefined || latestLog.latitude === null || latestLog.longitude === null) {
+            shouldHavelocation = true;
+        } else {
+            const distance = getDistance(
+                Number(latestLog.latitude),
+                Number(latestLog.longitude),
+                Number(latitude),
+                Number(longitude)
+            );
+            console.log("Distance between current location and previous location: ", distance);
+            if (isNaN(distance) || distance >= 100) {
+                shouldHavelocation = true;
+            }
+        }
 
         const finalRequestId = requestId || crypto.randomUUID();
 
         let address = "";
-        if (latitude && longitude) {
+        if (shouldHavelocation && latitude !== null && longitude !== null) {
             try {
                 address = await convertCordinateToAddress(latitude, longitude);
             } catch (geocodeError) {
@@ -75,33 +95,37 @@ const reportLocation = async (req, res) => {
                 address = "";
             }
         }
-        // Save location log to database
-        const log = await LocationLog.create({
-            requestId: finalRequestId,
-            targetId,
-            targetType,
-            latitude,
-            longitude,
-            address,
-            requestedBy: req.user ? req.user.id : null // Set if request has auth user
-        });
 
-        // Broadcast coordinates to the active socket Admin Room
-        try {
-            const io = socketUtils.getIo();
-            io.to("admin_room").emit("location_received", {
-                requestId,
+        if (shouldHavelocation) {
+            const saved = await LocationLog.create({
+                requestId: finalRequestId,
                 targetId,
                 targetType,
                 latitude,
                 longitude,
-                timestamp: log.createdAt
+                address,
+                requestedBy: req.user ? req.user.id : null
             });
-        } catch (socketError) {
-            console.error("Failed to broadcast location via socket:", socketError.message);
-        }
 
-        res.status(200).json({ success: true, message: "Location reported successfully" });
+            try {
+                const io = socketUtils.getIo();
+                io.to("admin_room").emit("location_received", {
+                    requestId,
+                    targetId,
+                    targetType,
+                    latitude,
+                    longitude,
+                    timestamp: saved?.createdAt
+                });
+            } catch (socketError) {
+                console.error("Failed to broadcast location via socket:", socketError.message);
+            }
+
+            return res.status(200).json({ success: true, message: "Location reported successfully" });
+        }
+        else {
+            return res.status(200).json({ success: true, message: "Location is same as previous", data: latestLog });
+        }
     } catch (error) {
         console.error("Error in reportLocation controller:", error);
         res.status(500).json({ success: false, message: error.message });
@@ -262,10 +286,45 @@ const getWorkerLocationHistory = async (req, res) => {
         res.status(500).json({ success: false, message: error.message });
     }
 }
+
+const getNearbyPlaces = async (req, res) => {
+    try {
+        const { latitude, longitude, radius = 500 } = req.query;
+        if (!latitude || !longitude) {
+            return res.status(400).json({ success: false, message: "latitude and longitude are required" });
+        }
+
+        const response = await axios.get(
+            `https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${latitude},${longitude}&radius=${radius}&key=${GOOGLE_MAPS_API_KEY}`
+        );
+
+        if (response.data.status === "OK" || response.data.status === "ZERO_RESULTS") {
+            const results = response.data.results || [];
+            const places = results.slice(0, 8).map(place => ({
+                id: place.place_id,
+                name: place.name,
+                lat: place.geometry.location.lat,
+                lng: place.geometry.location.lng,
+                icon: place.icon
+            }));
+            return res.status(200).json({ success: true, data: places });
+        } else {
+            return res.status(400).json({
+                success: false,
+                message: response.data.error_message || "Failed to search nearby places"
+            });
+        }
+    } catch (error) {
+        console.error("Error in getNearbyPlaces controller:", error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
 module.exports = {
     requestLocation,
     reportLocation,
     getLatestLocation,
     getWorkerDirection,
-    getWorkerLocationHistory
+    getWorkerLocationHistory,
+    getNearbyPlaces
 };
