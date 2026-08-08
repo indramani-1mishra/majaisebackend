@@ -28,6 +28,13 @@ const serviceSchema = new mongoose.Schema({
         type: String,
         enum: ["12 hour", "24 hour", "one time"]
     },
+    customformFileds: [{
+        label: String,
+        type: String,
+        placeholder: String,
+        isRequired: Boolean,
+        option: [String]
+    }],
     //  City-wise Pricing
     cityAndPrice: [
         {

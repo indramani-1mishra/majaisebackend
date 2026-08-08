@@ -156,7 +156,8 @@ const getLatestLocation = async (req, res) => {
             data: {
                 latitude: latestLog.latitude,
                 longitude: latestLog.longitude,
-                timestamp: latestLog.createdAt
+                timestamp: latestLog.createdAt,
+                address: latestLog.address || "N/A"
             }
         });
     } catch (error) {
@@ -300,13 +301,34 @@ const getNearbyPlaces = async (req, res) => {
 
         if (response.data.status === "OK" || response.data.status === "ZERO_RESULTS") {
             const results = response.data.results || [];
-            const places = results.slice(0, 8).map(place => ({
-                id: place.place_id,
-                name: place.name,
-                lat: place.geometry.location.lat,
-                lng: place.geometry.location.lng,
-                icon: place.icon
-            }));
+            const places = results.slice(0, 15).map(place => {
+                const types = place.types || [];
+                let category = "other";
+                if (types.includes("hospital") || types.includes("doctor") || types.includes("health") || types.includes("dentist") || types.includes("physiotherapist")) {
+                    category = "hospital";
+                } else if (types.includes("pharmacy") || types.includes("drugstore")) {
+                    category = "pharmacy";
+                } else if (types.includes("gas_station")) {
+                    category = "gas_station";
+                } else if (types.includes("atm") || types.includes("bank") || types.includes("finance")) {
+                    category = "atm";
+                } else if (types.includes("restaurant") || types.includes("food") || types.includes("cafe") || types.includes("bakery") || types.includes("bar") || types.includes("meal_takeaway")) {
+                    category = "restaurant";
+                } else if (types.includes("subway_station") || types.includes("transit_station") || types.includes("train_station") || types.includes("bus_station")) {
+                    category = "subway_station";
+                }
+                return {
+                    id: place.place_id,
+                    name: place.name,
+                    lat: place.geometry.location.lat,
+                    lng: place.geometry.location.lng,
+                    category: category,
+                    vicinity: place.vicinity || "Address details unavailable",
+                    rating: place.rating || 0,
+                    business_status: place.business_status || "OPERATIONAL",
+                    icon: place.icon
+                };
+            });
             return res.status(200).json({ success: true, data: places });
         } else {
             return res.status(400).json({

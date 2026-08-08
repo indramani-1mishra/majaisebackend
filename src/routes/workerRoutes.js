@@ -83,7 +83,7 @@ router.put(
 router.put(
     "/admin-approve/:id",
     authMiddleware,
-    isPermission("worker", "approve"),
+    isPermission("worker", "assign"),
     workerController.adminApproveWorkerController
 );
 
