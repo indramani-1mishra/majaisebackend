@@ -19,7 +19,7 @@ const authMiddleware = async (req, res, next) => {
         }
         const permission = await AdminPermissionModel.findOne({ adminId: decoded.id });
 
-        console.log("permissions", JSON.stringify(permission));
+
         req.user.permission = permission?.permissions;
 
         next();
@@ -85,9 +85,7 @@ const allowAnyAuth = (req, res, next) => {
     if (!clientToken && req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
         clientToken = req.headers.authorization.split(" ")[1];
     }
-    console.log("token", token);
-    console.log("workerToken", workerToken);
-    console.log("clientToken", clientToken);
+
 
     if (token) {
         try {
@@ -170,14 +168,6 @@ const isPermission = (module, action) => {
             });
         }
 
-        console.log("isPermission Check:", {
-            userId: req.user.id,
-            userRole: req.user.role,
-            requiredModule: module,
-            requiredAction: action,
-            userPermissions: req.user.permission
-        });
-
         if (req.user.role === "admin") {
             return next();
         }
@@ -188,8 +178,6 @@ const isPermission = (module, action) => {
                     permission.actions.includes(action)
             }
         );
-
-        console.log("isPermission hasPermission Result:", hasPermission);
 
         if (!hasPermission) {
             return res.status(403).json({

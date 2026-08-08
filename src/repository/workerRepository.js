@@ -177,9 +177,21 @@ const getAllWorkers = async (query = {}) => {
     }
 
     if (fullWorkerApproved !== undefined) {
-        filterAnd.push({
-            fullWorkerApproved: fullWorkerApproved === 'true' || fullWorkerApproved === true
-        });
+        const isApproved = fullWorkerApproved === 'true' || fullWorkerApproved === true;
+        if (isApproved) {
+            filterAnd.push({ fullWorkerApproved: true });
+        } else {
+            filterAnd.push({
+                fullWorkerApproved: { $ne: true },
+                $or: [
+                    { test: { $ne: true } },
+                    { isPhoneVerified: { $ne: true } },
+                    { bankDetails: { $ne: true } },
+                    { vcallVerification: { $ne: true } },
+                    { documentsUpload: { $ne: true } }
+                ]
+            });
+        }
     }
 
     if (hasActiveJobs === 'true') {
@@ -220,7 +232,29 @@ const getAllWorkers = async (query = {}) => {
         }
         const searchFilter = searchFilterAnd.length > 0 ? { $and: searchFilterAnd } : {};
 
-        const [workers, total, totalActive, totalPending, totalAll] = await Promise.all([
+        const pendingFilter = {
+            ...searchFilter,
+            fullWorkerApproved: { $ne: true },
+            $or: [
+                { test: { $ne: true } },
+                { isPhoneVerified: { $ne: true } },
+                { bankDetails: { $ne: true } },
+                { vcallVerification: { $ne: true } },
+                { documentsUpload: { $ne: true } }
+            ]
+        };
+
+        const needApproveFilter = {
+            ...searchFilter,
+            test: true,
+            isPhoneVerified: true,
+            bankDetails: true,
+            fullWorkerApproved: { $ne: true },
+            vcallVerification: true,
+            documentsUpload: true
+        };
+
+        const [workers, total, totalActive, totalPending, totalNeedApprove, totalAll] = await Promise.all([
             Worker.find(filter)
                 .populate({ path: 'services', model: Service })
                 .populate({ path: 'skills', model: Skill })
@@ -230,7 +264,8 @@ const getAllWorkers = async (query = {}) => {
                 .limit(limitNum),
             Worker.countDocuments(filter),
             Worker.countDocuments({ ...searchFilter, fullWorkerApproved: true }),
-            Worker.countDocuments({ ...searchFilter, fullWorkerApproved: { $ne: true } }),
+            Worker.countDocuments(pendingFilter),
+            Worker.countDocuments(needApproveFilter),
             Worker.countDocuments(hasActiveJobs === 'true' ? {
                 $or: [
                     { isBusy: true },
@@ -244,6 +279,7 @@ const getAllWorkers = async (query = {}) => {
             total,
             totalActive,
             totalPending,
+            totalNeedApprove,
             totalAll,
             page: pageNum,
             limit: limitNum,
@@ -319,6 +355,43 @@ const findWorkersByDateRange = async (startDate, endDate) => {
         .sort({ createdAt: -1 });
 };
 
+const findWorkerPendingHasToApprove = async () => {
+    const workers = await Worker.aggregate([
+        {
+            $match: {
+                test: true,
+                isPhoneVerified: true,
+                bankDetails: true,
+                fullWorkerApproved: { $ne: true },
+                vcallVerification: true,
+                documentsUpload: true,
+            }
+        },
+        {
+            $lookup: {
+                from: "services",
+                localField: "services",
+                foreignField: "_id",
+                as: "services"
+            }
+        },
+        {
+            $lookup: {
+                from: "skills",
+                localField: "skills",
+                foreignField: "_id",
+                as: "skills"
+            }
+        },
+        {
+            $sort: {
+                createdAt: -1
+            }
+        }
+    ]);
+
+    return workers;
+};
 module.exports = {
     createWorker,
     findWorkerByEmail,
@@ -337,5 +410,6 @@ module.exports = {
     findWorkersByBusyStatus,
     findWorkersByDateRange,
     removeWorkerBusySlot,
-    addworkerBookingSlot
+    addworkerBookingSlot,
+    findWorkerPendingHasToApprove
 };

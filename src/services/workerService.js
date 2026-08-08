@@ -379,6 +379,11 @@ const uploadDocuments = async (id, documents) => {
     return updatedWorker;
 };
 
+// 🔥 GET WORKERS PENDING APPROVAL
+const getWorkersPendingApproval = async () => {
+    return await workerRepository.findWorkerPendingHasToApprove();
+};
+
 module.exports = {
     createWorker,
     updateWorker,
@@ -395,5 +400,6 @@ module.exports = {
     completeWorkerSelfRegistration,
     submitWorkerTest,
     updateBankDetails,
-    uploadDocuments
+    uploadDocuments,
+    getWorkersPendingApproval
 };

@@ -42,6 +42,7 @@ router.get("/get/:id", allowAnyAuth, workerController.getWorkerByIdController);
 router.delete("/delete/:id", authMiddleware, isPermission("worker", "delete"), workerController.deleteWorkerController);
 
 router.get("/free", authMiddleware, isPermission("worker", "view"), workerController.getFreeWorkersController);
+router.get("/pending-approvals", authMiddleware, isPermission("worker", "view"), workerController.getWorkersPendingApprovalController);
 
 // Filter workers by admin who created them
 router.get("/by-admin/:adminId", authMiddleware, allowAnyAuth, workerController.getWorkersByAdminIdController);

@@ -573,6 +573,43 @@ const adminApproveWorkerController = async (req, res) => {
     }
 };
 
+const getWorkersPendingApprovalController = async (req, res) => {
+    try {
+        const workers = await workerService.getWorkersPendingApproval();
+        const Worker = require("../modals/workerModel");
+        
+        const [totalActive, totalPending] = await Promise.all([
+            Worker.countDocuments({ fullWorkerApproved: true }),
+            Worker.countDocuments({
+                fullWorkerApproved: { $ne: true },
+                $or: [
+                    { test: { $ne: true } },
+                    { isPhoneVerified: { $ne: true } },
+                    { bankDetails: { $ne: true } },
+                    { vcallVerification: { $ne: true } },
+                    { documentsUpload: { $ne: true } }
+                ]
+            })
+        ]);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                workers,
+                totalActive,
+                totalPending,
+                totalNeedApprove: workers.length
+            }
+        });
+    } catch (error) {
+        const statusCode = error.statusCode || 500;
+        return res.status(statusCode).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     createWorkerController,
     updateWorkerController,
@@ -590,5 +627,6 @@ module.exports = {
     submitWorkerTestController,
     updateBankDetailsController,
     uploadDocumentsController,
-    adminApproveWorkerController
+    adminApproveWorkerController,
+    getWorkersPendingApprovalController
 };
