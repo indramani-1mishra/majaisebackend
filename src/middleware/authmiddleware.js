@@ -19,7 +19,7 @@ const authMiddleware = async (req, res, next) => {
         }
         const permission = await AdminPermissionModel.findOne({ adminId: decoded.id });
 
-        console.log("permissions", permission);
+        console.log("permissions", JSON.stringify(permission));
         req.user.permission = permission?.permissions;
 
         next();
@@ -180,7 +180,10 @@ const isPermission = (module, action) => {
                     permission.actions.includes(action)
             }
         );
-
+        console.log("permissions", JSON.stringify(req.user.permission));
+        console.log("hasPermission", hasPermission);
+        console.log("module", module);
+        console.log("action", action);
         if (!hasPermission) {
             return res.status(403).json({
                 message: "You don't have permission to perform this action"
