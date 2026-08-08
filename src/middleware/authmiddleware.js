@@ -170,6 +170,14 @@ const isPermission = (module, action) => {
             });
         }
 
+        console.log("isPermission Check:", {
+            userId: req.user.id,
+            userRole: req.user.role,
+            requiredModule: module,
+            requiredAction: action,
+            userPermissions: req.user.permission
+        });
+
         if (req.user.role === "admin") {
             return next();
         }
@@ -180,10 +188,9 @@ const isPermission = (module, action) => {
                     permission.actions.includes(action)
             }
         );
-        console.log("permissions", JSON.stringify(req.user.permission));
-        console.log("hasPermission", hasPermission);
-        console.log("module", module);
-        console.log("action", action);
+
+        console.log("isPermission hasPermission Result:", hasPermission);
+
         if (!hasPermission) {
             return res.status(403).json({
                 message: "You don't have permission to perform this action"
