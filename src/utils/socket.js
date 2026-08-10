@@ -123,6 +123,37 @@ module.exports = {
                     return; // Do NOT add to vcallQueue
                 }
 
+                // Check allowed vcall queue timings (IST: 9:00 AM - 5:30 PM, Mon-Sat, Sunday closed, lunch 12:40 PM - 1:20 PM)
+                const now = new Date();
+                const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+                const istTime = new Date(utc + (3600000 * 5.5)); // India Standard Time (+5:30 offset)
+
+                const day = istTime.getDay(); // 0 = Sunday, 1 = Monday, ...
+                const hour = istTime.getHours();
+                const minutes = istTime.getMinutes();
+                const totalMinutes = hour * 60 + minutes;
+
+                const startAvailable = 9 * 60; // 9:00 AM
+                const endAvailable = 17 * 60 + 30; // 5:30 PM
+                const lunchStart = 12 * 60 + 40; // 12:40 PM
+                const lunchEnd = 13 * 60 + 20; // 1:20 PM
+
+                let isAvailable = true;
+                if (day === 0) { // Sunday
+                    isAvailable = false;
+                } else if (totalMinutes < startAvailable || totalMinutes > endAvailable) {
+                    isAvailable = false;
+                } else if (totalMinutes >= lunchStart && totalMinutes <= lunchEnd) {
+                    isAvailable = false;
+                }
+
+                if (!isAvailable) {
+                    socket.emit("call_ended_by_admin", {
+                        message: "Video Call Verification is only available Monday to Saturday, 9:00 AM to 5:30 PM (excluding lunch break from 12:40 PM to 1:20 PM). Sunday is CLOSED."
+                    });
+                    return;
+                }
+
                 // Prevent duplicate entries for the same worker
                 vcallQueue = vcallQueue.filter(item => item.workerId !== workerId);
 
