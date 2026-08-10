@@ -288,6 +288,22 @@ const completeWorkerSelfRegistration = async (id, data) => {
     delete value.fullWorkerApproved;
     delete value.vcallVerification;
 
+    // Automatically link Physiotherapy skill for Physiotherapists
+    if (value.highestQualification && value.highestQualification.length > 0) {
+        try {
+            const Skill = require("../modals/skillModel");
+            const physioSkill = await Skill.findOne({
+                name: { $regex: /physio/i },
+                category: "OTHERS"
+            });
+            if (physioSkill) {
+                value.skills = [physioSkill._id.toString()];
+            }
+        } catch (err) {
+            console.error("Error auto-linking Physiotherapy skill:", err);
+        }
+    }
+
     const worker = await workerRepository.updateWorker(id, value);
     if (!worker) {
         throw new AppError("Worker not found", 404);
