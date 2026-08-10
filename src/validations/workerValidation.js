@@ -126,6 +126,20 @@ const updateWorkerSchema = Joi.object({
     experience: Joi.number().min(0).optional(),
     skills: Joi.array().items(Joi.string()).optional(),
     applyingFor: Joi.string().valid("GDA", "NURSE", "OTHERS").optional(),
+    highestQualification: Joi.string().allow("").optional(),
+    collegeName: Joi.string().allow("").optional(),
+    registrationNumber: Joi.string().allow("").optional(),
+    passingYear: Joi.number().optional(),
+    experienceRange: Joi.string().allow("").optional(),
+    employmentStatus: Joi.string().allow("").optional(),
+    currentOrgName: Joi.string().allow("", null).optional(),
+    handledCases: Joi.array().items(Joi.string()).optional(),
+    preferredWorkArea: Joi.array().items(Joi.string()).optional(),
+    nearbyAreas: Joi.string().allow("").optional(),
+    timeSlots: Joi.array().items(Joi.string()).optional(),
+    emergencyVisits: Joi.string().allow("").optional(),
+    ownVehicle: Joi.string().allow("").optional(),
+    maxTravelDistance: Joi.string().allow("").optional(),
 
     // 🎯 Tracking Status
     test: Joi.boolean().optional(),
@@ -154,7 +168,21 @@ const completeWorkerSelfRegistrationSchema = Joi.object({
     alternativeNumber: Joi.string().allow("").optional(),
     experience: Joi.number().min(0).optional(),
     skills: Joi.array().items(Joi.string()).optional(),
-    applyingFor: Joi.string().valid("GDA", "NURSE", "OTHERS").optional()
+    applyingFor: Joi.string().valid("GDA", "NURSE", "OTHERS").optional(),
+    highestQualification: Joi.string().allow("").optional(),
+    collegeName: Joi.string().allow("").optional(),
+    registrationNumber: Joi.string().allow("").optional(),
+    passingYear: Joi.number().optional(),
+    experienceRange: Joi.string().allow("").optional(),
+    employmentStatus: Joi.string().allow("").optional(),
+    currentOrgName: Joi.string().allow("", null).optional(),
+    handledCases: Joi.array().items(Joi.string()).optional(),
+    preferredWorkArea: Joi.array().items(Joi.string()).optional(),
+    nearbyAreas: Joi.string().allow("").optional(),
+    timeSlots: Joi.array().items(Joi.string()).optional(),
+    emergencyVisits: Joi.string().allow("").optional(),
+    ownVehicle: Joi.string().allow("").optional(),
+    maxTravelDistance: Joi.string().allow("").optional()
 });
 
 module.exports = {
