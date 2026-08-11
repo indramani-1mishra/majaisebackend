@@ -334,13 +334,39 @@ const findWorkersByAdminId = async (adminId) => {
 
 const findWorkersByBusyStatus = async (status) => {
     const normalizedStatus = String(status).toLowerCase();
-    const isBusy = normalizedStatus === "busy";
 
-    return await Worker.find({ isBusy })
+    let query;
+
+    if (normalizedStatus === "busy") {
+        query = {
+            $or: [
+                { isBusy: true },
+                {
+                    $expr: {
+                        $gt: [
+                            { $size: { $ifNull: ["$workerBookingSlot", []] } },
+                            0
+                        ]
+                    }
+                }
+            ]
+        };
+    } else {
+        query = {
+            isBusy: false,
+            $expr: {
+                $eq: [
+                    { $size: { $ifNull: ["$workerBookingSlot", []] } },
+                    0
+                ]
+            }
+        };
+    }
+
+    return await Worker.find(query)
         .populate(workerPopulateOptions)
         .sort({ createdAt: -1 });
 };
-
 const findWorkersByDateRange = async (startDate, endDate) => {
     const rangeStart = new Date(startDate);
     const rangeEnd = new Date(endDate);
