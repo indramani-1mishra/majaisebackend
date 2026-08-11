@@ -219,16 +219,67 @@ const workerSchema = new mongoose.Schema({
     hightcapitity: {
         type: Number,
         enum: [150, 160, 170, 180, 190, 200]
-
     },
     weightcapacity: {
         type: Number,
         enum: [60, 70, 80, 90, 100, 110, 120]
     },
-
-
-
-
+    highestQualification: {
+        type: String,
+        default: ""
+    },
+    collegeName: {
+        type: String,
+        default: ""
+    },
+    registrationNumber: {
+        type: String,
+        default: ""
+    },
+    passingYear: {
+        type: Number,
+        default: null
+    },
+    experienceRange: {
+        type: String,
+        default: ""
+    },
+    employmentStatus: {
+        type: String,
+        default: ""
+    },
+    currentOrgName: {
+        type: String,
+        default: ""
+    },
+    handledCases: {
+        type: [String],
+        default: []
+    },
+    preferredWorkArea: {
+        type: [String],
+        default: []
+    },
+    nearbyAreas: {
+        type: String,
+        default: ""
+    },
+    timeSlots: {
+        type: [String],
+        default: []
+    },
+    emergencyVisits: {
+        type: String,
+        default: ""
+    },
+    ownVehicle: {
+        type: String,
+        default: ""
+    },
+    maxTravelDistance: {
+        type: String,
+        default: ""
+    },
 }, { 
     timestamps: true,
     toJSON: { virtuals: true },

@@ -47,7 +47,24 @@ const generateWorkerTest = async (workerId) => {
         throw new AppError("Worker not found", 404);
     }
 
-    const selectedSkills = worker.skills || [];
+    let selectedSkills = worker.skills || [];
+
+    // Fallback to auto-load Physiotherapy questions if worker is a Physiotherapist
+    if (selectedSkills.length === 0 && worker.highestQualification && worker.highestQualification.length > 0) {
+        try {
+            const Skill = require("../modals/skillModel");
+            const physioSkill = await Skill.findOne({
+                name: { $regex: /physio/i },
+                category: "OTHERS"
+            });
+            if (physioSkill) {
+                selectedSkills = [physioSkill];
+            }
+        } catch (err) {
+            console.error("Error auto-resolving Physiotherapy skill for test:", err);
+        }
+    }
+
     if (selectedSkills.length === 0) {
         throw new AppError("No skills selected. Please complete profile registration and select your skills first.", 400);
     }

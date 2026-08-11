@@ -51,3 +51,4 @@ invoiceSchema.pre("save", async function () {
 const Invoice = mongoose.model("Invoice", invoiceSchema);
 
 module.exports = Invoice;
+
