@@ -183,9 +183,9 @@ const getAllWorkers = async (query = {}) => {
         } else {
             filterAnd.push({
                 fullWorkerApproved: { $ne: true },
+                isPhoneVerified: true,
                 $or: [
                     { test: { $ne: true } },
-                    { isPhoneVerified: { $ne: true } },
                     { bankDetails: { $ne: true } },
                     { vcallVerification: { $ne: true } },
                     { documentsUpload: { $ne: true } }
@@ -235,9 +235,9 @@ const getAllWorkers = async (query = {}) => {
         const pendingFilter = {
             ...searchFilter,
             fullWorkerApproved: { $ne: true },
+            isPhoneVerified: true,
             $or: [
                 { test: { $ne: true } },
-                { isPhoneVerified: { $ne: true } },
                 { bankDetails: { $ne: true } },
                 { vcallVerification: { $ne: true } },
                 { documentsUpload: { $ne: true } }

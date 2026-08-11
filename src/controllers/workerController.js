@@ -582,9 +582,9 @@ const getWorkersPendingApprovalController = async (req, res) => {
             Worker.countDocuments({ fullWorkerApproved: true }),
             Worker.countDocuments({
                 fullWorkerApproved: { $ne: true },
+                isPhoneVerified: true,
                 $or: [
                     { test: { $ne: true } },
-                    { isPhoneVerified: { $ne: true } },
                     { bankDetails: { $ne: true } },
                     { vcallVerification: { $ne: true } },
                     { documentsUpload: { $ne: true } }
