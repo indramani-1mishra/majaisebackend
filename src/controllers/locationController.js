@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const Worker = require("../modals/workerModel");
 const Client = require("../modals/clientModel");
 const LocationLog = require("../modals/locationLogModel");
+const JobCard = require("../modals/jobcartModel");
 const { sendSilentFcmMessage } = require("../utils/fcmService");
 const socketUtils = require("../utils/socket");
 const axios = require("axios");
@@ -144,6 +145,38 @@ const getLatestLocation = async (req, res) => {
             return res.status(400).json({ success: false, message: "Invalid targetType. Must be 'Worker' or 'Client'" });
         }
 
+        // Check permissions
+        if (req.admin) {
+            // Admin has full access, proceed
+        } else if (req.worker) {
+            // Worker can only see their own location
+            if (targetType !== 'Worker' || targetId.toString() !== req.worker.id.toString()) {
+                return res.status(403).json({ success: false, message: "Access Denied: Workers can only query their own location" });
+            }
+        } else if (req.user) {
+            // Client/User
+            if (targetType === 'Client') {
+                if (targetId.toString() !== req.user.id.toString()) {
+                    return res.status(403).json({ success: false, message: "Access Denied: You cannot query other clients' locations" });
+                }
+            } else if (targetType === 'Worker') {
+                // Must have active/assigned jobcard with this worker
+                const hasAssignedJob = await JobCard.findOne({
+                    userId: req.user.id,
+                    "workers.assigned": targetId,
+                    status: { $in: ["assigned", "ongoing"] }
+                });
+
+                if (!hasAssignedJob) {
+                    return res.status(403).json({ success: false, message: "Access Denied: This worker is not currently assigned to you" });
+                }
+            } else {
+                return res.status(403).json({ success: false, message: "Access Denied" });
+            }
+        } else {
+            return res.status(401).json({ success: false, message: "Unauthorized" });
+        }
+
         const latestLog = await LocationLog.findOne({ targetId, targetType })
             .sort({ createdAt: -1 });
 
@@ -229,6 +262,38 @@ const getWorkerLocationHistory = async (req, res) => {
 
         if (!['Worker', 'Client'].includes(targetType)) {
             return res.status(400).json({ success: false, message: "Invalid targetType. Must be 'Worker' or 'Client'" });
+        }
+
+        // Check permissions
+        if (req.admin) {
+            // Admin has full access, proceed
+        } else if (req.worker) {
+            // Worker can only see their own location
+            if (targetType !== 'Worker' || targetId.toString() !== req.worker.id.toString()) {
+                return res.status(403).json({ success: false, message: "Access Denied: Workers can only query their own location" });
+            }
+        } else if (req.user) {
+            // Client/User
+            if (targetType === 'Client') {
+                if (targetId.toString() !== req.user.id.toString()) {
+                    return res.status(403).json({ success: false, message: "Access Denied: You cannot query other clients' locations" });
+                }
+            } else if (targetType === 'Worker') {
+                // Must have active/assigned jobcard with this worker
+                const hasAssignedJob = await JobCard.findOne({
+                    userId: req.user.id,
+                    "workers.assigned": targetId,
+                    status: { $in: ["assigned", "ongoing"] }
+                });
+
+                if (!hasAssignedJob) {
+                    return res.status(403).json({ success: false, message: "Access Denied: This worker is not currently assigned to you" });
+                }
+            } else {
+                return res.status(403).json({ success: false, message: "Access Denied" });
+            }
+        } else {
+            return res.status(401).json({ success: false, message: "Unauthorized" });
         }
 
         const query = {
