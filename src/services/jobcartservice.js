@@ -3,7 +3,6 @@ const serviceRepository = require("../repository/serviceRepository");
 const matchUsers = require("../utils/matchUsers");
 const workerRepository = require("../repository/workerRepository");
 const attendenceWorkerRepository = require("../repository/attendenceWorker");
-const enquiryRepository = require("../repository/enqueryRepository");
 const { default: mongoose } = require("mongoose");
 const socketUtils = require("../utils/socket");
 
@@ -16,6 +15,9 @@ const ashineJobCardpdf = require("../utils/ashinejobcart");
 const { sendWhatsappPdf } = require("../utils/sendjobassignment");
 const { updateWorkerGlobalBalance } = require("./WorkerPayoutService");
 const sendJobCompleteMessage = require("../utils/sendJobCompleteMessage");
+const clientPayementService = require("../services/clientPayementService");
+const enquiryRepository = require("../repository/enqueryRepository");
+const enqueryRepository = enquiryRepository;
 
 
 const getISTComponents = (date) => {
@@ -424,7 +426,9 @@ const assignWorkerToJobCardService = async (jobCardId, workerId, perDayNurseCost
         const is12Hour = serviceType.toLowerCase().includes("12 hour");
         const checkInDate = jobCard.checkInTime;
         const checkOutDate = jobCard.checkOutTime;
-
+        const inquiryId = jobCard.inquiryId;
+        //const { paymentStatus, paidAmount, transactionId } = inquiryId;
+        // const { jobCardId, amount, paymentMethod, userId } = data;
 
         if (!jobCard) {
             throw new Error("Job card not found");
@@ -484,6 +488,25 @@ const assignWorkerToJobCardService = async (jobCardId, workerId, perDayNurseCost
         await jobcartRepository.updateJobCard(safeJobCardId, updateFields);
 
         const fullJobCard = await jobcartRepository.getJobCardById(safeJobCardId);
+        // check first worker assigned
+        if (fullJobCard?.workers?.assigned && inquiryId?.paymentStatus === "paid" && inquiryId?.paidAmount > 0 && inquiryId?.paymentStatus !== "converted") {
+            const createClientPayment = await clientPayementService.createClientPayment({
+                jobCardId: safeJobCardId,
+                amount: inquiryId?.paidAmount,
+                transactionId: inquiryId?.transactionId,
+                paymentMethod: inquiryId?.paymentMethod || "cash",
+                userId: inquiryId?.client || "69e853d9066807660fe9fbfd"
+            });
+            console.log(createClientPayment + "client payement");
+            if (createClientPayment) {
+                await enqueryRepository.updateEnquiry(inquiryId._id, {
+                    paymentStatus: "converted",
+                    status: "approved"
+                })
+            }
+
+        }
+
         const io = socketUtils.getIo();
 
         //  Notify Assigned Worker via Socket

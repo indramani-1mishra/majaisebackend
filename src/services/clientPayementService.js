@@ -15,9 +15,7 @@ const createClientPayment = async (data) => {
             throw new Error("JobCard not found");
         }
 
-        if (!proofUrl && !data.isOnline) {
-            throw new Error("Please upload a proof of payment");
-        }
+
 
         let resolvedUserId = userId;
         if (!resolvedUserId && jobCard.patientDetails?.phone) {
@@ -350,7 +348,7 @@ const recalculateJobCardPayments = async (jobCardId) => {
 
                 if (!alreadyExists) {
                     console.log(`Self-healing: Creating missing ClientPayment on JobCard for txn ${txn.orderId}`);
-                    
+
                     let normalizedMethod = "upi";
                     const methodLower = (txn.paymentMethod || "").toLowerCase();
                     if (methodLower.includes("cash")) {
@@ -381,7 +379,7 @@ const recalculateJobCardPayments = async (jobCardId) => {
         }
 
         const payments = await ClientPayment.find({ jobCardId }).sort({ paymentDate: 1, createdAt: 1 });
-        
+
         let currentAvailable = 0;
         let currentRemaining = 0;
         let previousPaidUntil = null;
@@ -396,10 +394,10 @@ const recalculateJobCardPayments = async (jobCardId) => {
             const totalAvailable = currentAvailable + Number(payment.amount);
             const paymentToDebt = currentRemaining > 0 ? Math.min(totalAvailable, currentRemaining) : 0;
             const amountAfterDebt = totalAvailable - paymentToDebt;
-            
+
             const daysCovered = Math.floor(amountAfterDebt / perDayAmount);
             const amountUsedForDays = daysCovered * perDayAmount;
-            
+
             const finalRemaining = currentRemaining > totalAvailable ? currentRemaining - totalAvailable : 0;
             const finalAvailable = amountAfterDebt - amountUsedForDays;
 

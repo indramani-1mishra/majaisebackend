@@ -74,7 +74,7 @@ const getJobCardsByWorkerId = async (workerId) => {
         .populate("workers.assigned")
         .populate("workers.replaced")
         .populate("serviceDetails.service")
-        .populate("inquiryId", "-patientName -age -gender -address -pincode -startDate -alternateNumber -landmark -description -requestedSkills -prefreredReligion -preferredShift -name -phone -city");
+        .populate("inquiryId", "paymentStatus paidAmount transactionId client -patientName -age -gender -address -pincode -startDate -alternateNumber -landmark -description -requestedSkills -prefreredReligion -preferredShift -name -phone -city");
 }
 
 const addWorkerToJobCard = async (jobCardId, workerId) => {

@@ -1,0 +1,221 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "SafeHand Client Refund API",
+    "description": "API documentation for the SafeHand Client Refund system. Enables creation, retrieval, updating, and deletion of refund records.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local Development Server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Refunds",
+      "description": "Refund management endpoints for clients and job cards."
+    }
+  ],
+  "paths": {
+    "/api/client-refunds": {
+      "post": {
+        "summary": "Create Client Refund",
+        "tags": [
+          "Refunds"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "jobCardid",
+                  "amount",
+                  "reason",
+                  "status"
+                ],
+                "properties": {
+                  "clientid": {
+                    "type": "string",
+                    "example": "65b9dbf8a7c23a0000000001",
+                    "description": "ID of the client"
+                  },
+                  "jobCardid": {
+                    "type": "string",
+                    "example": "65b9dbf8a7c23a0000000002",
+                    "description": "ID of the Job Card"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "example": 5000,
+                    "description": "Refund amount"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "example": "Client requested refund due to helper absence",
+                    "description": "Reason for the refund request"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "approved",
+                      "rejected"
+                    ],
+                    "example": "pending",
+                    "description": "Initial status of the refund"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Refunded successfully"
+          },
+          "400": {
+            "description": "Bad Request / Validation Error"
+          }
+        }
+      },
+      "get": {
+        "summary": "Get All Refunds",
+        "tags": [
+          "Refunds"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful retrieval of all refunds"
+          }
+        }
+      }
+    },
+    "/api/client-refunds/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "ID of the refund record"
+        }
+      ],
+      "get": {
+        "summary": "Get Refund by ID",
+        "tags": [
+          "Refunds"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful retrieval of refund record"
+          },
+          "400": {
+            "description": "Refund record not found"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update Refund Record",
+        "tags": [
+          "Refunds"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "number",
+                    "example": 6000
+                  },
+                  "reason": {
+                    "type": "string",
+                    "example": "Updated refund reason"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "approved",
+                      "rejected"
+                    ],
+                    "example": "approved"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Refund updated successfully"
+          },
+          "400": {
+            "description": "Invalid input or error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete Refund Record",
+        "tags": [
+          "Refunds"
+        ],
+        "responses": {
+          "200": {
+            "description": "Refund deleted successfully"
+          },
+          "400": {
+            "description": "Error occurred during deletion"
+          }
+        }
+      }
+    },
+    "/api/client-refunds/{type}/{id}": {
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "client",
+              "jobcard"
+            ]
+          },
+          "description": "The search type filter: 'client' or 'jobcard'"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "The reference ID of the client or jobcard"
+        }
+      ],
+      "get": {
+        "summary": "Get Refunds by Client or JobCard ID",
+        "tags": [
+          "Refunds"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful retrieval of filtered refund records"
+          },
+          "400": {
+            "description": "Error retrieving records"
+          }
+        }
+      }
+    }
+  }
+}

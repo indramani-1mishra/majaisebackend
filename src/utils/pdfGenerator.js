@@ -1,15 +1,12 @@
 const puppeteer = require("puppeteer");
+const fs = require("fs");
 
 const generatePdf = async (htmlContent) => {
     let browser;
 
     try {
-        browser = await puppeteer.launch({
+        const options = {
             headless: true,
-
-            // Remove this if you want to use Puppeteer's bundled Chrome
-            executablePath: "/usr/bin/google-chrome",
-
             args: [
                 "--no-sandbox",
                 "--disable-setuid-sandbox",
@@ -26,7 +23,13 @@ const generatePdf = async (htmlContent) => {
                 "--password-store=basic",
                 "--use-mock-keychain"
             ]
-        });
+        };
+
+        if (fs.existsSync("/usr/bin/google-chrome")) {
+            options.executablePath = "/usr/bin/google-chrome";
+        }
+
+        browser = await puppeteer.launch(options);
 
         const page = await browser.newPage();
 

@@ -173,7 +173,7 @@ const enquirySchema = new mongoose.Schema({
     // 🔹 Payment Info
     paymentStatus: {
         type: String,
-        enum: ["pending", "paid", "failed"],
+        enum: ["pending", "paid", "failed", "converted"],
         default: "pending"
     },
     transactionId: {
@@ -189,6 +189,6 @@ const enquirySchema = new mongoose.Schema({
         default: 0
     }
 
-}, { timestamps: true }); ``
+}, { timestamps: true });
 
 module.exports = mongoose.model("Enquiry", enquirySchema);
