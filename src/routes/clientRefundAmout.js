@@ -1,7 +1,7 @@
 const express = require('express');
 const clientPayementRefundRouter = express.Router();
 const clientRefundController = require('../controllers/clientRefundPayment');
-const { authMiddleware } = require('../middleware/authMiddleware');
+const { authMiddleware } = require('../middleware/authmiddleware');
 
 
 clientPayementRefundRouter.post('/', clientRefundController.createRefund);
