@@ -79,67 +79,6 @@ const createEnquiryService = async (data, user) => {
     const issend2 = await sendMailOnAdmin(data);
     console.log(issend, issend2);
 
-    //  Automatically create a JobCard for direct service bookings (Bypassing Unified Cart)
-    if (data.enquiryType === "serviceEnquery" && user) {
-        try {
-            const jobCard = await JobCard.create({
-                userId: user?._id || user?.id || null,
-                inquiryId: result._id,
-                patientDetails: {
-                    name: data.patientName || data.name || "Patient",
-                    age: data.age || 0,
-                    gender: data.gender || "male",
-                    address: data.address || "",
-                    landmark: data.landmark || "",
-                    city: data.city || "",
-                    pincode: data.pincode || "",
-                    phone: data.phone || "",
-                    alternateNumber: data.alternateNumber || "",
-                    email: data.email || "",
-                    contactPersonName: data.contactPersonName || "",
-                    height: data.height || undefined,
-                    weight: data.weight || undefined,
-                    preferredStaff: data.preferredStaff || "",
-                    surgeryHistory: data.surgeryHistory || "",
-                    confirmSlot: data.confirmSlot || "",
-                    doctorPrescription: data.doctorPrescription || "",
-                    patientCondition: data.patientCondition || "",
-                    feedback: data.feedback || ""
-                },
-                serviceDetails: {
-                    service: data.service,
-                    plan: data.packageType || "basic",
-                    timing: data.preferredShift && data.preferredShift.toLowerCase().includes("24hr") ? "24hr" : "12hr"
-                },
-                serviceStart: normalizeDateOnly(data.startDate) || new Date(),
-                prefreredReligion: data.prefreredReligion || "",
-                preferredShift: data.preferredShift || "",
-                requestedSkills: data.requestedSkills || [],
-                instruction: data.instruction || data.message || "",
-                patientDescription: data.patientCondition || data.description || "",
-                perDayCustomerCost: 0,
-                customerPaymentCycleDays: 30,
-                perDayNurseCost: 0,
-                nursePaymentCycleDays: 30,
-                status: "pending",
-                isAssigned: false
-            });
-
-            // Do not auto-approve the enquiry on creation. Keep it pending until approved by the admin.
-            // await enqueryRepository.updateEnquiryStatus(result._id, "approved");
-            // result.status = "approved";
-
-            try {
-                const { syncJobCardTransactions } = require("./jobcartservice");
-                await syncJobCardTransactions(jobCard._id);
-            } catch (syncErr) {
-                console.error("Failed to sync transactions on jobcard creation:", syncErr.message);
-            }
-        } catch (error) {
-            console.error("Error auto-creating JobCard from Direct Enquiry:", error);
-        }
-    }
-
     return result;
 };
 
