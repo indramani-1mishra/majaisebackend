@@ -10,6 +10,7 @@ const { authMiddleware, isPermission } = require("../middleware/authmiddleware")
 // GET /api/app/version-check?platform=android&current_version=1.0.0
 // ─────────────────────────────────────────────────────────────────────────────
 router.get("/version-check", checkAppVersion);
+router.post("/version", upsertAppVersion);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ADMIN PROTECTED ROUTES — Requires admin cookie token

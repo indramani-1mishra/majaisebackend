@@ -6,7 +6,15 @@ const appVersionSchema = new mongoose.Schema(
             type: String,
             required: true,
             enum: ["android", "ios"],
-            unique: true,
+            lowercase: true,
+            trim: true,
+        },
+
+        appType: {
+            type: String,
+            required: true,
+            enum: ["user", "staff"],
+            default: "user",
             lowercase: true,
             trim: true,
         },
@@ -42,5 +50,7 @@ const appVersionSchema = new mongoose.Schema(
     },
     { timestamps: true }
 );
+
+appVersionSchema.index({ platform: 1, appType: 1 }, { unique: true });
 
 module.exports = mongoose.model("AppVersion", appVersionSchema);

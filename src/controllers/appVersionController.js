@@ -30,7 +30,7 @@ const compareVersions = (vA, vB) => {
 // ─────────────────────────────────────────────────────────────────────────────
 const checkAppVersion = async (req, res) => {
     try {
-        const { platform, current_version } = req.query;
+        const { platform, current_version, appType } = req.query;
 
         // ── Validate query params ────────────────────────────────────────────
         if (!platform || !current_version) {
@@ -41,14 +41,22 @@ const checkAppVersion = async (req, res) => {
         }
 
         const normalizedPlatform = platform.toLowerCase().trim();
+        const normalizedAppType = (appType || "user").toLowerCase().trim();
+
+        if (!["user", "staff"].includes(normalizedAppType)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid 'appType'. Must be 'user' or 'staff'.",
+            });
+        }
 
         // ── Fetch config from DB ─────────────────────────────────────────────
-        const versionConfig = await AppVersion.findOne({ platform: normalizedPlatform });
+        const versionConfig = await AppVersion.findOne({ platform: normalizedPlatform, appType: normalizedAppType });
 
         if (!versionConfig) {
             return res.status(404).json({
                 success: false,
-                message: `No version config found for platform: '${normalizedPlatform}'. Please ask the admin to set it up.`,
+                message: `No version config found for platform: '${normalizedPlatform}' and appType: '${normalizedAppType}'. Please ask the admin to set it up.`,
             });
         }
 
@@ -57,7 +65,7 @@ const checkAppVersion = async (req, res) => {
         const updateRequired = compareVersions(current_version, versionConfig.minimum_version) < 0;
 
         console.log(
-            `[VERSION CHECK] platform=${normalizedPlatform} | current=${current_version} | minimum=${versionConfig.minimum_version} | update_required=${updateRequired}`
+            `[VERSION CHECK] platform=${normalizedPlatform} | appType=${normalizedAppType} | current=${current_version} | minimum=${versionConfig.minimum_version} | update_required=${updateRequired}`
         );
 
         // ── Build response ───────────────────────────────────────────────────
@@ -81,14 +89,14 @@ const checkAppVersion = async (req, res) => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// ADMIN   →  POST /api/admin/app-version
-// Protected — requires admin auth token
-// Body: { platform, latest_version, minimum_version, force_update, play_store_url, release_notes }
+// ADMIN/PUBLIC   →  POST /api/app/version
+// Body: { platform, appType, latest_version, minimum_version, force_update, play_store_url, release_notes }
 // ─────────────────────────────────────────────────────────────────────────────
 const upsertAppVersion = async (req, res) => {
     try {
         const {
             platform,
+            appType,
             latest_version,
             minimum_version,
             force_update,
@@ -105,12 +113,21 @@ const upsertAppVersion = async (req, res) => {
         }
 
         const normalizedPlatform = platform.toLowerCase().trim();
+        const normalizedAppType = (appType || "user").toLowerCase().trim();
+
+        if (!["user", "staff"].includes(normalizedAppType)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid 'appType'. Must be 'user' or 'staff'.",
+            });
+        }
 
         // ── Upsert (create or update) ────────────────────────────────────────
         const updatedConfig = await AppVersion.findOneAndUpdate(
-            { platform: normalizedPlatform },
+            { platform: normalizedPlatform, appType: normalizedAppType },
             {
                 platform: normalizedPlatform,
+                appType: normalizedAppType,
                 latest_version: latest_version.trim(),
                 minimum_version: minimum_version.trim(),
                 force_update: force_update !== undefined ? force_update : true,
@@ -127,12 +144,12 @@ const upsertAppVersion = async (req, res) => {
         );
 
         console.log(
-            `[ADMIN VERSION UPDATE] platform=${normalizedPlatform} | latest=${latest_version} | minimum=${minimum_version} | force_update=${force_update}`
+            `[ADMIN VERSION UPDATE] platform=${normalizedPlatform} | appType=${normalizedAppType} | latest=${latest_version} | minimum=${minimum_version} | force_update=${force_update}`
         );
 
         return res.status(200).json({
             success: true,
-            message: `App version config for '${normalizedPlatform}' updated successfully.`,
+            message: `App version config for '${normalizedPlatform}' (${normalizedAppType}) updated successfully.`,
             data: updatedConfig,
         });
 
