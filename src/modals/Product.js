@@ -36,8 +36,14 @@ const productSchema = new mongoose.Schema({
     },
     image: [
         {
-            type: String,
-            default: ""
+            url: {
+                type: String,
+                default: ""
+            },
+            index: {
+                type: Number,
+                default: 0
+            }
         }
     ],
     isBestSeller: {

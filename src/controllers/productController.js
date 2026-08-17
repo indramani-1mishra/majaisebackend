@@ -24,7 +24,25 @@ const createProductController = async (req, res) => {
             return res.status(400).json({ success: false, message: "At least one image is required" });
         }
 
-        const images = files.map(file => file.location || file.path);
+        let imageIndices = [];
+        if (req.body.imageIndices) {
+            try {
+                imageIndices = JSON.parse(req.body.imageIndices);
+            } catch (e) {
+                console.error("Failed to parse imageIndices", e);
+            }
+        }
+
+        const images = files.map((file, idx) => {
+            const url = file.location || file.path;
+            const originalname = file.originalname;
+            const match = imageIndices.find(item => item.type === 'new' && item.filename === originalname);
+            const index = match ? Number(match.index) : idx;
+            return { url, index };
+        });
+
+        // Clean up from req.body to prevent Joi validation errors
+        delete req.body.imageIndices;
 
         const product = await productService.createProduct({
             ...req.body,
@@ -82,6 +100,16 @@ const updateProductController = async (req, res) => {
             }
         }
 
+        let imageIndices = [];
+        if (updateData.imageIndices) {
+            try {
+                imageIndices = JSON.parse(updateData.imageIndices);
+            } catch (e) {
+                console.error("Failed to parse imageIndices", e);
+            }
+            delete updateData.imageIndices;
+        }
+
         // Parse existing images
         let existing = updateData.existingImages || updateData['existingImages[]'] || [];
         if (typeof existing === 'string') {
@@ -94,15 +122,34 @@ const updateProductController = async (req, res) => {
         delete updateData.existingImages;
         delete updateData['existingImages[]'];
 
-        // Get new uploaded images
-        const newImages = (req.files || []).map(file => file.location || file.path);
-
         // If the user changed the images (by uploading new ones or sending existing ones), update the image list
-        const hasExisting = 'existingImages' in req.body || 'existingImages[]' in req.body;
+        const hasExisting = 'existingImages' in req.body || 'existingImages[]' in req.body || 'existingImages' in updateData || 'existingImages[]' in updateData;
         const hasNew = req.files && req.files.length > 0;
 
         if (hasExisting || hasNew) {
-            updateData.image = [...existing, ...newImages];
+            const files = req.files || [];
+            const finalImages = [];
+
+            // Map new uploads
+            files.forEach((file, idx) => {
+                const url = file.location || file.path;
+                const originalname = file.originalname;
+                const match = imageIndices.find(item => item.type === 'new' && item.filename === originalname);
+                const index = match ? Number(match.index) : (existing.length + idx);
+                finalImages.push({ url, index });
+            });
+
+            // Map existing images
+            existing.forEach((url, idx) => {
+                const match = imageIndices.find(item => item.type === 'existing' && item.url === url);
+                const index = match ? Number(match.index) : idx;
+                finalImages.push({ url, index });
+            });
+
+            // Sort by index
+            finalImages.sort((a, b) => a.index - b.index);
+
+            updateData.image = finalImages;
         }
 
         const updatedProduct = await productService.updateProduct(id, updateData);

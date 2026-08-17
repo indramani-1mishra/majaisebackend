@@ -217,6 +217,10 @@ const getJobCardByAshindStatus = async (query) => {
 
 
 }
+const getJobCardonlyDetailsByID = async (id) => {
+    const safeId = typeof id === 'string' ? id.trim() : id;
+    return await JobCard.findById(safeId).select("perDayCustomerCost serviceStart")
+}
 module.exports = {
     createJobCard,
     updateJobCard,
@@ -230,5 +234,6 @@ module.exports = {
     getJobCardsByStatus,
     getJobCardsByStatusAndWorkerId,
     completeJobCard,
-    getJobCardByAshindStatus
+    getJobCardByAshindStatus,
+    getJobCardonlyDetailsByID
 };

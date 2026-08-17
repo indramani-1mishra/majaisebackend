@@ -72,7 +72,7 @@ const getReceivedPaymentByDate = async (req, res) => {
             endDate = req.query.endDate ? new Date(req.query.endDate) : new Date();
             endDate.setUTCHours(23, 59, 59, 999);
         }
-        
+
         const response = await clientPaymentService.getReceivedPaymentByDate({ startDate, endDate });
         return res.status(200).json({ success: true, data: response });
     } catch (error) {
@@ -94,8 +94,17 @@ const pendingClientRemainingAmountbydate = async (req, res) => {
             endDate = req.query.endDate ? new Date(req.query.endDate) : new Date();
             endDate.setUTCHours(23, 59, 59, 999);
         }
-        
+
         const response = await clientPaymentService.pendingClientRemainingAmountbydate({ startDate, endDate });
+        return res.status(200).json({ success: true, data: response });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+const extendDate = async (req, res) => {
+    try {
+        const response = await clientPaymentService.extendDate(req.body);
         return res.status(200).json({ success: true, data: response });
     } catch (error) {
         return res.status(500).json({ success: false, message: error.message });
@@ -109,5 +118,6 @@ module.exports = {
     getClientPaymentsByJobCardId,
     deleteClientPayment,
     getReceivedPaymentByDate,
-    pendingClientRemainingAmountbydate
+    pendingClientRemainingAmountbydate,
+    extendDate
 };

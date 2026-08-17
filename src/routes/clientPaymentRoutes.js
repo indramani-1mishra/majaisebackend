@@ -23,4 +23,7 @@ router.get("/reports/received-by-date", clientPaymentController.getReceivedPayme
 // Get pending client amount by date
 router.get("/reports/pending-by-date", clientPaymentController.pendingClientRemainingAmountbydate);
 
+// Extend date
+router.put("/extend-date", clientPaymentController.extendDate);
+
 module.exports = router;

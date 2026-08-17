@@ -33,8 +33,18 @@ const createProductSchema = Joi.object({
 
     howtouse: Joi.string().trim().optional().allow(""),
     image: Joi.alternatives().try(
-        Joi.array().items(Joi.string().trim()),
-        Joi.string().trim()
+        Joi.array().items(Joi.alternatives().try(
+            Joi.string().trim(),
+            Joi.object({
+                url: Joi.string().trim().required(),
+                index: Joi.number().integer().min(0).default(0)
+            })
+        )),
+        Joi.string().trim(),
+        Joi.object({
+            url: Joi.string().trim().required(),
+            index: Joi.number().integer().min(0).default(0)
+        })
     ).optional(),
     existingImages: Joi.alternatives().try(
         Joi.array().items(Joi.string().trim()),
@@ -65,8 +75,18 @@ const updateProductSchema = Joi.object({
 
     howtouse: Joi.string().trim().optional().allow(""),
     image: Joi.alternatives().try(
-        Joi.array().items(Joi.string().trim()),
-        Joi.string().trim()
+        Joi.array().items(Joi.alternatives().try(
+            Joi.string().trim(),
+            Joi.object({
+                url: Joi.string().trim().required(),
+                index: Joi.number().integer().min(0).default(0)
+            })
+        )),
+        Joi.string().trim(),
+        Joi.object({
+            url: Joi.string().trim().required(),
+            index: Joi.number().integer().min(0).default(0)
+        })
     ).optional(),
     existingImages: Joi.alternatives().try(
         Joi.array().items(Joi.string().trim()),

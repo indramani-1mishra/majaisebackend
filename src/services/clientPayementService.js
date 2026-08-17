@@ -2,10 +2,65 @@ const ClientRepository = require("../repository/ClientRepository");
 const JobCard = require("../modals/jobcartModel");
 const ClientPayment = require("../modals/clientPayment");
 const { createInvoiceService } = require("./invoiceService");
+const jobCartRepository = require("../repository/jobcartRepository");
 
 
 
-const createClientPayment = async (data) => {
+const extendDate = async (data) => {
+    const { jobCardId, days, reason } = data;
+    console.log("this is extend data", jobCardId, days, reason);
+
+    if (!jobCardId) {
+        throw new Error("JobCard ID is required");
+    }
+    if (!days) {
+        throw new Error("Days is required");
+    }
+    // find the last payment by jobcardid
+    const latestPayment = await ClientRepository.getClientLatestPayment(jobCardId);
+    // if no latestpayment found create one with 1 day amount
+    if (!latestPayment) {
+        const jobCard = await jobCartRepository.getJobCardonlyDetailsByID(jobCardId);
+        if (!jobCard) {
+            throw new Error("JobCard not found");
+        }
+
+        const newPayment = await createClientPayment({
+            jobCardId: jobCardId,
+            amount: jobCard.perDayCustomerCost * days,
+            paymentMethod: "cash",
+            proofUrl: "",
+            userId: jobCard.userId || "",
+        });
+        return newPayment;
+    }
+
+    const oldDate = latestPayment.paidUntilDate ? new Date(latestPayment.paidUntilDate) : null;
+    let baseDate;
+    if (oldDate) {
+        baseDate = new Date(oldDate);
+    } else {
+        const jobCard = await jobCartRepository.getJobCardonlyDetailsByID(jobCardId);
+        if (jobCard && jobCard.serviceStart) {
+            baseDate = new Date(jobCard.serviceStart);
+        } else {
+            baseDate = new Date();
+        }
+    }
+
+    const newvalidUntillDate = new Date(baseDate);
+    newvalidUntillDate.setDate(newvalidUntillDate.getDate() + Number(days));
+    console.log("New valid until date:", newvalidUntillDate);
+    const updatedPayment = await ClientRepository.extendPaymentDate(latestPayment._id, newvalidUntillDate, {
+        day: Number(days),
+        oldvalidUntillDate: oldDate,
+        newvalidUntillDate: newvalidUntillDate,
+        reason: reason || "",
+    });
+    return updatedPayment;
+}
+
+async function createClientPayment(data) {
     try {
         const { jobCardId, amount, paymentMethod, proofUrl, userId } = data;
 
@@ -458,6 +513,8 @@ const recalculateJobCardPayments = async (jobCardId) => {
     }
 };
 
+
+
 module.exports = {
     createClientPayment,
     updateClientPayment,
@@ -470,5 +527,6 @@ module.exports = {
     getTodayDuePayments,
     getReceivedPaymentByDate,
     pendingClientRemainingAmountbydate,
-    recalculateJobCardPayments
+    recalculateJobCardPayments,
+    extendDate
 }

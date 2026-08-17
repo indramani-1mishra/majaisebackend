@@ -15,6 +15,19 @@ const updateClientPayment = async (id, data) => {
     );
 }
 
+const extendPaymentDate = async (id, paidUntilDate, extendHistoryEntry) => {
+    const safeId = typeof id === 'string' ? id.trim() : id;
+    return await ClientPayment.findByIdAndUpdate(
+        safeId,
+        {
+            $set: { paidUntilDate },
+            $push: { extendHistory: extendHistoryEntry }
+        },
+        { returnDocument: 'after', runValidators: true }
+    );
+}
+
+
 const deleteClientPayment = async (id) => {
     const safeId = typeof id === 'string' ? id.trim() : id;
     return await ClientPayment.findByIdAndDelete(safeId);
@@ -32,7 +45,7 @@ const getAllClientPayments = async (query = {}) => {
             $or: [
                 { "patientDetails.name": { $regex: search, $options: "i" } },
                 { "patientDetails.phone": { $regex: search, $options: "i" } }
-            ] 
+            ]
         }).select("_id");
 
         const jobIds = matchingJobs.map(j => j._id);
@@ -120,9 +133,14 @@ const pendingClientRemainingAmountbydate = async ({ startDate, endDate }) => {
     return { clientsPendingAmount, totalAmount, count: clientsPendingAmount.length };
 }
 
+const getClientLatestPayment = async (jobCardId) => {
+    const safeJobCardId = typeof jobCardId === 'string' ? jobCardId.trim() : jobCardId;
+    return await ClientPayment.findOne({ jobCardId: safeJobCardId }).sort({ createdAt: -1, updateAt: -1 });
+}
 module.exports = {
     createClientPayment,
     updateClientPayment,
+    extendPaymentDate,
     deleteClientPayment,
     getAllClientPayments,
     getClientPaymentById,
@@ -133,6 +151,8 @@ module.exports = {
 
     pendingClientRemainingAmountbydate,
     getReceivedPaymentByDate,
+    getClientLatestPayment,
+
 
 
 }

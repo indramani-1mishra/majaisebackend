@@ -62,7 +62,17 @@ const ClientPaymentSchema = new mongoose.Schema({
     proofUrl: {
         type: String,
 
-    }
+    },
+    extendHistory: [{
+        day: Number,
+        oldvalidUntillDate: Date,
+        newvalidUntillDate: Date,
+        reason: String,
+        addedAt: {
+            type: Date,
+            default: Date.now
+        }
+    }],
 }, { timestamps: true });
 
 module.exports = mongoose.model("ClientPayment", ClientPaymentSchema);
