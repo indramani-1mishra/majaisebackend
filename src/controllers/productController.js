@@ -44,9 +44,14 @@ const createProductController = async (req, res) => {
         // Clean up from req.body to prevent Joi validation errors
         delete req.body.imageIndices;
 
+        // Sort by index and map to URL strings
+        const sortedImageUrls = images
+            .sort((a, b) => a.index - b.index)
+            .map(img => img.url);
+
         const product = await productService.createProduct({
             ...req.body,
-            image: images
+            image: sortedImageUrls
         });
 
         res.status(201).json({ success: true, message: "Product created", data: product });
@@ -146,10 +151,10 @@ const updateProductController = async (req, res) => {
                 finalImages.push({ url, index });
             });
 
-            // Sort by index
+            // Sort by index and map to URL strings
             finalImages.sort((a, b) => a.index - b.index);
 
-            updateData.image = finalImages;
+            updateData.image = finalImages.map(img => img.url);
         }
 
         const updatedProduct = await productService.updateProduct(id, updateData);
