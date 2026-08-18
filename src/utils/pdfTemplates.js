@@ -137,7 +137,7 @@ const generateWorkerPdfTemplate = (jobcart, worker, mode = 'assignment') => {
                         ${renderInfoItem('Plan / Timing', planTiming)}
                         ${renderInfoItem('Start Date', formatDate(jobcart?.serviceStart))}
                         ${renderInfoItem('Payment Cycle', jobcart?.nursePaymentCycleDays ? `${jobcart.nursePaymentCycleDays} Days` : '')}
-                        ${renderInfoItem('Per Day Salary', formatCurrency(jobcart?.perDayNurseCost))}
+                        ${jobcart?.monthlyNurseCost ? renderInfoItem('Monthly Salary', formatCurrency(jobcart.monthlyNurseCost)) : renderInfoItem('Per Day Salary', formatCurrency(jobcart?.perDayNurseCost))}
                         ${renderInfoItem('Total Salary', formatCurrency(jobcart?.totalNurseSalary))}
                     </div>
                 </div>
@@ -237,9 +237,11 @@ const generateAdminPdfTemplate = (jobcart, worker, mode = 'assignment') => {
     const ageGender = [patient.age, patient.gender].filter(Boolean).join(' / ');
     const addressLine = [patient.address, patient.city].filter(Boolean).join(', ');
     const jobId = safeValue(jobcart?._id ? jobcart._id.toString() : '');
-    const totalClientCost = formatCurrency(jobcart?.perDayCustomerCost);
-    const totalWorkerCost = formatCurrency(jobcart?.perDayNurseCost);
-    const totalRevenue = jobcart?.perDayCustomerCost !== undefined && jobcart?.perDayNurseCost !== undefined ? formatCurrency(jobcart.perDayCustomerCost - jobcart.perDayNurseCost) : '';
+    const totalClientCost = jobcart?.monthlyCustomerCost ? `${formatCurrency(jobcart.monthlyCustomerCost)}/mo` : formatCurrency(jobcart?.perDayCustomerCost);
+    const totalWorkerCost = jobcart?.monthlyNurseCost ? `${formatCurrency(jobcart.monthlyNurseCost)}/mo` : formatCurrency(jobcart?.perDayNurseCost);
+    const clientCostVal = jobcart?.monthlyCustomerCost !== undefined ? jobcart.monthlyCustomerCost : (jobcart?.perDayCustomerCost || 0);
+    const workerCostVal = jobcart?.monthlyNurseCost !== undefined ? jobcart.monthlyNurseCost : (jobcart?.perDayNurseCost || 0);
+    const totalRevenue = formatCurrency(clientCostVal - workerCostVal);
     const totalDeal = formatCurrency(jobcart?.totalDealAmount);
     const totalSalary = formatCurrency(jobcart?.totalNurseSalary);
     const netRevenue = (jobcart?.totalDealAmount !== undefined && jobcart?.totalNurseSalary !== undefined)

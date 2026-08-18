@@ -44,7 +44,7 @@ const updateWorkerGlobalBalance = async (workerId) => {
                 if (att.todaySalary !== undefined && att.todaySalary !== null) {
                     totalEarned += att.todaySalary;
                 } else {
-                    totalEarned += jobCard.perDayNurseCost || 0;
+                    totalEarned += calculateFallbackSalary(jobCard, att);
                 }
             }
         }
@@ -88,7 +88,7 @@ const requestPayoutService = async (data) => {
             if (att.todaySalary !== undefined && att.todaySalary !== null) {
                 totalEarned += att.todaySalary;
             } else {
-                totalEarned += jobCard.perDayNurseCost || 0;
+                totalEarned += calculateFallbackSalary(jobCard, att);
             }
         }
         // Calculate Total already Paid or Pending (to prevent over-requesting)
@@ -170,7 +170,7 @@ const getWorkerPayoutDue = async (workerId, jobCardId) => {
         if (att.todaySalary !== undefined && att.todaySalary !== null) {
             totalEarned += att.todaySalary;
         } else {
-            totalEarned += jobCard.perDayNurseCost || 0;
+            totalEarned += calculateFallbackSalary(jobCard, att);
         }
     }
 
@@ -299,7 +299,7 @@ const getWorkerBalanceService = async (workerId, jobCardId, options = {}) => {
 
         // 1. Calculate Total Earned
         const attendanceRecords = await attendenceWorkerRepository.getAttendanceByJobCardIdAndWorkerId(jobCardId, workerId);
-        
+
         let filteredAttendance = attendanceRecords;
         const parseDDMMYYYY = (dateStr) => {
             if (!dateStr || typeof dateStr !== 'string') return null;
@@ -328,13 +328,12 @@ const getWorkerBalanceService = async (workerId, jobCardId, options = {}) => {
 
         const presentAttendance = filteredAttendance.filter(att => att.status === "present");
         const presentDays = presentAttendance.length;
-        const perDayCost = jobCard.perDayNurseCost || 0;
         let totalEarned = 0;
         for (const att of presentAttendance) {
             if (att.todaySalary !== undefined && att.todaySalary !== null) {
                 totalEarned += att.todaySalary;
             } else {
-                totalEarned += perDayCost;
+                totalEarned += calculateFallbackSalary(jobCard, att);
             }
         }
 
@@ -411,26 +410,26 @@ const getWorkerHistoryService = async (workerId) => {
                     remarks += ` (Deduction: ₹${p.deductionAmount} - Reason: ${p.deductionReason || 'Fine/Recovery'})`;
                 }
                 return {
-                _id: p._id,
-                type: "payout",
-                amount: p.amount,
-                deductionAmount: p.deductionAmount || 0,
-                deductionReason: p.deductionReason || "",
-                direction: "decrease", // minus, red
-                date: p.payoutDate || p.createdAt,
-                status: p.status,
-                paymentMethod: p.paymentMethod,
-                transactionId: p.transactionId,
-                remarks: remarks,
-                patientName: p.jobCardId?.patientDetails?.name
-            };
-        });
+                    _id: p._id,
+                    type: "payout",
+                    amount: p.amount,
+                    deductionAmount: p.deductionAmount || 0,
+                    deductionReason: p.deductionReason || "",
+                    direction: "decrease", // minus, red
+                    date: p.payoutDate || p.createdAt,
+                    status: p.status,
+                    paymentMethod: p.paymentMethod,
+                    transactionId: p.transactionId,
+                    remarks: remarks,
+                    patientName: p.jobCardId?.patientDetails?.name
+                };
+            });
 
         // 4. Map attendances to transaction format (credits)
         const attendanceTransactions = attendances.map(a => {
             const salary = a.todaySalary !== null && a.todaySalary !== undefined
                 ? a.todaySalary
-                : (a.jobCardId?.perDayNurseCost || 0);
+                : calculateFallbackSalary(a.jobCardId, a);
             return {
                 _id: a._id,
                 type: "earning",
@@ -586,12 +585,12 @@ const approvePayoutRequestService = async (payoutId, updateData) => {
         if (!payout) throw new Error("Payout request not found");
         if (payout.status !== "pending") throw new Error(`Payout is already ${payout.status}`);
 
-        const { 
-            paymentMethod, 
-            transactionId, 
-            remarks, 
-            paidFromDate, 
-            paidUntilDate, 
+        const {
+            paymentMethod,
+            transactionId,
+            remarks,
+            paidFromDate,
+            paidUntilDate,
             paymentproof,
             deductionAmount,
             deductionReason

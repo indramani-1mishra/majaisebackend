@@ -62,6 +62,9 @@ const jobCardSchema = new mongoose.Schema({
 
     perDayCustomerCost: Number,
 
+    monthlyNurseCost: Number,
+    monthlyCustomerCost: Number,
+
     customerPaymentCycleDays: Number, // 7 / 15 / 30
 
     // 👨‍⚕️ NURSE SIDE

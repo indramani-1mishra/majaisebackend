@@ -108,7 +108,18 @@ const getAllWorkers = async (query) => {
             } else if (att.todaySalary !== undefined && att.todaySalary !== null) {
                 earned = att.todaySalary;
             } else if (att.jobCardId) {
-                earned = att.jobCardId.perDayNurseCost || 0;
+                if (att.jobCardId.monthlyNurseCost) {
+                    const parts = (att.date || "").split("/");
+                    if (parts.length >= 3) {
+                        const [day, month, year] = parts;
+                        const totaldays = new Date(parseInt(year, 10), parseInt(month, 10), 0).getDate();
+                        earned = Math.floor(att.jobCardId.monthlyNurseCost / totaldays);
+                    } else {
+                        earned = att.jobCardId.perDayNurseCost || 0;
+                    }
+                } else {
+                    earned = att.jobCardId.perDayNurseCost || 0;
+                }
             }
             todayEarningsMap[workerIdStr] = (todayEarningsMap[workerIdStr] || 0) + earned;
         }

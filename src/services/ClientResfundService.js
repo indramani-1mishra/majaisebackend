@@ -5,6 +5,15 @@ const jobCardRepo = require('../repository/jobcartRepository');
 const clientPaymentRepo = require('../repository/ClientRepository');
 const clientRepo = require('../repository/ClientRepository1');
 const { sendClientRefundmessage } = require('../utils/sendClientRefundMessage');
+const getdate = require('../utils/getCurrentDate');
+
+const calculatePerDaySalary = (workerMonthlyCost, date) => {
+    const attendanceDate = date || getdate();
+    const [day, month, year] = attendanceDate.split("/");
+    const totaldaysInthisMonth = new Date(year, month, 0).getDate();
+    const perdaySalary = Math.floor(workerMonthlyCost / totaldaysInthisMonth);
+    return perdaySalary;
+};
 
 const createRefund = async (data) => {
     const { amount, reason, status } = data;
@@ -32,8 +41,14 @@ const createRefund = async (data) => {
         isclientExist = client;
     }
 
-    // 2. Fixed spelling of perDayCustomerCost from the jobcard schema
-    const perDayCustomerCost = Number(jobcard.perDayCustomerCost);
+    // 2. Resolve perDayCustomerCost: check if monthlyCustomerCost exists and convert, otherwise fallback to perDayCustomerCost
+    let perDayCustomerCost = 0;
+    if (jobcard.monthlyCustomerCost && jobcard.monthlyCustomerCost > 0) {
+        const currentDateStr = getdate();
+        perDayCustomerCost = calculatePerDaySalary(jobcard.monthlyCustomerCost, currentDateStr);
+    } else {
+        perDayCustomerCost = Number(jobcard.perDayCustomerCost);
+    }
     const paidUntillDate = clientPayement.paidUntilDate;
     const serviceStart = jobcard.serviceStart;
     const requestRefundAmount = Number(amount);

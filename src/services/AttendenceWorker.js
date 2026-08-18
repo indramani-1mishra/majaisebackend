@@ -29,6 +29,14 @@ const normalizeDate = (date) => {
     return `${day}/${month}/${year}`;
 };
 
+const calculatePerDaySalary = (workerMonthlyCost, date) => {
+    const attendanceDate = date || getdate();
+    const [day, month, year] = attendanceDate.split("/");
+    const totaldaysInthisMonth = new Date(year, month, 0).getDate();
+    const perdaySalary = Math.floor(workerMonthlyCost / totaldaysInthisMonth);
+    return perdaySalary;
+}
+
 const constructISTDate = (hours, minutes, baseDate = new Date()) => {
     const formatter = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', year: 'numeric', month: 'numeric', day: 'numeric' });
     const parts = formatter.formatToParts(baseDate);
@@ -267,6 +275,10 @@ const verifyAttendanceOtpService = async (data) => {
         // Check Job Card
         const jobCard = await jobCardRepository.getJobCardById(jobCardId);
 
+        const perdaysalary = jobCard.monthlyNurseCost
+            ? calculatePerDaySalary(jobCard.monthlyNurseCost, attendanceDate)
+            : 0;
+        console.log("perdaysalary details:", { perdaysalary, monthlyNurseCost: jobCard.monthlyNurseCost, perDayNurseCost: jobCard.perDayNurseCost });
         if (!jobCard) {
             throw new Error("Job card not found");
         }
@@ -321,7 +333,7 @@ const verifyAttendanceOtpService = async (data) => {
                                 adminId,
                                 status: normalizedStatus,
                                 markedBy: "admin",
-                                todaySalary: normalizedStatus === "present" ? (jobCard.perDayNurseCost || 0) : 0, // Lock in the salary rate
+                                todaySalary: normalizedStatus === "present" ? (perdaysalary ? perdaysalary : (jobCard.perDayNurseCost || 0)) : 0, // Lock in the salary rate
                                 actualHours: 0,
                                 billableHours: 0,
                                 checkInTime: null,
@@ -337,7 +349,7 @@ const verifyAttendanceOtpService = async (data) => {
                         workerId,
                         jobCardId: jobCardId,
                         attendanceId: updatedAttendance._id,
-                        amount: jobCard.perDayNurseCost || 0,
+                        amount: (perdaysalary ? perdaysalary : (jobCard.perDayNurseCost || 0)),
                         status: "credited",
                         transactionType: "created_attendance",
                         balanceAfterTransaction: globalAvailableBalance
@@ -371,7 +383,7 @@ const verifyAttendanceOtpService = async (data) => {
                     date: attendanceDate,
                     status: normalizedStatus,
                     markedBy: "admin",
-                    todaySalary: normalizedStatus === "present" ? (jobCard.perDayNurseCost || 0) : 0, // Lock in the salary rate
+                    todaySalary: normalizedStatus === "present" ? (perdaysalary ? perdaysalary : (jobCard.perDayNurseCost || 0)) : 0, // Lock in the salary rate
                     actualHours: 0,
                     billableHours: 0,
                     checkInTime: null,
@@ -386,7 +398,7 @@ const verifyAttendanceOtpService = async (data) => {
                     workerId,
                     jobCardId: jobCardId,
                     attendanceId: createdAttendance._id,
-                    amount: jobCard.perDayNurseCost || 0,
+                    amount: (perdaysalary ? perdaysalary : (jobCard.perDayNurseCost || 0)),
                     status: "credited",
                     transactionType: "created_attendance",
                     balanceAfterTransaction: globalAvailableBalance
@@ -493,11 +505,11 @@ const verifyAttendanceOtpService = async (data) => {
                 status: "present",
                 markedBy: "Worker",
                 checkInTime: getCheckInTimeWithBuffer(jobCard),
-                todaySalary: jobCard.perDayNurseCost || 0
+                todaySalary: (perdaysalary ? perdaysalary : (jobCard.perDayNurseCost || 0))
             });
 
             shouldCreateTransaction = true;
-            transactionAmount = jobCard.perDayNurseCost || 0;
+            transactionAmount = (perdaysalary ? perdaysalary : (jobCard.perDayNurseCost || 0));
 
             // Automatically transition tracking status to jobcompleted, mark job completed, and release worker
             await jobCardRepository.updateJobCard(jobCardId, {
@@ -577,7 +589,7 @@ const verifyAttendanceOtpService = async (data) => {
                 const actualHours = (actualCheckOut.getTime() - actualCheckIn.getTime()) / (1000 * 60 * 60);
                 let billableHours = Math.max(0, Math.min(actualHours, scheduledHours));
 
-                const perDayCost = jobCard.perDayNurseCost || 0;
+                const perDayCost = (perdaysalary ? perdaysalary : (jobCard.perDayNurseCost || 0));
                 const ratio = billableHours / scheduledHours;
                 const todaySalary = Math.round(perDayCost * ratio * 100) / 100;
 
@@ -606,11 +618,11 @@ const verifyAttendanceOtpService = async (data) => {
                 status: "present",
                 markedBy: "Worker",
                 checkInTime: getCheckInTimeWithBuffer(jobCard),
-                todaySalary: jobCard.perDayNurseCost || 0
+                todaySalary: (perdaysalary ? perdaysalary : (jobCard.perDayNurseCost || 0))
             });
 
             shouldCreateTransaction = true;
-            transactionAmount = jobCard.perDayNurseCost || 0;
+            transactionAmount = (perdaysalary ? perdaysalary : (jobCard.perDayNurseCost || 0));
         }
 
         // Recalculate worker global balance

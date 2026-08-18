@@ -213,7 +213,7 @@ const getJobCardByAshindStatus = async (query) => {
         }
     }
 
-    return await JobCard.find({ ...filter, ...filterAnd }).select("_id perDayCustomerCost perDayNurseCost").sort({ createdAt: -1 })
+    return await JobCard.find({ ...filter, ...filterAnd }).select("_id perDayCustomerCost perDayNurseCost monthlyNurseCost monthlyCustomerCost").sort({ createdAt: -1 })
 
 
 }

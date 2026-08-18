@@ -3,8 +3,15 @@ const JobCard = require("../modals/jobcartModel");
 const ClientPayment = require("../modals/clientPayment");
 const { createInvoiceService } = require("./invoiceService");
 const jobCartRepository = require("../repository/jobcartRepository");
+const getdate = require("../utils/getCurrentDate");
 
-
+const calculatePerDaySalary = (workerMonthlyCost, date) => {
+    const attendanceDate = date || getdate();
+    const [day, month, year] = attendanceDate.split("/");
+    const totaldaysInthisMonth = new Date(year, month, 0).getDate();
+    const perdaySalary = Math.floor(workerMonthlyCost / totaldaysInthisMonth);
+    return perdaySalary;
+}
 
 const extendDate = async (data) => {
     const { jobCardId, days, reason } = data;
@@ -24,10 +31,12 @@ const extendDate = async (data) => {
         if (!jobCard) {
             throw new Error("JobCard not found");
         }
-
+        const fullDate = getdate();
+        const perdaySalary = calculatePerDaySalary(jobCard.monthlyCustomerCost, fullDate);
+        const perDayAmount = jobCard.monthlyCustomerCost ? perdaySalary : (jobCard.perDayCustomerCost || 0);
         const newPayment = await createClientPayment({
             jobCardId: jobCardId,
-            amount: jobCard.perDayCustomerCost * days,
+            amount: perDayAmount * days,
             paymentMethod: "cash",
             proofUrl: "",
             userId: jobCard.userId || "",
@@ -115,9 +124,14 @@ async function createClientPayment(data) {
         const amountAfterDebt =
             totalAvailable - paymentToDebt;
 
-        // Per day cost
-        const perDayAmount =
-            jobCard.perDayCustomerCost || 0;
+        // Per day cost - first check if monthlyCustomerCost exists and convert, otherwise fallback to perDayCustomerCost
+        let perDayAmount = 0;
+        if (jobCard.monthlyCustomerCost && jobCard.monthlyCustomerCost > 0) {
+            const currentDateStr = getdate();
+            perDayAmount = calculatePerDaySalary(jobCard.monthlyCustomerCost, currentDateStr);
+        } else {
+            perDayAmount = jobCard.perDayCustomerCost || 0;
+        }
 
         // Calculate service days covered
         const daysCovered =
@@ -216,8 +230,8 @@ async function createClientPayment(data) {
                 clientPaymentData
             );
 
-        // Generate invoice only if perDayCustomerCost is set and > 0
-        if (jobCard.perDayCustomerCost && jobCard.perDayCustomerCost > 0) {
+        // Generate invoice only if perDayAmount is set and > 0
+        if (perDayAmount && perDayAmount > 0) {
             try {
                 await createInvoiceService({
                     jobcard: jobCardId,
@@ -227,7 +241,7 @@ async function createClientPayment(data) {
                 console.error("Failed to generate invoice in createClientPayment:", invErr.message);
             }
         } else {
-            console.log(`Skipping invoice generation for client payment ${clientPayment._id} because perDayCustomerCost is not set yet.`);
+            console.log(`Skipping invoice generation for client payment ${clientPayment._id} because perDayAmount (from monthly or daily cost) is not set yet.`);
         }
 
         // Save in PaymentTransaction schema as well!
@@ -370,9 +384,9 @@ const recalculateJobCardPayments = async (jobCardId) => {
             throw new Error("JobCard not found");
         }
 
-        const perDayAmount = jobCard.perDayCustomerCost || 0;
-        if (perDayAmount <= 0) {
-            console.log(`recalculateJobCardPayments: perDayCustomerCost is ${perDayAmount}, skipping recalculation.`);
+        const hasCustomerCost = (jobCard.monthlyCustomerCost && jobCard.monthlyCustomerCost > 0) || (jobCard.perDayCustomerCost && jobCard.perDayCustomerCost > 0);
+        if (!hasCustomerCost) {
+            console.log(`recalculateJobCardPayments: neither monthlyCustomerCost nor perDayCustomerCost is set, skipping recalculation.`);
             return;
         }
 
@@ -446,11 +460,30 @@ const recalculateJobCardPayments = async (jobCardId) => {
         );
 
         for (const payment of payments) {
+            let perDayAmount = 0;
+            if (jobCard.monthlyCustomerCost && jobCard.monthlyCustomerCost > 0) {
+                const payDate = payment.paymentDate || new Date();
+                const formatter = new Intl.DateTimeFormat('en-US', {
+                    timeZone: 'Asia/Kolkata',
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit'
+                });
+                const parts = formatter.formatToParts(payDate);
+                const day = parts.find(p => p.type === 'day').value;
+                const month = parts.find(p => p.type === 'month').value;
+                const year = parts.find(p => p.type === 'year').value;
+                const payDateStr = `${day}/${month}/${year}`;
+                perDayAmount = calculatePerDaySalary(jobCard.monthlyCustomerCost, payDateStr);
+            } else {
+                perDayAmount = jobCard.perDayCustomerCost || 0;
+            }
+
             const totalAvailable = currentAvailable + Number(payment.amount);
             const paymentToDebt = currentRemaining > 0 ? Math.min(totalAvailable, currentRemaining) : 0;
             const amountAfterDebt = totalAvailable - paymentToDebt;
 
-            const daysCovered = Math.floor(amountAfterDebt / perDayAmount);
+            const daysCovered = perDayAmount > 0 ? Math.floor(amountAfterDebt / perDayAmount) : 0;
             const amountUsedForDays = daysCovered * perDayAmount;
 
             const finalRemaining = currentRemaining > totalAvailable ? currentRemaining - totalAvailable : 0;
@@ -472,7 +505,7 @@ const recalculateJobCardPayments = async (jobCardId) => {
             const paymentStatus = finalRemaining > 0 ? "pending" : "paid";
 
             payment.remainingAmount = finalRemaining;
-            payment.remainingDays = Math.ceil(finalRemaining / perDayAmount);
+            payment.remainingDays = perDayAmount > 0 ? Math.ceil(finalRemaining / perDayAmount) : 0;
             payment.availableBalance = finalAvailable;
             payment.dayCovered = daysCovered;
             payment.paymentStatus = paymentStatus;

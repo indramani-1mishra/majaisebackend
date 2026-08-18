@@ -180,6 +180,7 @@ const ensureAttendanceMarkedThroughDate = async (jobCard, workerId, replacementD
 
 const createJobCardService = async (data) => {
     try {
+        // console.log(data, "----------------------------------------------------------data")
         // Extract fields according to the nested payload format
         const serviceId = data?.serviceDetails?.service;
         const enquiryId = data?.inquiryId;
@@ -334,12 +335,15 @@ const updateJobCardService = async (id, data) => {
         console.log(updateData, "updateData");
         const updatedJobCard = await jobcartRepository.updateJobCard(id, updateData);
 
-        if (updateData.perDayCustomerCost && Number(updateData.perDayCustomerCost) > 0) {
+        if (
+            (updateData.perDayCustomerCost && Number(updateData.perDayCustomerCost) > 0) ||
+            (updateData.monthlyCustomerCost && Number(updateData.monthlyCustomerCost) > 0)
+        ) {
             try {
                 const { recalculateJobCardPayments } = require("./clientPayementService");
                 await recalculateJobCardPayments(id);
             } catch (recalcError) {
-                console.error("Error running recalculation after updating perDayCustomerCost:", recalcError.message);
+                console.error("Error running recalculation after updating cost:", recalcError.message);
             }
         }
 
