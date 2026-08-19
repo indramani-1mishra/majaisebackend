@@ -716,6 +716,109 @@ const getPaymentByEnquiryId = async (req, res) => {
     }
 };
 
+const initiateIciciPayment = async (req, res) => {
+    try {
+        const { amount, name, email, phone, returnURL: customReturnURL } = req.body;
+
+        const host = req.get("host") || "";
+        const forwardedProto = req.headers["x-forwarded-proto"];
+        const protocol = (forwardedProto && typeof forwardedProto === "string")
+            ? forwardedProto
+            : (host.includes("api.safehandlifecare.com") ? "https" : req.protocol);
+        const defaultReturnURL = `${protocol}://${host}/api/payments/icici/callback`;
+        const returnURL = customReturnURL || defaultReturnURL;
+
+        const now = new Date();
+        const utcTime = now.getTime() + (now.getTimezoneOffset() * 60000);
+        const istTime = new Date(utcTime + (3600000 * 5.5));
+        const pad = (n) => String(n).padStart(2, '0');
+        const txnDate = `${istTime.getFullYear()}${pad(istTime.getMonth() + 1)}${pad(istTime.getDate())}${pad(istTime.getHours())}${pad(istTime.getMinutes())}${pad(istTime.getSeconds())}`;
+
+        const reqData = {
+            merchantId: serverConfig.ICICI_MERCHANT_ID,
+            aggregatorID: serverConfig.ICICI_AGGREGATOR_ID,
+            merchantTxnNo: `TXN-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
+            amount: Number(amount || 2.0).toFixed(2),
+            currencyCode: "356",
+            payType: "0",
+            customerEmailID: email || "abc@gmail.com",
+            transactionType: "SALE",
+            returnURL: returnURL,
+            txnDate: txnDate,
+            customerMobileNo: phone || "1234567898",
+            customerName: name || "Narayan",
+            addlParam1: "000",
+            addlParam2: "111"
+        };
+
+        const sortedKeys = Object.keys(reqData).filter(k => k !== 'secureHash').sort();
+        const hashText = sortedKeys.map(k => {
+            const val = reqData[k];
+            return (val !== null && val !== undefined) ? String(val) : '';
+        }).join('');
+
+        const crypto = require('crypto');
+        const secureHash = crypto.createHmac('sha256', serverConfig.ICICI_SECURE_KEY).update(hashText).digest('hex');
+        reqData.secureHash = secureHash;
+
+        console.log("Initiating ICICI PG Sale Request:", JSON.stringify(reqData));
+
+        const axios = require('axios');
+        const response = await axios.post(serverConfig.ICICI_INITIATE_URL, reqData, {
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+
+        console.log("ICICI PG Sale Response:", response.data);
+
+        if (response.data && response.data.responseCode === "R1000") {
+            const redirectUrl = `${response.data.redirectURI}?tranCtx=${response.data.tranCtx}`;
+            return res.status(200).json({
+                success: true,
+                redirectUrl,
+                data: response.data
+            });
+        } else {
+            return res.status(400).json({
+                success: false,
+                message: response.data?.message || `Initiate Sale failed with code: ${response.data?.responseCode}`,
+                data: response.data
+            });
+        }
+
+    } catch (error) {
+        console.error("Error in initiateIciciPayment:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+const iciciCallback = async (req, res) => {
+    try {
+        console.log("ICICI Callback body:", req.body);
+        console.log("ICICI Callback query:", req.query);
+
+        const host = req.get("host") || "";
+        const isProd = host.includes("api.safehandlifecare.com");
+        const frontendUrl = isProd ? "https://www.safehandlifecare.com" : "http://localhost:3000";
+
+        // Merge body and query params
+        const params = new URLSearchParams({
+            ...req.query,
+            ...req.body
+        });
+
+        // Redirect back to the frontend testing page
+        return res.redirect(`${frontendUrl}/testing-payment?${params.toString()}`);
+    } catch (error) {
+        console.error("Error in iciciCallback:", error.message);
+        return res.status(500).send("Error processing callback from payment gateway");
+    }
+};
+
 module.exports = {
     initiatePayment,
     paymentSuccessRedirect,
@@ -724,5 +827,7 @@ module.exports = {
     recordManualBookingPayment,
     getAllTransactions,
     getUserTransactions,
-    getPaymentByEnquiryId
+    getPaymentByEnquiryId,
+    initiateIciciPayment,
+    iciciCallback
 };

@@ -10,6 +10,49 @@ const WorkerPayout = require("../modals/Workerpayeout");
 const WorkerTransactionHistoryRepository = require("../repository/WorkerTransactionHistoryRepo");
 
 /**
+ * Calculates the fallback daily salary for a worker based on jobCard settings.
+ */
+const calculateFallbackSalary = (jobCard, attendance) => {
+    if (!jobCard) return 0;
+
+    // 1. If perDayNurseCost is directly defined, return it
+    if (jobCard.perDayNurseCost !== undefined && jobCard.perDayNurseCost !== null && jobCard.perDayNurseCost > 0) {
+        return jobCard.perDayNurseCost;
+    }
+
+    // 2. If monthlyNurseCost is defined, calculate per day salary based on days in the month
+    if (jobCard.monthlyNurseCost !== undefined && jobCard.monthlyNurseCost !== null && jobCard.monthlyNurseCost > 0) {
+        const dateStr = attendance?.date || "";
+        let daysInMonth = 30; // default fallback
+
+        if (dateStr) {
+            if (dateStr.includes("-")) {
+                const parts = dateStr.split("-");
+                if (parts.length >= 2) {
+                    const year = parseInt(parts[0], 10);
+                    const month = parseInt(parts[1], 10);
+                    if (!isNaN(year) && !isNaN(month)) {
+                        daysInMonth = new Date(year, month, 0).getDate();
+                    }
+                }
+            } else if (dateStr.includes("/")) {
+                const parts = dateStr.split("/");
+                if (parts.length >= 3) {
+                    const month = parseInt(parts[1], 10);
+                    const year = parseInt(parts[2], 10);
+                    if (!isNaN(year) && !isNaN(month)) {
+                        daysInMonth = new Date(year, month, 0).getDate();
+                    }
+                }
+            }
+        }
+        return Math.floor(jobCard.monthlyNurseCost / daysInMonth);
+    }
+
+    return 0;
+};
+
+/**
  * Recalculates the worker's global available balance across all jobs and updates the Worker document in MongoDB.
  */
 const updateWorkerGlobalBalance = async (workerId) => {

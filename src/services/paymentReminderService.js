@@ -2,6 +2,15 @@ const cron = require("node-cron");
 const JobCard = require("../modals/jobcartModel");
 const ClientRepository = require("../repository/ClientRepository");
 const { sendWhatsappMessage } = require("../utils/sendWhatsappMessage");
+const getdate = require("../utils/getCurrentDate");
+
+const calculatePerDaySalary = (workerMonthlyCost, date) => {
+    const attendanceDate = date || getdate();
+    const [day, month, year] = attendanceDate.split("/");
+    const totaldaysInthisMonth = new Date(year, month, 0).getDate();
+    const perdaySalary = Math.floor(workerMonthlyCost / totaldaysInthisMonth);
+    return perdaySalary;
+};
 
 /**
  * Helper to calculate inclusive days
@@ -27,7 +36,13 @@ const checkAndSendPaymentReminders = async () => {
         for (const job of ongoingJobs) {
             const latestPayment = await ClientRepository.getLatestClientPaymentByJobCardId(job._id);
             const remaining = latestPayment ? latestPayment.remainingAmount : 0;
-            const perDayCost = job.perDayCustomerCost || 0;
+            let perDayCost = 0;
+            if (job.monthlyCustomerCost && job.monthlyCustomerCost > 0) {
+                const currentDateStr = getdate();
+                perDayCost = calculatePerDaySalary(job.monthlyCustomerCost, currentDateStr);
+            } else {
+                perDayCost = job.perDayCustomerCost || 0;
+            }
             const cycleDays = job.customerPaymentCycleDays || 1;
             const cycleThreshold = perDayCost * cycleDays;
 

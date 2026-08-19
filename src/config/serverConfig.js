@@ -35,6 +35,11 @@ const KOTAK_WORKING_KEY = process.env.KOTAK_WORKING_KEY;
 const KOTAK_BASE_URL = process.env.KOTAK_BASE_URL || "https://test.ccavenue.com";
 const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY;
 
+const ICICI_MERCHANT_ID = process.env.ICICI_MERCHANT_ID || "100000000007164";
+const ICICI_AGGREGATOR_ID = process.env.ICICI_AGGREGATOR_ID || "A100000000007164";
+const ICICI_SECURE_KEY = process.env.ICICI_SECURE_KEY || "db06cca0-838b-4e01-8b20-6ac446ffb6bd";
+const ICICI_INITIATE_URL = process.env.ICICI_INITIATE_URL || "https://pgpayuat.icicibank.com/tsp/pg/api/v2/initiateSale";
+
 module.exports = {
     PORT,
     MONGO_URL,
@@ -69,5 +74,10 @@ module.exports = {
     KOTAK_ACCESS_CODE,
     KOTAK_WORKING_KEY,
     KOTAK_BASE_URL,
-    GOOGLE_MAPS_API_KEY
+    GOOGLE_MAPS_API_KEY,
+
+    ICICI_MERCHANT_ID,
+    ICICI_AGGREGATOR_ID,
+    ICICI_SECURE_KEY,
+    ICICI_INITIATE_URL
 }

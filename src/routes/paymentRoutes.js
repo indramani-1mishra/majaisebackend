@@ -28,4 +28,9 @@ router.get("/user-transactions", allowAnyAuth, paymentController.getUserTransact
 // Get payment transaction by enquiryId - Public/Secured
 router.get("/enquiry/:enquiryId", paymentController.getPaymentByEnquiryId);
 
+// ICICI Orange Payment Gateway Routes
+router.post("/icici/initiate", paymentController.initiateIciciPayment);
+router.post("/icici/callback", express.urlencoded({ extended: true }), paymentController.iciciCallback);
+router.get("/icici/callback", paymentController.iciciCallback);
+
 module.exports = router;
