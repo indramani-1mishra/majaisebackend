@@ -8,11 +8,20 @@ const equipmentSchema = new mongoose.Schema({
     rentPricePerMonth: { type: Number, required: true },
     purchasePrice: { type: Number, required: true },
     bookingAmount: { type: Number, default: 500 },
+    isRentable: { type: Boolean, default: true },
+    isPurchasable: { type: Boolean, default: true },
+    isBoth: { type: Boolean, default: true },
     categoryId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "EquipmentCategory",
         required: true
-    }
+    },
+    rating: { type: Number, default: 0 },
+    reviewCount: { type: Number, default: 0 },
+    isFeatured: { type: Boolean, default: false },
+    isBestseller: { type: Boolean, default: false },
+    isNewArrival: { type: Boolean, default: false },
+
 }, { timestamps: true });
 
 module.exports = mongoose.model("Equipment", equipmentSchema);

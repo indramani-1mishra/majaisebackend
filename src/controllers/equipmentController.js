@@ -5,9 +5,31 @@ const uploadImages = upload.fields([
     { name: "pic", maxCount: 1 }
 ]);
 
+const parseEquipmentFields = (data) => {
+    const parsed = { ...data };
+    
+    // Parse boolean fields
+    const boolFields = ['isRentable', 'isPurchasable', 'isBoth', 'isFeatured', 'isBestseller', 'isNewArrival'];
+    boolFields.forEach(field => {
+        if (parsed[field] !== undefined) {
+            parsed[field] = parsed[field] === 'true' || parsed[field] === true;
+        }
+    });
+
+    // Parse numeric fields
+    const numFields = ['rating', 'reviewCount', 'rentPricePerMonth', 'purchasePrice', 'bookingAmount'];
+    numFields.forEach(field => {
+        if (parsed[field] !== undefined && parsed[field] !== '') {
+            parsed[field] = Number(parsed[field]);
+        }
+    });
+
+    return parsed;
+};
+
 const createEquipmentController = async (req, res) => {
     try {
-        const equipmentData = { ...req.body };
+        let equipmentData = parseEquipmentFields(req.body);
         
         // Parse keys if it's sent as a stringified array from FormData
         if (equipmentData.keys && typeof equipmentData.keys === 'string') {
@@ -40,7 +62,7 @@ const createEquipmentController = async (req, res) => {
 const updateEquipmentController = async (req, res) => {
     try {
         const { id } = req.params;
-        const equipmentData = { ...req.body };
+        let equipmentData = parseEquipmentFields(req.body);
 
         if (equipmentData.keys && typeof equipmentData.keys === 'string') {
             try {

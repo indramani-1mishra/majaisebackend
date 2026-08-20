@@ -1,4 +1,5 @@
 const cartRepository = require("../repository/cartrepository");
+const Equipment = require("../modals/Equipment");
 
 /**
  * Creates a cart for a user.
@@ -76,6 +77,16 @@ const clearCartService = async (userId) => {
 const addEquipmentToCartService = async (userId, equipmentId, orderType, quantity = 1) => {
     if (!userId || !equipmentId || !orderType) {
         throw new Error("User ID, Equipment ID, and Order Type are required");
+    }
+    const equipment = await Equipment.findById(equipmentId);
+    if (!equipment) {
+        throw new Error("Equipment not found");
+    }
+    if (orderType === "rent" && !equipment.isRentable) {
+        throw new Error("This equipment is not available for rent");
+    }
+    if (orderType === "buy" && !equipment.isPurchasable) {
+        throw new Error("This equipment is not available for purchase");
     }
     return await cartRepository.addEquipmentToCart(userId, equipmentId, orderType, quantity);
 }
