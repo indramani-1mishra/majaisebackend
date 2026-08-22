@@ -34,11 +34,11 @@ router.post("/logout", clientController.logoutController);
 
 // --- ADMIN / CRUD ---
 router.get("/getCurrentUser", clientAuthMiddleware, clientController.getCurrentUserController);
-router.get("/search-by-phone", authMiddleware, isPermission("client", "view"), clientController.getClientByPhoneController);
+router.get("/search-by-phone", authMiddleware, isPermission("users", "view"), clientController.getClientByPhoneController);
 router.put("/update/:id", clientAuthMiddleware, upload.single("image"), clientController.updateClientController);
-router.get("/getall", clientAuthMiddleware, clientController.getAllClientsController);
+router.get("/getall", authMiddleware, isPermission("users", "view"), clientController.getAllClientsController);
 router.get("/get/:id", clientAuthMiddleware, clientController.getClientByIdController);
-router.delete("/delete/:id", clientAuthMiddleware, clientController.deleteClientController);
+router.delete("/delete/:id", authMiddleware, isPermission("users", "delete"), clientController.deleteClientController);
 
 
 // --- USER DATA FETCHING ---

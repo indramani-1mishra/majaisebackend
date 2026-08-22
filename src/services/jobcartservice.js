@@ -898,18 +898,33 @@ const getJobCardByAshindStatusService = async (query) => {
     try {
         const jobCards = await jobcartRepository.getJobCardByAshindStatus(query);
 
-        let totalClientCost = jobCards.reduce((acc, jobCard) => {
-            return acc += jobCard.perDayCustomerCost;
-        }, 0);
-        let totalNurseCost = jobCards.reduce((acc, jobCard) => {
-            return acc += jobCard.perDayNurseCost;
-        }, 0);
+        let totalClientCost = 0;
+        let totalNurseCost = 0;
+
+        jobCards.forEach((jobCard) => {
+            // Resolve daily client rate
+            let dailyClient = 0;
+            if (jobCard.perDayCustomerCost && jobCard.perDayCustomerCost > 0) {
+                dailyClient = jobCard.perDayCustomerCost;
+            } else if (jobCard.monthlyCustomerCost && jobCard.monthlyCustomerCost > 0) {
+                dailyClient = jobCard.monthlyCustomerCost / 30;
+            }
+
+            // Resolve daily nurse rate
+            let dailyNurse = 0;
+            if (jobCard.perDayNurseCost && jobCard.perDayNurseCost > 0) {
+                dailyNurse = jobCard.perDayNurseCost;
+            } else if (jobCard.monthlyNurseCost && jobCard.monthlyNurseCost > 0) {
+                dailyNurse = jobCard.monthlyNurseCost / 30;
+            }
+
+            totalClientCost += dailyClient;
+            totalNurseCost += dailyNurse;
+        });
 
         const totalProfit = totalClientCost - totalNurseCost;
 
         return { totalClientCost, totalNurseCost, totalProfit };
-
-
     }
     catch (err) {
         throw err;

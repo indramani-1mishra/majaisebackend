@@ -120,7 +120,15 @@ const refreshTokenController = async (req, res) => {
 
 const getAllClientsController = async (req, res) => {
     try {
-        const clients = await clientService.getAllClients();
+        const { search, status } = req.query;
+        let clients;
+        if (status === "active") {
+            clients = await clientService.getAllActiveClients();
+        } else if (status === "inactive") {
+            clients = await clientService.getAllInactiveClients();
+        } else {
+            clients = await clientService.getAllClients(search);
+        }
         res.status(200).json({ success: true, data: clients });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
@@ -238,7 +246,7 @@ const autoCreateClientController = async (req, res) => {
             zip,
             pincode,
             gender,
-            age, 
+            age,
             landmark
         });
 

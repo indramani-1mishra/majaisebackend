@@ -162,8 +162,16 @@ const refreshTokenService = async (oldRefreshToken) => {
     }
 }
 
-const getAllClients = async () => {
-    return await ClientRepository.getAllClientsRepository();
+const getAllClients = async (search) => {
+    return await ClientRepository.getAllClientsRepository(search);
+}
+
+const getAllActiveClients = async () => {
+    return await ClientRepository.getAllActiveClientsRepository();
+}
+
+const getAllInactiveClients = async () => {
+    return await ClientRepository.getAllInactiveClientsRepository();
 }
 
 const getClientById = async (id) => {
@@ -296,6 +304,8 @@ module.exports = {
     logoutService,
     refreshTokenService,
     getAllClients,
+    getAllActiveClients,
+    getAllInactiveClients,
     getClientById,
     updateClient,
     deleteClient,
