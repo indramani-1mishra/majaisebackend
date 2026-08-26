@@ -12,5 +12,6 @@ router.delete("/delete/:id", authMiddleware, isPermission("equipment", "delete")
 router.get("/getall", equipmentController.getAllEquipmentsController);
 router.get("/get/:id", equipmentController.getEquipmentByIdController);
 router.get("/getbycategory/:categoryId", equipmentController.getEquipmentsByCategoryController);
+router.get("/getbymode/:mode", equipmentController.findEquipmentByTheirModeController);
 
 module.exports = router;

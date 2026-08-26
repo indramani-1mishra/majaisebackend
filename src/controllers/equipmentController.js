@@ -7,7 +7,7 @@ const uploadImages = upload.fields([
 
 const parseEquipmentFields = (data) => {
     const parsed = { ...data };
-    
+
     // Parse boolean fields
     const boolFields = ['isRentable', 'isPurchasable', 'isBoth', 'isFeatured', 'isBestseller', 'isNewArrival'];
     boolFields.forEach(field => {
@@ -30,7 +30,7 @@ const parseEquipmentFields = (data) => {
 const createEquipmentController = async (req, res) => {
     try {
         let equipmentData = parseEquipmentFields(req.body);
-        
+
         // Parse keys if it's sent as a stringified array from FormData
         if (equipmentData.keys && typeof equipmentData.keys === 'string') {
             try {
@@ -153,6 +153,24 @@ const getEquipmentsByCategoryController = async (req, res) => {
     }
 };
 
+const findEquipmentByTheirModeController = async (req, res) => {
+    try {
+        const mode = req.params.mode || req.query.mode;
+        const id = req.query.categoryId || req.params.categoryId;
+        console.log("mode", mode, id);
+        const equipments = await equipmentService.findEquipmentByTheirMode(mode, id);
+        return res.status(200).json({
+            success: true,
+            data: equipments
+        });
+    } catch (error) {
+        return res.status(400).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     uploadImages,
     createEquipmentController,
@@ -160,5 +178,7 @@ module.exports = {
     deleteEquipmentController,
     getAllEquipmentsController,
     getEquipmentByIdController,
-    getEquipmentsByCategoryController
+    getEquipmentsByCategoryController,
+    findEquipmentByTheirModeController
 };
+

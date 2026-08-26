@@ -20,6 +20,7 @@ const allowedOrigins = [
     'https://safehandlifecare.com',
     'http://localhost:3000',
     'https://safehandwebsite.vercel.app'
+
 ];
 
 const corsOptions = {
