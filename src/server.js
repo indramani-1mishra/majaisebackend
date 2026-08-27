@@ -19,7 +19,7 @@ const allowedOrigins = [
     'https://www.safehandlifecare.com',
     'https://safehandlifecare.com',
     'http://localhost:3000',
-    'https://safehandwebsite.vercel.app'
+    'https://safehandwebsite-njeo.vercel.app'
 
 ];
 
