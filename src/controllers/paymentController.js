@@ -233,7 +233,7 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
         } else if (updatedTxn.referenceType === "Order") {
             await Order.findByIdAndUpdate(updatedTxn.referenceId, {
                 paymentStatus: "paid",
-                paymentId: trackingId || "PAID"
+                paymentId: updatedTxn._id
             });
             const orderDoc = await Order.findById(updatedTxn.referenceId);
             if (orderDoc) {

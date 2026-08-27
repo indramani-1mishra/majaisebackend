@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Order = require("../modals/Order");
 const Product = require("../modals/Product");
 const Equipment = require("../modals/Equipment");
@@ -106,17 +107,57 @@ const createDirectOrder = async (userId, data) => {
         throw new Error("Either productId or equipmentId must be provided");
     }
 
+    const PaymentTransaction = require("../modals/PaymentTransaction");
+    let txn = null;
+
+    if (paymentId && mongoose.isValidObjectId(paymentId)) {
+        txn = await PaymentTransaction.findById(paymentId);
+    } else if (paymentId) {
+        txn = await PaymentTransaction.findOne({
+            $or: [
+                { orderId: paymentId },
+                { trackingId: paymentId }
+            ]
+        });
+    }
+
+    if (!txn) {
+        const tempOrderId = `ORD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+        let status = "pending";
+        let paymentMethod = "card";
+        if (paymentId && paymentId.startsWith("pay_direct_cod_")) {
+            status = "pending";
+            paymentMethod = "cash";
+        } else if (paymentId && (paymentId.startsWith("pay_direct_online_") || paymentId.startsWith("pay_razorpay_sim_"))) {
+            status = "success";
+            paymentMethod = "card";
+        }
+
+        txn = await PaymentTransaction.create({
+            orderId: tempOrderId,
+            userId,
+            referenceType: "Order",
+            amount: totalAmount,
+            status: status,
+            paymentMethod: paymentMethod,
+            trackingId: paymentId || tempOrderId
+        });
+    }
+
     const order = await Order.create({
         userId,
         items: orderItems,
         totalAmount,
-        paymentId,
-        paymentStatus: "paid",
+        paymentId: txn._id, // Save transaction ObjectId
+        paymentStatus: txn.status === "success" ? "paid" : "pending",
         shippingAddress,
         city,
         contactNumber,
         pincode
     });
+
+    txn.referenceId = order._id;
+    await txn.save();
 
     return order;
 };

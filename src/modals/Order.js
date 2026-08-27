@@ -67,7 +67,8 @@ const orderSchema = new mongoose.Schema(
       required: true
     },
     paymentId: {
-      type: String, // Combined Payment ID from Razorpay / CCAvenue / Direct
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "PaymentTransaction",
       required: true
     },
     paymentStatus: {

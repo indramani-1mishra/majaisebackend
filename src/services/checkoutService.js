@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Cart = require("../modals/cartmodel");
 const Enquiry = require("../modals/enqueryModel");
 const JobCard = require("../modals/jobcartModel");
@@ -250,17 +251,57 @@ const processCheckoutService = async (userId, checkoutData) => {
         // 5. Create the single consolidated Order
         let createdOrder = null;
         if (orderItems.length > 0) {
+            const PaymentTransaction = require("../modals/PaymentTransaction");
+            let txn = null;
+
+            if (paymentId && mongoose.isValidObjectId(paymentId)) {
+                txn = await PaymentTransaction.findById(paymentId);
+            } else if (paymentId) {
+                txn = await PaymentTransaction.findOne({
+                    $or: [
+                        { orderId: paymentId },
+                        { trackingId: paymentId }
+                    ]
+                });
+            }
+
+            if (!txn) {
+                const tempOrderId = `ORD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+                let status = "pending";
+                let paymentMethod = "card";
+                if (paymentId && paymentId.startsWith("pay_direct_cod_")) {
+                    status = "pending";
+                    paymentMethod = "cash";
+                } else if (paymentId && (paymentId.startsWith("pay_direct_online_") || paymentId.startsWith("pay_razorpay_sim_"))) {
+                    status = "success";
+                    paymentMethod = "card";
+                }
+
+                txn = await PaymentTransaction.create({
+                    orderId: tempOrderId,
+                    userId: userId,
+                    referenceType: "Order",
+                    amount: totalAmount,
+                    status: status,
+                    paymentMethod: paymentMethod,
+                    trackingId: paymentId || tempOrderId
+                });
+            }
+
             createdOrder = await Order.create({
                 userId: userId,
                 items: orderItems,
                 totalAmount: totalAmount,
-                paymentId: paymentId || "pay_direct_temp",
-                paymentStatus: "paid",
+                paymentId: txn._id, // Save transaction ObjectId
+                paymentStatus: txn.status === "success" ? "paid" : "pending",
                 shippingAddress: shippingAddress,
                 city: city,
                 contactNumber: contactNumber,
                 pincode: pincode
             });
+
+            txn.referenceId = createdOrder._id;
+            await txn.save();
         }
 
         // 6. Empty the Cart completely
