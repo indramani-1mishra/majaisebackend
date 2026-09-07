@@ -5,7 +5,10 @@ const AdminPermissionModel = require("../modals/AdminPermissionModel");
 const AdminModel = require("../modals/adminModal");
 const authMiddleware = async (req, res, next) => {
     try {
-        const token = req.cookies.adminToken;
+        let token = req.cookies?.adminToken;
+        if (!token && req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
+            token = req.headers.authorization.split(" ")[1];
+        }
         if (!token) {
             return res.status(401).json({ message: "No token found or invalid format, Unauthorized" });
         }

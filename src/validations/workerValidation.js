@@ -26,7 +26,11 @@ const createWorkerSchema = Joi.object({
         .valid("male", "female", "other")
         .optional(),
 
-    city: Joi.string().optional(),
+    city: Joi.string().allow("").optional(),
+    address: Joi.string().allow("").optional(),
+    pincode: Joi.string().allow("").optional(),
+    landmark: Joi.string().allow("").optional(),
+    state: Joi.string().allow("").optional(),
     prefer_city: Joi.array().items(Joi.string()).min(1).required(),
     Religion: Joi.string().allow("").optional(),
 
@@ -89,7 +93,11 @@ const updateWorkerSchema = Joi.object({
 
     gender: Joi.string().valid("male", "female", "other"),
 
-    city: Joi.string().allow(""),
+    city: Joi.string().allow("").optional(),
+    address: Joi.string().allow("").optional(),
+    pincode: Joi.string().allow("").optional(),
+    landmark: Joi.string().allow("").optional(),
+    state: Joi.string().allow("").optional(),
     prefer_city: Joi.array().items(Joi.string()).min(1).optional(),
     Religion: Joi.string().allow("").optional(),
 
@@ -161,7 +169,11 @@ const completeWorkerSelfRegistrationSchema = Joi.object({
     hightcapitity: Joi.number().valid(150, 160, 170, 180, 190, 200).optional(),
     weightcapacity: Joi.number().valid(60, 70, 80, 90, 100, 110, 120).optional(),
     gender: Joi.string().valid("male", "female", "other").optional(),
-    city: Joi.string().optional(),
+    city: Joi.string().allow("").optional(),
+    address: Joi.string().allow("").optional(),
+    pincode: Joi.string().allow("").optional(),
+    landmark: Joi.string().allow("").optional(),
+    state: Joi.string().allow("").optional(),
     prefer_city: Joi.array().items(Joi.string()).min(1).required(),
     Religion: Joi.string().allow("").optional(),
     services: Joi.array().items(Joi.string()).optional(),

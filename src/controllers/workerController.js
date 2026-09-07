@@ -1,4 +1,5 @@
 const workerService = require("../services/workerService");
+const workerMatchingService = require("../services/workerMatchingService");
 const cleanArray = (arr) => {
     if (typeof arr === "string") {
         if (arr.trim() === "") return [];
@@ -610,6 +611,29 @@ const getWorkersPendingApprovalController = async (req, res) => {
     }
 };
 
+const matchWorkersForBookingController = async (req, res) => {
+    try {
+        const queryOptions = {
+            ...req.query,
+            ...(req.body || {})
+        };
+
+        const result = await workerMatchingService.findMatchedWorkersForBooking(queryOptions);
+
+        return res.status(200).json({
+            success: true,
+            message: "Workers matched and filtered successfully",
+            data: result
+        });
+    } catch (error) {
+        console.error("Error in matchWorkersForBookingController:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to match workers for booking"
+        });
+    }
+};
+
 module.exports = {
     createWorkerController,
     updateWorkerController,
@@ -628,5 +652,6 @@ module.exports = {
     updateBankDetailsController,
     uploadDocumentsController,
     adminApproveWorkerController,
-    getWorkersPendingApprovalController
+    getWorkersPendingApprovalController,
+    matchWorkersForBookingController
 };

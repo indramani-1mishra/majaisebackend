@@ -1,0 +1,367 @@
+{
+  "info": {
+    "name": "SafeHand - Admin Auth & Worker Matching API",
+    "_postman_id": "safehand-admin-worker-matching-v1",
+    "description": "Comprehensive collection for Admin Authentication and the new Worker Shortlist/Matching API. Allows admin to login via OTP and filter/shortlist workers for bookings by location radius, busy status, service matching, gender matching, and height/weight capacities.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://api.safehandlifecare.com",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jobCardId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "enquiryId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "serviceId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "1. Admin Authentication",
+      "description": "Endpoints to request OTP, verify and login, fetch profile, refresh token, and logout.",
+      "item": [
+        {
+          "name": "1. Request Admin OTP",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"8527949808\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Step 1: Request OTP by sending registered admin phone number."
+          }
+        },
+        {
+          "name": "2. Verify Admin OTP & Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const responseData = pm.response.json();",
+                  "if (responseData.token) {",
+                  "    pm.collectionVariables.set('adminToken', responseData.token);",
+                  "    console.log('Saved adminToken to collection variable successfully');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"8527949808\",\n  \"otp\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Step 2: Submit phone and OTP. Automatically sets adminToken collection variable upon success."
+          }
+        },
+        {
+          "name": "3. Get Admin Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "profile"]
+            },
+            "description": "Fetches logged in admin details and permission set."
+          }
+        },
+        {
+          "name": "4. Refresh Admin Token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "refresh"]
+            },
+            "description": "Refreshes expired adminToken using stored refresh token cookie."
+          }
+        },
+        {
+          "name": "5. Admin Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "logout"]
+            },
+            "description": "Clears admin tokens and cookies."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Worker Shortlist & Matchmaking API",
+      "description": "Multi-factor filtering: availability (isBusy), service matching, distance calculation (Haversine), radius filtering (1km, 3km, 5km, 10km), gender matching, and height/weight capacity matching.",
+      "item": [
+        {
+          "name": "1. Match by JobCard ID (Basic - Service & Available)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-booking?jobCardId={{jobCardId}}&filterBusy=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-booking"],
+              "query": [
+                {
+                  "key": "jobCardId",
+                  "value": "{{jobCardId}}",
+                  "description": "JobCard ID (auto-reads client coordinates, service, patient specs)"
+                },
+                {
+                  "key": "filterBusy",
+                  "value": "true",
+                  "description": "Exclude workers currently busy (evaluates 12hr slot overlap if applicable)"
+                }
+              ]
+            },
+            "description": "Fetches candidate workers for a JobCard, automatically resolving the patient location, service, and availability."
+          }
+        },
+        {
+          "name": "2. Match by JobCard ID with Radius (e.g. 5km)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-booking?jobCardId={{jobCardId}}&radius=5&filterBusy=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-booking"],
+              "query": [
+                {
+                  "key": "jobCardId",
+                  "value": "{{jobCardId}}"
+                },
+                {
+                  "key": "radius",
+                  "value": "5",
+                  "description": "Radius in km (e.g. 1, 3, 5, 10). Filters workers within range and sorts closest first."
+                },
+                {
+                  "key": "filterBusy",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Calculates real-time distance from patient location to each worker, filters out workers outside the radius, and sorts closest first."
+          }
+        },
+        {
+          "name": "3. Match by JobCard ID + Radius + Gender Preference",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-booking?jobCardId={{jobCardId}}&radius=10&filterBusy=true&matchGender=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-booking"],
+              "query": [
+                {
+                  "key": "jobCardId",
+                  "value": "{{jobCardId}}"
+                },
+                {
+                  "key": "radius",
+                  "value": "10"
+                },
+                {
+                  "key": "filterBusy",
+                  "value": "true"
+                },
+                {
+                  "key": "matchGender",
+                  "value": "true",
+                  "description": "Matches worker gender to patient preferred staff gender ('male' or 'female')"
+                }
+              ]
+            },
+            "description": "Filters workers by radius and matches preferred staff gender."
+          }
+        },
+        {
+          "name": "4. Match by JobCard ID + Full Filters (Radius + Capacity + Gender)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-booking?jobCardId={{jobCardId}}&radius=10&filterBusy=true&matchGender=true&matchHeightCapacity=true&matchWeightCapacity=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-booking"],
+              "query": [
+                {
+                  "key": "jobCardId",
+                  "value": "{{jobCardId}}"
+                },
+                {
+                  "key": "radius",
+                  "value": "10"
+                },
+                {
+                  "key": "filterBusy",
+                  "value": "true"
+                },
+                {
+                  "key": "matchGender",
+                  "value": "true"
+                },
+                {
+                  "key": "matchHeightCapacity",
+                  "value": "true",
+                  "description": "Filters workers where worker.hightcapitity >= patient.height"
+                },
+                {
+                  "key": "matchWeightCapacity",
+                  "value": "true",
+                  "description": "Filters workers where worker.weightcapacity >= patient.weight"
+                }
+              ]
+            },
+            "description": "All filters activated: checks busy status, service, distance radius, staff gender, height capacity, and weight capacity."
+          }
+        },
+        {
+          "name": "5. Match by Enquiry ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-booking?enquiryId={{enquiryId}}&radius=5&filterBusy=true&matchGender=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-booking"],
+              "query": [
+                {
+                  "key": "enquiryId",
+                  "value": "{{enquiryId}}",
+                  "description": "Matches candidate workers before JobCard creation directly from an Enquiry"
+                },
+                {
+                  "key": "radius",
+                  "value": "5"
+                },
+                {
+                  "key": "filterBusy",
+                  "value": "true"
+                },
+                {
+                  "key": "matchGender",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Matches candidate workers for an Enquiry before JobCard conversion."
+          }
+        },
+        {
+          "name": "6. Match by User ID (Direct Client Lat/Lng)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-booking?userId={{userId}}&serviceId={{serviceId}}&radius=5&filterBusy=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-booking"],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "{{userId}}",
+                  "description": "Populates user's saved latitude and longitude from Client profile"
+                },
+                {
+                  "key": "serviceId",
+                  "value": "{{serviceId}}"
+                },
+                {
+                  "key": "radius",
+                  "value": "5"
+                },
+                {
+                  "key": "filterBusy",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Finds nearest available workers for a specific client profile and service."
+          }
+        },
+        {
+          "name": "7. Custom Match via POST (JSON Body with Full Overrides)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 28.5706,\n  \"longitude\": 77.3272,\n  \"serviceId\": \"{{serviceId}}\",\n  \"radius\": 5,\n  \"filterBusy\": true,\n  \"matchGender\": true,\n  \"preferredStaff\": \"female\",\n  \"matchHeightCapacity\": true,\n  \"matchWeightCapacity\": true,\n  \"patientHeight\": 165,\n  \"patientWeight\": 70\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-booking",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-booking"]
+            },
+            "description": "POST request with manual coordinate overrides, custom radius, patient specs, and capacity toggles."
+          }
+        }
+      ]
+    }
+  ]
+}
