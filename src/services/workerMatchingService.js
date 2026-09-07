@@ -56,6 +56,7 @@ const findMatchedWorkersForBooking = async (options = {}) => {
             jobCardId,
             enquiryId,
             userId,
+            phone,
             radius,
             filterBusy = true,
             matchGender = true,
@@ -83,6 +84,7 @@ const findMatchedWorkersForBooking = async (options = {}) => {
         let userLatitude = options.latitude ? parseFloat(options.latitude) : null;
         let userLongitude = options.longitude ? parseFloat(options.longitude) : null;
         let clientDoc = null;
+        let linkedJobCardId = jobCardId || null;
 
         // 1. Load JobCard Context if provided
         if (jobCardId) {
@@ -94,6 +96,7 @@ const findMatchedWorkersForBooking = async (options = {}) => {
                 .lean();
 
             if (jobCard) {
+                linkedJobCardId = jobCard._id.toString();
                 if (jobCard.serviceDetails?.service) {
                     resolvedServiceId = jobCard.serviceDetails.service._id?.toString() || jobCard.serviceDetails.service;
                     serviceName = jobCard.serviceDetails.service.name || "";
@@ -134,8 +137,8 @@ const findMatchedWorkersForBooking = async (options = {}) => {
             }
         }
 
-        // 2. Load Enquiry Context if provided (and no coordinates yet)
-        if (enquiryId && !jobCardId) {
+        // 2. Load Enquiry Context if provided (and no jobCardId yet)
+        if (enquiryId && !linkedJobCardId) {
             const safeEnquiryId = typeof enquiryId === 'string' ? enquiryId.trim() : enquiryId;
             const enquiry = await Enquiry.findById(safeEnquiryId)
                 .populate("service")
@@ -170,18 +173,73 @@ const findMatchedWorkersForBooking = async (options = {}) => {
             }
         }
 
-        // 3. If userId is provided directly and coordinates are still missing
-        if (!userLatitude && userId) {
-            const client = await Client.findById(userId).lean();
-            if (client) {
-                clientDoc = client;
-                if (client.latitude && client.longitude) {
-                    userLatitude = parseFloat(client.latitude);
-                    userLongitude = parseFloat(client.longitude);
+        // 3. Find Client by userId or phone if provided
+        if (!clientDoc && (userId || phone)) {
+            if (userId && mongoose.isValidObjectId(userId)) {
+                clientDoc = await Client.findById(userId).lean();
+            }
+            if (!clientDoc && phone) {
+                const cleanPhone = phone.toString().replace(/\D/g, "").slice(-10);
+                clientDoc = await Client.findOne({
+                    $or: [
+                        { phone: phone.toString().trim() },
+                        { phone: cleanPhone },
+                        { phone: new RegExp(cleanPhone + "$") }
+                    ]
+                }).lean();
+            }
+        }
+
+        // If clientDoc found, extract coordinates and address details
+        if (clientDoc) {
+            if (!userLatitude && clientDoc.latitude && clientDoc.longitude) {
+                userLatitude = parseFloat(clientDoc.latitude);
+                userLongitude = parseFloat(clientDoc.longitude);
+            }
+            if (!patientAddress) patientAddress = clientDoc.address || "";
+            if (!patientCity) patientCity = clientDoc.city || "";
+            if (!patientPincode) patientPincode = clientDoc.pincode || clientDoc.zip || "";
+
+            // If no jobCard was explicitly passed, auto-find the customer's latest booking (JobCard)
+            if (!linkedJobCardId) {
+                const phoneStr = (phone || clientDoc.phone || "").toString().replace(/\D/g, "").slice(-10);
+                const orCriteria = [{ userId: clientDoc._id }];
+                if (phoneStr) {
+                    orCriteria.push({ "patientDetails.phone": phoneStr });
+                    orCriteria.push({ "patientDetails.phone": new RegExp(phoneStr + "$") });
                 }
-                if (!patientAddress) patientAddress = client.address || "";
-                if (!patientCity) patientCity = client.city || "";
-                if (!patientPincode) patientPincode = client.pincode || client.zip || "";
+
+                const latestBooking = await JobCard.findOne({ $or: orCriteria })
+                    .populate("serviceDetails.service")
+                    .sort({ createdAt: -1 })
+                    .lean();
+
+                if (latestBooking) {
+                    linkedJobCardId = latestBooking._id.toString();
+                    if (!resolvedServiceId && latestBooking.serviceDetails?.service) {
+                        resolvedServiceId = latestBooking.serviceDetails.service._id?.toString() || latestBooking.serviceDetails.service;
+                        serviceName = latestBooking.serviceDetails.service.name || "";
+                        serviceType = latestBooking.serviceDetails.service.serviceType || "";
+                        is12Hour = serviceType.toLowerCase().includes("12 hour");
+                    }
+                    checkInTime = checkInTime || latestBooking.checkInTime;
+                    checkOutTime = checkOutTime || latestBooking.checkOutTime;
+
+                    if (!patientName) patientName = latestBooking.patientDetails?.name || "";
+                    if (!patientAddress) patientAddress = latestBooking.patientDetails?.address || "";
+                    if (!patientCity) patientCity = latestBooking.patientDetails?.city || "";
+                    if (!patientPincode) patientPincode = latestBooking.patientDetails?.pincode || "";
+
+                    if (patientHeight === null && latestBooking.patientDetails?.height) {
+                        patientHeight = Number(latestBooking.patientDetails.height);
+                    }
+                    if (patientWeight === null && latestBooking.patientDetails?.weight) {
+                        patientWeight = Number(latestBooking.patientDetails.weight);
+                    }
+                    if (!preferredStaff && latestBooking.patientDetails?.preferredStaff) {
+                        preferredStaff = latestBooking.patientDetails.preferredStaff;
+                    }
+                }
             }
         }
 
@@ -406,7 +464,9 @@ const findMatchedWorkersForBooking = async (options = {}) => {
 
         return {
             bookingInfo: {
-                jobCardId: jobCardId || null,
+                jobCardId: linkedJobCardId || null,
+                userId: clientDoc?._id?.toString() || userId || null,
+                phone: clientDoc?.phone || phone || null,
                 enquiryId: enquiryId || null,
                 patientName,
                 address: patientAddress,

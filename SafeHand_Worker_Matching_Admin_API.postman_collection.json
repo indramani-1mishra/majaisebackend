@@ -1,8 +1,8 @@
 {
   "info": {
     "name": "SafeHand - Admin Auth & Worker Matching API",
-    "_postman_id": "safehand-admin-worker-matching-v1",
-    "description": "Comprehensive collection for Admin Authentication and the new Worker Shortlist/Matching API. Allows admin to login via OTP and filter/shortlist workers for bookings by location radius, busy status, service matching, gender matching, and height/weight capacities.",
+    "_postman_id": "safehand-admin-worker-matching-v2",
+    "description": "Comprehensive collection for Admin Authentication, Customer Bookings (JobCards), and Worker Matching/Shortlisting API.\n\nNOTE: In SafeHand backend, every customer booking is stored as a 'JobCard'. Admin can match workers by:\n1. Customer Phone (?phone=...)\n2. Customer User ID (?userId=...)\n3. Booking JobCard ID (?jobCardId=...)\n4. Raw GPS Coordinates (?latitude=...&longitude=...)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -32,7 +32,17 @@
       "type": "string"
     },
     {
+      "key": "phone",
+      "value": "",
+      "type": "string"
+    },
+    {
       "key": "serviceId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "workerId",
       "value": "",
       "type": "string"
     }
@@ -100,11 +110,11 @@
               "raw": "{\n  \"phone\": \"8527949808\",\n  \"otp\": \"123456\"\n}"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/auth/login",
+              "raw": "{{baseUrl}}/api/auth/verify-otp",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "login"]
+              "path": ["api", "auth", "verify-otp"]
             },
-            "description": "Step 2: Submit phone and OTP. Automatically sets adminToken collection variable upon success."
+            "description": "Step 2: Submit OTP. If successful, stores adminToken in Postman variable and authorizes all requests."
           }
         },
         {
@@ -113,11 +123,11 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/profile",
+              "raw": "{{baseUrl}}/api/auth/me",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "profile"]
+              "path": ["api", "auth", "me"]
             },
-            "description": "Fetches logged in admin details and permission set."
+            "description": "Fetches authenticated admin profile and role permissions."
           }
         },
         {
@@ -126,15 +136,15 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/auth/refresh",
+              "raw": "{{baseUrl}}/api/auth/refresh-token",
               "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "refresh"]
+              "path": ["api", "auth", "refresh-token"]
             },
-            "description": "Refreshes expired adminToken using stored refresh token cookie."
+            "description": "Refreshes expired access token using stored refresh cookie."
           }
         },
         {
-          "name": "5. Admin Logout",
+          "name": "5. Logout Admin",
           "request": {
             "method": "POST",
             "header": [],
@@ -143,62 +153,170 @@
               "host": ["{{baseUrl}}"],
               "path": ["api", "auth", "logout"]
             },
-            "description": "Clears admin tokens and cookies."
+            "description": "Logs out and clears session cookies."
           }
         }
       ]
     },
     {
-      "name": "2. Worker Shortlist & Matchmaking API",
-      "description": "Multi-factor filtering: availability (isBusy), service matching, distance calculation (Haversine), radius filtering (1km, 3km, 5km, 10km), gender matching, and height/weight capacity matching.",
+      "name": "2. Customer Bookings (JobCards)",
+      "description": "In SafeHand backend, when a customer books a service, it is saved as a 'JobCard'. Here you can view bookings, copy their ID (_id), and assign workers.",
       "item": [
         {
-          "name": "1. Match by JobCard ID (Basic - Service & Available)",
+          "name": "1. List All Customer Bookings (JobCards)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/workers/match-booking?jobCardId={{jobCardId}}&filterBusy=true",
+              "raw": "{{baseUrl}}/api/job-cards",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "job-cards"]
+            },
+            "description": "Lists all bookings made by customers. Look at the '_id' field of any booking — that is its 'jobCardId'."
+          }
+        },
+        {
+          "name": "2. List Pending Bookings (Awaiting Worker Assignment)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/job-cards/status/pending",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "job-cards", "status", "pending"]
+            },
+            "description": "Lists customer bookings that are pending and need an admin to match and assign a worker."
+          }
+        },
+        {
+          "name": "3. Get Booking Details by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/job-cards/{{jobCardId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "job-cards", "{{jobCardId}}"]
+            },
+            "description": "Returns full details of a specific customer booking (patient details, address, coordinates, service, costs)."
+          }
+        },
+        {
+          "name": "4. Assign Matched Worker to Booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workerId\": \"{{workerId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/job-cards/{{jobCardId}}/assign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "job-cards", "{{jobCardId}}", "assign"]
+            },
+            "description": "Assigns the chosen worker to this booking/JobCard."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Worker Shortlist & Matchmaking Engine",
+      "description": "Multi-factor filtering: availability (isBusy), service matching, distance calculation (Haversine), radius filtering (1km, 3km, 5km, 10km), gender matching, and height/weight capacity matching.\n\nYou can match by Phone, User ID, JobCard ID, or Direct Coordinates.",
+      "item": [
+        {
+          "name": "1. Match by Customer Phone (Auto-resolves Booking & Location)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-booking?phone=9876543210&radius=10&filterBusy=true&matchGender=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-booking"],
+              "query": [
+                {
+                  "key": "phone",
+                  "value": "9876543210",
+                  "description": "Customer phone number. Automatically finds client profile, GPS coordinates, and their latest booking!"
+                },
+                {
+                  "key": "radius",
+                  "value": "10",
+                  "description": "Radius in km (1, 3, 5, 10, etc.)"
+                },
+                {
+                  "key": "filterBusy",
+                  "value": "true",
+                  "description": "Exclude workers currently busy"
+                },
+                {
+                  "key": "matchGender",
+                  "value": "true",
+                  "description": "Match worker gender to patient preferred staff"
+                }
+              ]
+            },
+            "description": "EASIEST METHOD: Just provide customer phone number. The API automatically looks up the customer's coordinates and their latest booking, matches the service, checks availability, and sorts candidate workers by distance."
+          }
+        },
+        {
+          "name": "2. Match by User ID (Auto-resolves Booking & Location)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-booking?userId={{userId}}&radius=10&filterBusy=true&matchGender=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-booking"],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "{{userId}}",
+                  "description": "Customer User ID. Automatically resolves client's GPS location and latest booking."
+                },
+                {
+                  "key": "radius",
+                  "value": "10"
+                },
+                {
+                  "key": "filterBusy",
+                  "value": "true"
+                },
+                {
+                  "key": "matchGender",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Matches candidate workers for a customer by User ID, auto-reading location and latest service booking."
+          }
+        },
+        {
+          "name": "3. Match by JobCard ID + Radius (10km)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-booking?jobCardId={{jobCardId}}&radius=10&filterBusy=true",
               "host": ["{{baseUrl}}"],
               "path": ["api", "workers", "match-booking"],
               "query": [
                 {
                   "key": "jobCardId",
                   "value": "{{jobCardId}}",
-                  "description": "JobCard ID (auto-reads client coordinates, service, patient specs)"
+                  "description": "Booking JobCard ID from GET /api/job-cards"
+                },
+                {
+                  "key": "radius",
+                  "value": "10",
+                  "description": "Distance radius in km (e.g. 1, 3, 5, 10)"
                 },
                 {
                   "key": "filterBusy",
                   "value": "true",
-                  "description": "Exclude workers currently busy (evaluates 12hr slot overlap if applicable)"
-                }
-              ]
-            },
-            "description": "Fetches candidate workers for a JobCard, automatically resolving the patient location, service, and availability."
-          }
-        },
-        {
-          "name": "2. Match by JobCard ID with Radius (e.g. 5km)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/workers/match-booking?jobCardId={{jobCardId}}&radius=5&filterBusy=true",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "workers", "match-booking"],
-              "query": [
-                {
-                  "key": "jobCardId",
-                  "value": "{{jobCardId}}"
-                },
-                {
-                  "key": "radius",
-                  "value": "5",
-                  "description": "Radius in km (e.g. 1, 3, 5, 10). Filters workers within range and sorts closest first."
-                },
-                {
-                  "key": "filterBusy",
-                  "value": "true"
+                  "description": "Filters out workers who are busy"
                 }
               ]
             },
@@ -206,7 +324,7 @@
           }
         },
         {
-          "name": "3. Match by JobCard ID + Radius + Gender Preference",
+          "name": "4. Match by JobCard ID + Radius + Gender Preference",
           "request": {
             "method": "GET",
             "header": [],
@@ -238,7 +356,7 @@
           }
         },
         {
-          "name": "4. Match by JobCard ID + Full Filters (Radius + Capacity + Gender)",
+          "name": "5. Match by JobCard ID + Full Filters (Radius + Capacity + Gender)",
           "request": {
             "method": "GET",
             "header": [],
@@ -279,7 +397,7 @@
           }
         },
         {
-          "name": "5. Match by Enquiry ID",
+          "name": "6. Match by Enquiry ID",
           "request": {
             "method": "GET",
             "header": [],
@@ -311,39 +429,29 @@
           }
         },
         {
-          "name": "6. Match by User ID (Direct Client Lat/Lng)",
+          "name": "7. Match by Direct Coordinates (Lat/Lng) via GET",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/workers/match-booking?userId={{userId}}&serviceId={{serviceId}}&radius=5&filterBusy=true",
+              "raw": "{{baseUrl}}/api/workers/match-booking?latitude=28.5706&longitude=77.3272&serviceId={{serviceId}}&radius=5&filterBusy=true&matchGender=true&preferredStaff=female",
               "host": ["{{baseUrl}}"],
               "path": ["api", "workers", "match-booking"],
               "query": [
-                {
-                  "key": "userId",
-                  "value": "{{userId}}",
-                  "description": "Populates user's saved latitude and longitude from Client profile"
-                },
-                {
-                  "key": "serviceId",
-                  "value": "{{serviceId}}"
-                },
-                {
-                  "key": "radius",
-                  "value": "5"
-                },
-                {
-                  "key": "filterBusy",
-                  "value": "true"
-                }
+                { "key": "latitude", "value": "28.5706" },
+                { "key": "longitude", "value": "77.3272" },
+                { "key": "serviceId", "value": "{{serviceId}}" },
+                { "key": "radius", "value": "5" },
+                { "key": "filterBusy", "value": "true" },
+                { "key": "matchGender", "value": "true" },
+                { "key": "preferredStaff", "value": "female" }
               ]
             },
-            "description": "Finds nearest available workers for a specific client profile and service."
+            "description": "Searches for workers around any arbitrary GPS coordinate without needing a customer profile or booking."
           }
         },
         {
-          "name": "7. Custom Match via POST (JSON Body with Full Overrides)",
+          "name": "8. Custom Match via POST (JSON Body with Full Overrides)",
           "request": {
             "method": "POST",
             "header": [
