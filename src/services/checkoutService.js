@@ -81,7 +81,7 @@ const processCheckoutService = async (userId, checkoutData) => {
             throw new Error("Cart not found");
         }
 
-        if (cart.items.length === 0 && cart.equipments.length === 0) {
+        if (cart.items.length === 0 && cart.equipments.length === 0 && (!cart.products || cart.products.length === 0)) {
             throw new Error("Cart is empty");
         }
 
@@ -218,13 +218,13 @@ const processCheckoutService = async (userId, checkoutData) => {
             const productObj = pItem.productId;
             const productIdStr = productObj._id.toString();
 
-            if (productObj.availableQuantity < pItem.quantity) {
-                throw new Error(`Out of Stock! Only ${productObj.availableQuantity} items available for ${productObj.name}.`);
+            if (productObj.availableQuantity !== undefined && productObj.availableQuantity !== null) {
+                if (productObj.availableQuantity < pItem.quantity) {
+                    throw new Error(`Out of Stock! Only ${productObj.availableQuantity} items available for ${productObj.name}.`);
+                }
+                productObj.availableQuantity -= pItem.quantity;
+                await productObj.save();
             }
-
-            // Deduct inventory
-            productObj.availableQuantity -= pItem.quantity;
-            await productObj.save();
 
             let unitPrice = productObj.price;
             if (unitPrice === undefined || unitPrice === null) {

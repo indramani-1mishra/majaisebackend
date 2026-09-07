@@ -38,10 +38,113 @@
       "cookieAuth": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "adminToken"
+        "name": "adminToken",
+        "description": "Admin JWT authentication cookie"
       }
     },
-    "schemas": {}
+    "schemas": {
+      "WorkerLead": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string",
+            "example": "65e6d1f9b3b8c12a45678901"
+          },
+          "name": {
+            "type": "string",
+            "example": "Rahul Sharma"
+          },
+          "phone": {
+            "type": "string",
+            "example": "9876543210"
+          },
+          "phoneVerified": {
+            "type": "boolean",
+            "example": true
+          },
+          "currentCity": {
+            "type": "string",
+            "example": "Delhi"
+          },
+          "workingCity": {
+            "type": "string",
+            "example": "Noida"
+          },
+          "source": {
+            "type": "string",
+            "example": "Facebook Ads"
+          },
+          "applyForPosition": {
+            "type": "string",
+            "enum": [
+              "GDA",
+              "NURSE",
+              "OTHER"
+            ],
+            "example": "GDA"
+          },
+          "experienceType": {
+            "type": "string",
+            "enum": [
+              "FRESHER",
+              "EXPERIENCED"
+            ],
+            "example": "EXPERIENCED"
+          },
+          "experienceYears": {
+            "type": "number",
+            "example": 2
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "IN_PROGRESS",
+              "READY_TO_WORK",
+              "NOT_RELEVANT"
+            ],
+            "example": "APPLIED"
+          },
+          "callStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "NOT_CONNECT",
+              "NOT_ANSWER",
+              "CONNECT",
+              "SCHEDULED"
+            ],
+            "example": "PENDING"
+          },
+          "scheduledCallDateAndTime": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-09-10T11:00:00.000Z"
+          },
+          "assignedHr": {
+            "type": "string",
+            "description": "Admin ObjectId",
+            "example": "65e6d1f9b3b8c12a45678999"
+          },
+          "remark": {
+            "type": "string",
+            "example": "Candidate is looking for 12-hour day shifts in Delhi."
+          },
+          "applink": {
+            "type": "string",
+            "example": "https://www.safahandlifecare.com"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
   },
   "paths": {
     "/api/attendance": {
@@ -1765,6 +1868,681 @@
           },
           "400": {
             "description": "Error retrieving records"
+          }
+        }
+      }
+    },
+    "/api/worker-leads/send-otp": {
+      "post": {
+        "summary": "Send WhatsApp OTP to applicant",
+        "tags": [
+          "Worker Leads - Public"
+        ],
+        "description": "Validates phone number and sends a secure 6-digit OTP via WhatsApp.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "phone"
+                ],
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "example": "9876543210"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OTP sent successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "OTP sent successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/WorkerLead"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error or worker already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": false
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Worker with this phone number already exists"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worker-leads/verify-otp": {
+      "post": {
+        "summary": "Verify applicant OTP",
+        "tags": [
+          "Worker Leads - Public"
+        ],
+        "description": "Verifies the 6-digit OTP sent to the worker's phone.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "phone",
+                  "otp"
+                ],
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "example": "9876543210"
+                  },
+                  "otp": {
+                    "type": "string",
+                    "example": "123456"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OTP verified successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "OTP verified successfully"
+                    },
+                    "data": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or expired OTP",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": false
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Invalid OTP"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worker-leads/create": {
+      "post": {
+        "summary": "Submit lead application details",
+        "tags": [
+          "Worker Leads - Public"
+        ],
+        "description": "Submits or updates the worker lead details after phone verification.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "phone"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "example": "Rahul Sharma"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "example": "9876543210"
+                  },
+                  "currentCity": {
+                    "type": "string",
+                    "example": "Delhi"
+                  },
+                  "workingCity": {
+                    "type": "string",
+                    "example": "Noida"
+                  },
+                  "applyForPosition": {
+                    "type": "string",
+                    "enum": [
+                      "GDA",
+                      "NURSE",
+                      "OTHER"
+                    ],
+                    "example": "GDA"
+                  },
+                  "experienceType": {
+                    "type": "string",
+                    "enum": [
+                      "FRESHER",
+                      "EXPERIENCED"
+                    ],
+                    "example": "EXPERIENCED"
+                  },
+                  "experienceYears": {
+                    "type": "number",
+                    "example": 2
+                  },
+                  "source": {
+                    "type": "string",
+                    "example": "Facebook Ads"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Lead submitted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Lead submitted successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/WorkerLead"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": false
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worker-leads": {
+      "get": {
+        "summary": "Get all worker leads (Admin)",
+        "tags": [
+          "Worker Leads - Admin"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "description": "Fetches paginated list of worker leads with search and filters.",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Search by name, phone, currentCity, workingCity",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number (default 1)",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Items per page (default 10)",
+            "schema": {
+              "type": "integer",
+              "default": 10
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Filter by status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "APPLIED",
+                "IN_PROGRESS",
+                "READY_TO_WORK",
+                "NOT_RELEVANT"
+              ]
+            }
+          },
+          {
+            "name": "assignedHr",
+            "in": "query",
+            "description": "Filter by assigned HR admin ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of worker leads",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WorkerLead"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/worker-leads/scheduled": {
+      "get": {
+        "summary": "Get scheduled follow-up leads (Admin)",
+        "tags": [
+          "Worker Leads - Admin"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "description": "Returns leads where callStatus is SCHEDULED and scheduled date/time is due.",
+        "responses": {
+          "200": {
+            "description": "List of scheduled leads",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WorkerLead"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/worker-leads/{id}": {
+      "get": {
+        "summary": "Get worker lead by ID (Admin)",
+        "tags": [
+          "Worker Leads - Admin"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Worker lead details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/WorkerLead"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lead not found"
+          }
+        }
+      },
+      "put": {
+        "summary": "Update worker lead (Admin)",
+        "tags": [
+          "Worker Leads - Admin"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "APPLIED",
+                      "IN_PROGRESS",
+                      "READY_TO_WORK",
+                      "NOT_RELEVANT"
+                    ]
+                  },
+                  "callStatus": {
+                    "type": "string",
+                    "enum": [
+                      "PENDING",
+                      "NOT_CONNECT",
+                      "NOT_ANSWER",
+                      "CONNECT",
+                      "SCHEDULED"
+                    ]
+                  },
+                  "scheduledCallDateAndTime": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "assignedHr": {
+                    "type": "string"
+                  },
+                  "remark": {
+                    "type": "string"
+                  },
+                  "workingCity": {
+                    "type": "string"
+                  },
+                  "applyForPosition": {
+                    "type": "string"
+                  },
+                  "experienceYears": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lead updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Lead updated successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/WorkerLead"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Update error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete worker lead (Admin)",
+        "tags": [
+          "Worker Leads - Admin"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lead deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Lead deleted successfully"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Delete error"
+          }
+        }
+      }
+    },
+    "/api/worker-leads/schedule/{id}": {
+      "put": {
+        "summary": "Schedule a follow-up call for worker lead (Admin)",
+        "tags": [
+          "Worker Leads - Admin"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Worker Lead MongoDB ObjectId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "scheduleTime"
+                ],
+                "properties": {
+                  "scheduleTime": {
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2026-09-10T14:30:00.000Z"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lead scheduled successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Lead scheduled successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/WorkerLead"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Lead already scheduled or invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": false
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "This lead is already scheduled"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

@@ -11,7 +11,8 @@ const filesToMerge = [
   'safehand_ultimate_swagger.json',
   'worker_payout_swagger.json',
   'jobPostSwagger.json',
-  'refund_swagger.json'
+  'refund_swagger.json',
+  'worker_lead_swagger.json'
 ];
 
 const master = {
@@ -36,8 +37,16 @@ const master = {
 };
 
 filesToMerge.forEach(file => {
-  const filePath = path.join(__dirname, '..', '..', file);
+  let filePath = path.join(__dirname, '..', file);
+  if (!fs.existsSync(filePath)) {
+    filePath = path.join(__dirname, '..', '..', file);
+  }
+  if (!fs.existsSync(filePath)) {
+    filePath = path.join(__dirname, file);
+  }
+
   if (fs.existsSync(filePath)) {
+    console.log(`Merging: ${file} (from ${filePath})`);
     const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     
     // Merge Tags

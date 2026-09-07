@@ -85,8 +85,8 @@ const initiatePayment = async (req, res) => {
             ? forwardedProto
             : (host.includes("api.safehandlifecare.com") ? "https" : req.protocol);
 
-        const successUrl = `${protocol}://${host}/api/payments/success`;
-        const cancelUrl = `${protocol}://${host}/api/payments/cancel`;
+        const successUrl = `${protocol}://${host}/patient-hygiene-kit`;
+        const cancelUrl = `${protocol}://${host}/patient-hygiene-kit`;
 
         // Build CCAvenue query parameter string
         let billingParams = "";

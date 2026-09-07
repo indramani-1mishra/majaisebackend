@@ -4,7 +4,7 @@ const { JWT_SECRET, REFRESH_SECRET } = require("../config/serverConfig");
 const cartRepository = require("../repository/cartrepository");
 const { generateSecureOtp, hashOtp, verifyOtp } = require("../utils/jenratesixdigitOtp");
 const sendOtpThroughWhatsapp = require("../utils/sendOtpThroughWhatsapp");
-const convertAddressToCordinate = require("../utils/convertAdresstoCordinate");
+const { convertAddressToCordinate } = require("../utils/convertAdresstoCordinate");
 
 const generateTokens = (client) => {
     const accessToken = jwt.sign(
@@ -269,6 +269,20 @@ const autoCreateClientAccountService = async (data) => {
             }
         }
 
+        // Geocode address if provided
+        let latitude = "";
+        let longitude = "";
+        if (address && city && finalPincode) {
+            const completeAddress = address + "," + city + "," + finalPincode;
+            try {
+                const coords = await convertAddressToCordinate(completeAddress);
+                latitude = coords.latitude;
+                longitude = coords.longitude;
+            } catch (err) {
+                console.error("Geocoding failed during client auto-creation:", err.message);
+            }
+        }
+
         // Create new client
         client = await ClientRepository.createClientRepository({
             phone,
@@ -282,6 +296,8 @@ const autoCreateClientAccountService = async (data) => {
             gender,
             age,
             landmark,
+            latitude,
+            longitude,
             isPhoneVerified: true
         });
 
