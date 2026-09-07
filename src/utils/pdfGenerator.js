@@ -25,8 +25,20 @@ const generatePdf = async (htmlContent) => {
             ]
         };
 
-        if (fs.existsSync("/usr/bin/google-chrome")) {
-            options.executablePath = "/usr/bin/google-chrome";
+        const possiblePaths = [
+            process.env.PUPPETEER_EXECUTABLE_PATH,
+            "/usr/bin/google-chrome-stable",
+            "/usr/bin/google-chrome",
+            "/usr/bin/chromium-browser",
+            "/usr/bin/chromium",
+            "/snap/bin/chromium"
+        ].filter(Boolean);
+
+        for (const p of possiblePaths) {
+            if (fs.existsSync(p)) {
+                options.executablePath = p;
+                break;
+            }
         }
 
         browser = await puppeteer.launch(options);
@@ -38,10 +50,18 @@ const generatePdf = async (htmlContent) => {
             height: 720
         });
 
-        await page.setContent(htmlContent, {
-            waitUntil: "networkidle0",
-            timeout: 60000
-        });
+        try {
+            await page.setContent(htmlContent, {
+                waitUntil: "networkidle0",
+                timeout: 30000
+            });
+        } catch (_) {
+            // If external assets take too long to reach networkidle, proceed with loaded DOM
+            await page.setContent(htmlContent, {
+                waitUntil: "domcontentloaded",
+                timeout: 15000
+            });
+        }
 
         await page.emulateMediaType("screen");
 

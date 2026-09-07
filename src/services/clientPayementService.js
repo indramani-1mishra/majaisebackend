@@ -230,18 +230,14 @@ async function createClientPayment(data) {
                 clientPaymentData
             );
 
-        // Generate invoice only if perDayAmount is set and > 0
-        if (perDayAmount && perDayAmount > 0) {
-            try {
-                await createInvoiceService({
-                    jobcard: jobCardId,
-                    clientPayment: clientPayment._id
-                });
-            } catch (invErr) {
-                console.error("Failed to generate invoice in createClientPayment:", invErr.message);
-            }
-        } else {
-            console.log(`Skipping invoice generation for client payment ${clientPayment._id} because perDayAmount (from monthly or daily cost) is not set yet.`);
+        // Generate invoice for client payment
+        try {
+            await createInvoiceService({
+                jobcard: jobCardId,
+                clientPayment: clientPayment._id
+            });
+        } catch (invErr) {
+            console.error("Failed to generate invoice in createClientPayment:", invErr.message);
         }
 
         // Save in PaymentTransaction schema as well!

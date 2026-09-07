@@ -82,7 +82,8 @@ const scheduleCall = async (req, res) => {
     try {
         const scheduleTime = req.body.scheduleTime || req.body.scheduletime || req.body.scheduledCallDateAndTime;
         const assignedHr = req.body.assignedHr || req.body.hrId || req.user?.id;
-        const result = await workerleadService.schedulecall(req.params.id, scheduleTime, assignedHr);
+        const remark = req.body.remark;
+        const result = await workerleadService.schedulecall(req.params.id, scheduleTime, assignedHr, remark);
         res.status(200).json({ success: true, message: "Lead scheduled successfully", data: result });
     } catch (error) {
         res.status(400).json({ success: false, error: error.message });

@@ -189,6 +189,26 @@ const updateClient = async (id, data) => {
             ? data.email.toLowerCase().trim()
             : undefined;
     }
+
+    // If address info is modified and coordinates not explicitly supplied, geocode
+    if ((data.address || data.city || data.pincode || data.zip) && (!data.latitude || !data.longitude)) {
+        try {
+            const existingClient = await ClientRepository.getClientByIdRepository(id);
+            const activeAddress = data.address || existingClient?.address;
+            const activeCity = data.city || existingClient?.city;
+            const activePincode = data.pincode || data.zip || existingClient?.pincode || existingClient?.zip;
+
+            if (activeAddress && activeCity && activePincode) {
+                const completeAddress = activeAddress + ", " + activeCity + ", " + activePincode;
+                const coords = await convertAddressToCordinate(completeAddress);
+                data.latitude = String(coords.latitude);
+                data.longitude = String(coords.longitude);
+            }
+        } catch (geoErr) {
+            console.error("Geocoding failed during updateClient:", geoErr.message);
+        }
+    }
+
     return await ClientRepository.updateClientRepository(id, data);
 }
 

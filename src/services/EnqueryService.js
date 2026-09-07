@@ -1,6 +1,7 @@
 const enqueryRepository = require("../repository/enqueryRepository");
 const { sendMailOnAdmin } = require("../utils/sendmailonAdmin");
 const { sendGreetToCoustomer } = require("../utils/sendGreetToCoustomer");
+const { convertAddressToCordinate } = require("../utils/convertAdresstoCordinate");
 const JobCard = require("../modals/jobcartModel");
 
 const getISTComponents = (date) => {
@@ -72,6 +73,21 @@ const createEnquiryService = async (data, user) => {
         data.name = data.patientName || "Customer";
     }
 
+    // Auto-geocode address if location coordinates are not provided
+    if (!data.location || !data.location.latitude || !data.location.longitude) {
+        const fullAddress = [data.address, data.city, data.pincode].filter(Boolean).join(", ");
+        if (fullAddress) {
+            try {
+                const coords = await convertAddressToCordinate(fullAddress);
+                data.location = {
+                    latitude: coords.latitude,
+                    longitude: coords.longitude
+                };
+            } catch (geoErr) {
+                console.error("Geocoding failed for new enquiry:", geoErr.message);
+            }
+        }
+    }
 
     // Call the repository to save
     const result = await enqueryRepository.createEnquiry(data);
@@ -86,6 +102,25 @@ const updateEnquiryService = async (id, data) => {
     const enquiry = await enqueryRepository.getEnquiryById(id);
     if (!enquiry) {
         throw new Error("Enquiry not found");
+    }
+
+    // Auto-geocode if address updated without coordinates
+    if ((data.address || data.city || data.pincode) && (!data.location || !data.location.latitude)) {
+        const activeAddress = data.address || enquiry.address;
+        const activeCity = data.city || enquiry.city;
+        const activePincode = data.pincode || enquiry.pincode;
+        const fullAddress = [activeAddress, activeCity, activePincode].filter(Boolean).join(", ");
+        if (fullAddress) {
+            try {
+                const coords = await convertAddressToCordinate(fullAddress);
+                data.location = {
+                    latitude: coords.latitude,
+                    longitude: coords.longitude
+                };
+            } catch (geoErr) {
+                console.error("Geocoding failed for updated enquiry:", geoErr.message);
+            }
+        }
     }
 
     return await enqueryRepository.updateEnquiry(id, data);
