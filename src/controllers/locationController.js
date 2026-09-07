@@ -133,6 +133,44 @@ const reportLocation = async (req, res) => {
     }
 };
 
+// Helper function to verify if a client/user has access to a worker's location
+const canUserAccessWorkerLocation = async (userId, workerId) => {
+    try {
+        if (!userId || !workerId) return false;
+
+        const client = await Client.findById(userId);
+        const userConditions = [{ userId: userId }];
+
+        if (client && client.phone) {
+            const phone = client.phone.toString().trim();
+            const cleanPhone = phone.replace(/\D/g, "").slice(-10);
+            userConditions.push({ "patientDetails.phone": phone });
+            if (cleanPhone) {
+                userConditions.push({ "patientDetails.phone": cleanPhone });
+                userConditions.push({ "patientDetails.phone": new RegExp(cleanPhone + '$') });
+            }
+        }
+
+        const hasJob = await JobCard.findOne({
+            $and: [
+                { $or: userConditions },
+                {
+                    $or: [
+                        { "workers.assigned": workerId },
+                        { "workers.replaced": workerId },
+                        { "workers.interested": workerId }
+                    ]
+                }
+            ]
+        });
+
+        return !!hasJob;
+    } catch (err) {
+        console.error("Error verifying worker access for user:", err);
+        return false;
+    }
+};
+
 const getLatestLocation = async (req, res) => {
     try {
         const { targetId, targetType } = req.query;
@@ -160,12 +198,8 @@ const getLatestLocation = async (req, res) => {
                     return res.status(403).json({ success: false, message: "Access Denied: You cannot query other clients' locations" });
                 }
             } else if (targetType === 'Worker') {
-                // Must have active/assigned jobcard with this worker
-                const hasAssignedJob = await JobCard.findOne({
-                    userId: req.user.id,
-                    "workers.assigned": targetId,
-                    status: { $in: ["assigned", "ongoing"] }
-                });
+                // Check if user has active/assigned or interested job card with this worker
+                const hasAssignedJob = await canUserAccessWorkerLocation(req.user.id, targetId);
 
                 if (!hasAssignedJob) {
                     return res.status(403).json({ success: false, message: "Access Denied: This worker is not currently assigned to you" });
@@ -279,12 +313,8 @@ const getWorkerLocationHistory = async (req, res) => {
                     return res.status(403).json({ success: false, message: "Access Denied: You cannot query other clients' locations" });
                 }
             } else if (targetType === 'Worker') {
-                // Must have active/assigned jobcard with this worker
-                const hasAssignedJob = await JobCard.findOne({
-                    userId: req.user.id,
-                    "workers.assigned": targetId,
-                    status: { $in: ["assigned", "ongoing"] }
-                });
+                // Check if user has active/assigned or interested job card with this worker
+                const hasAssignedJob = await canUserAccessWorkerLocation(req.user.id, targetId);
 
                 if (!hasAssignedJob) {
                     return res.status(403).json({ success: false, message: "Access Denied: This worker is not currently assigned to you" });
