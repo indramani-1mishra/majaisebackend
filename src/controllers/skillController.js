@@ -113,11 +113,39 @@ const deleteSkillController = async (req, res) => {
     }
 };
 
+const getSkillsForServiceController = async (req, res) => {
+    try {
+        const { getSkillsForService } = require("../utils/serviceSkillsHelper");
+        const serviceId = req.params.serviceId || req.params.id || req.query.serviceId;
+        const plan = req.query.plan;
+
+        if (!serviceId) {
+            return res.status(400).json({
+                success: false,
+                message: "serviceId is required as a route parameter or query parameter"
+            });
+        }
+
+        const data = await getSkillsForService(serviceId, plan);
+        return res.status(200).json({
+            success: true,
+            data
+        });
+    } catch (error) {
+        const statusCode = error.message === "Service not found" ? 404 : 500;
+        return res.status(statusCode).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     createSkillController,
     getSkillsController,
     getSkillByIdController,
     updateSkillController,
     deleteSkillController,
-    getSkillCategoriesController
+    getSkillCategoriesController,
+    getSkillsForServiceController
 };

@@ -100,6 +100,10 @@ const processCheckoutService = async (userId, checkoutData) => {
                 throw new Error(`Checkout data missing for service: ${serviceObj.name}`);
             }
 
+            const { normalizeBookingSkills } = require("../utils/serviceSkillsHelper");
+            const rawSkills = data.skills || data.requestedSkills || data.patientDetails?.skills || data.patientDetails?.requestedSkills || item.skills || item.requestedSkills || [];
+            const { skills: normalizedSkillIds, requestedSkills: normalizedSkillNames } = await normalizeBookingSkills(rawSkills);
+
             // Create an Auto-Approved Enquiry (Required by architecture)
             const newEnquiry = await Enquiry.create({
                 enquiryType: "serviceEnquery",
@@ -117,7 +121,8 @@ const processCheckoutService = async (userId, checkoutData) => {
                 startDate: data.serviceStart,
                 prefreredReligion: data.prefreredReligion,
                 preferredShift: data.preferredShift,
-                requestedSkills: data.requestedSkills || [],
+                requestedSkills: normalizedSkillNames,
+                skills: normalizedSkillIds,
                 instruction: data.instruction,
                 description: data.description,
                 message: data.instruction || "Auto-generated from Unified Checkout",
@@ -142,7 +147,9 @@ const processCheckoutService = async (userId, checkoutData) => {
                     city: data.patientDetails?.city || city,
                     pincode: data.patientDetails?.pincode || pincode,
                     phone: data.patientDetails?.phone || contactNumber,
-                    alternateNumber: data.patientDetails?.alternateNumber || ""
+                    alternateNumber: data.patientDetails?.alternateNumber || "",
+                    requestedSkills: normalizedSkillNames,
+                    skills: normalizedSkillIds
                 },
                 serviceDetails: {
                     service: serviceObj._id,
@@ -152,7 +159,8 @@ const processCheckoutService = async (userId, checkoutData) => {
                 serviceStart: normalizeDateOnly(data.serviceStart) || new Date(),
                 prefreredReligion: data.prefreredReligion || "",
                 preferredShift: data.serviceDetails?.timing === "12hr" ? (data.preferredShift || "") : "",
-                requestedSkills: data.requestedSkills || [],
+                requestedSkills: normalizedSkillNames,
+                skills: normalizedSkillIds,
                 instruction: data.instruction || "",
                 patientDescription: data.description || "",
                 perDayCustomerCost: data.perDayCustomerCost || 0,

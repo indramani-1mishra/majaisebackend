@@ -581,6 +581,39 @@
             },
             "description": "Updates a skill's name or category."
           }
+        },
+        {
+          "name": "7. Get Skills for Selected Service (Booking Screen)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/services/{{serviceId}}/skills?plan=basic",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "services", "{{serviceId}}", "skills"],
+              "query": [
+                {
+                  "key": "plan",
+                  "value": "basic",
+                  "description": "Optional: 'basic' or 'advance'. For GDA services, returns GDA BASIC or GDA ADVANCE skills. For Nurse services, returns NURSE skills. For one-time services, returns empty array (skills not shown)."
+                }
+              ]
+            },
+            "description": "DYNAMIC BOOKING SKILLS: Call this when a user selects a service and/or plan to book. Automatically returns: \n- GDA Basic skills if GDA Basic service/plan is chosen\n- GDA Advance skills if GDA Advance service/plan is chosen\n- Nurse skills if Nurse service is chosen\n- Empty array (showSkills: false) if One-Time service is chosen."
+          }
+        },
+        {
+          "name": "8. Get Service Details (Includes Dynamic Booking Skills)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/services/get/{{serviceId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "services", "get", "{{serviceId}}"]
+            },
+            "description": "Fetches service details. Includes 'showSkills', 'skillCategory', and 'availableSkills' directly in the response for seamless user booking."
+          }
         }
       ]
     }

@@ -15,5 +15,6 @@ router.get("/getbysubcategory/:subCategoryId", serviceController.getServicesBySu
 router.get("/getbyidandcity/:id/:city", serviceController.getServiceByidandCityController);
 router.get("/getbycityandsubcategory/:city/:subCategoryId", serviceController.getServiceByCityandSubCategoryIdController);
 router.get("/getallcity", serviceController.getallcitycontroller);
+router.get("/:id/skills", serviceController.getServiceSkillsController);
 
 module.exports = router;

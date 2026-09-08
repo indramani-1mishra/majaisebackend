@@ -30,7 +30,12 @@ const jobCardSchema = new mongoose.Schema({
         confirmSlot: String,
         doctorPrescription: String,
         patientCondition: String,
-        feedback: String
+        feedback: String,
+        requestedSkills: [String],
+        skills: [{
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Skill"
+        }]
     },
 
     // 🔹 Service Details
@@ -57,6 +62,10 @@ const jobCardSchema = new mongoose.Schema({
     prefreredReligion: String,
     preferredShift: String,
     requestedSkills: [String],
+    skills: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Skill"
+    }],
     instruction: String,
     patientDescription: String,
 

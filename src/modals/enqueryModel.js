@@ -129,6 +129,10 @@ const enquirySchema = new mongoose.Schema({
         type: [String],
         default: []
     },
+    skills: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Skill"
+    }],
     prefreredReligion: {
         type: String,
         default: ""

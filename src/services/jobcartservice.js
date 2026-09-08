@@ -243,12 +243,22 @@ const createJobCardService = async (data) => {
             }
         }
 
+        const { normalizeBookingSkills } = require("../utils/serviceSkillsHelper");
+        const rawSkills = data.skills || data.requestedSkills || data.patientDetails?.skills || data.patientDetails?.requestedSkills || [];
+        const { skills: normalizedSkillIds, requestedSkills: normalizedSkillNames } = await normalizeBookingSkills(rawSkills);
+
         const createData = {
             ...data,
+            skills: normalizedSkillIds,
+            requestedSkills: normalizedSkillNames,
             serviceStart: normalizedServiceStart,
             checkInTime: normalizedCheckIn,
             checkOutTime: normalizedCheckOut
         };
+        if (createData.patientDetails) {
+            createData.patientDetails.skills = normalizedSkillIds;
+            createData.patientDetails.requestedSkills = normalizedSkillNames;
+        }
 
         const jobCard = await jobcartRepository.createJobCard(createData);
 
@@ -329,6 +339,18 @@ const updateJobCardService = async (id, data) => {
                 const newCheckOut = new Date(jobCard.checkOutTime);
                 newCheckOut.setDate(newCheckOut.getDate() + 1);
                 updateData.checkOutTime = newCheckOut;
+            }
+        }
+
+        if (updateData.skills || updateData.requestedSkills || updateData.patientDetails?.skills || updateData.patientDetails?.requestedSkills) {
+            const { normalizeBookingSkills } = require("../utils/serviceSkillsHelper");
+            const rawSkills = updateData.skills || updateData.requestedSkills || updateData.patientDetails?.skills || updateData.patientDetails?.requestedSkills;
+            const { skills: normalizedSkillIds, requestedSkills: normalizedSkillNames } = await normalizeBookingSkills(rawSkills);
+            updateData.skills = normalizedSkillIds;
+            updateData.requestedSkills = normalizedSkillNames;
+            if (updateData.patientDetails) {
+                updateData.patientDetails.skills = normalizedSkillIds;
+                updateData.patientDetails.requestedSkills = normalizedSkillNames;
             }
         }
 
