@@ -17,11 +17,32 @@ const createSkillController = async (req, res) => {
     }
 };
 
+const getSkillCategoriesController = async (req, res) => {
+    try {
+        const categories = ["GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS"];
+        return res.status(200).json({
+            success: true,
+            data: categories
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 const getSkillsController = async (req, res) => {
     try {
         const filter = {};
         if (req.query.category) {
-            filter.category = req.query.category;
+            const cat = req.query.category.trim();
+            // Backward compatibility: If "GDA" is requested, return both GDA BASIC and GDA ADVANCE
+            if (cat.toUpperCase() === "GDA") {
+                filter.category = { $in: ["GDA BASIC", "GDA ADVANCE"] };
+            } else {
+                filter.category = new RegExp(`^${cat}$`, "i");
+            }
         }
         if (req.query.isActive !== undefined) {
             filter.isActive = req.query.isActive === "true";
@@ -97,5 +118,6 @@ module.exports = {
     getSkillsController,
     getSkillByIdController,
     updateSkillController,
-    deleteSkillController
+    deleteSkillController,
+    getSkillCategoriesController
 };

@@ -8,7 +8,7 @@ const skillSchema = new mongoose.Schema({
     },
     category: {
         type: String,
-        enum: ["GDA", "NURSE", "OTHERS"],
+        enum: ["GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS", "GDA"],
         required: true
     },
     isActive: {

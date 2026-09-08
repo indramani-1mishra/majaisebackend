@@ -152,7 +152,7 @@ const workerSchema = new mongoose.Schema({
     }],
     applyingFor: {
         type: String,
-        enum: ["GDA", "NURSE", "OTHERS"],
+        enum: ["GDA", "GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS"],
         default: "OTHERS"
     },
     createdBy: {

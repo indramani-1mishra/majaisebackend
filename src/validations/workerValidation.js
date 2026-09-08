@@ -63,7 +63,7 @@ const createWorkerSchema = Joi.object({
     alternativeNumber: Joi.string().allow("").optional(),
     experience: Joi.number().min(0).optional(),
     skills: Joi.array().items(Joi.string()).optional(),
-    applyingFor: Joi.string().valid("GDA", "NURSE", "OTHERS").optional(),
+    applyingFor: Joi.string().valid("GDA", "GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS").optional(),
 
     // 🎯 Tracking Status
     test: Joi.boolean().optional(),
@@ -133,7 +133,7 @@ const updateWorkerSchema = Joi.object({
     alternativeNumber: Joi.string().allow("").optional(),
     experience: Joi.number().min(0).optional(),
     skills: Joi.array().items(Joi.string()).optional(),
-    applyingFor: Joi.string().valid("GDA", "NURSE", "OTHERS").optional(),
+    applyingFor: Joi.string().valid("GDA", "GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS").optional(),
     highestQualification: Joi.string().allow("").optional(),
     collegeName: Joi.string().allow("").optional(),
     registrationNumber: Joi.string().allow("").optional(),
@@ -180,7 +180,7 @@ const completeWorkerSelfRegistrationSchema = Joi.object({
     alternativeNumber: Joi.string().allow("").optional(),
     experience: Joi.number().min(0).optional(),
     skills: Joi.array().items(Joi.string()).optional(),
-    applyingFor: Joi.string().valid("GDA", "NURSE", "OTHERS").optional(),
+    applyingFor: Joi.string().valid("GDA", "GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS").optional(),
     highestQualification: Joi.string().allow("").optional(),
     collegeName: Joi.string().allow("").optional(),
     registrationNumber: Joi.string().allow("").optional(),

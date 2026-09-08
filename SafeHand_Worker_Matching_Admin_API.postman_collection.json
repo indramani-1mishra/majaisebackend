@@ -45,6 +45,11 @@
       "key": "workerId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "skillId",
+      "value": "",
+      "type": "string"
     }
   ],
   "auth": {
@@ -467,6 +472,114 @@
               "path": ["api", "workers", "match-booking"]
             },
             "description": "POST request with manual coordinate overrides, custom radius, patient specs, and capacity toggles."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Skills Management (4 Categories)",
+      "description": "APIs to fetch categories (GDA BASIC, GDA ADVANCE, NURSE, OTHERS), list skills, filter by category, and create/update skills.",
+      "item": [
+        {
+          "name": "1. Get Skill Categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/skills/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "skills", "categories"]
+            },
+            "description": "Returns the 4 available skill categories: GDA BASIC, GDA ADVANCE, NURSE, OTHERS."
+          }
+        },
+        {
+          "name": "2. Get All Skills",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/skills",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "skills"]
+            },
+            "description": "Lists all 52 skills across all 4 categories."
+          }
+        },
+        {
+          "name": "3. Get Skills by Category (e.g. GDA ADVANCE)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/skills?category=GDA ADVANCE",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "skills"],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "GDA ADVANCE"
+                }
+              ]
+            },
+            "description": "Returns all skills in GDA ADVANCE (Cannula, Blood Pressure & Sugar Checking, IV Drip Management, Injection, Ryle's Tube Care, Suction Care, Urine Bag Care)."
+          }
+        },
+        {
+          "name": "4. Get Skills by Category (e.g. GDA BASIC)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/skills?category=GDA BASIC",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "skills"],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "GDA BASIC"
+                }
+              ]
+            },
+            "description": "Returns all basic GDA skills (Patient Hygiene, Sponging, Diaper Care, Mobility Support, etc.)."
+          }
+        },
+        {
+          "name": "5. Create New Skill (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Tracheostomy Care\",\n  \"category\": \"GDA ADVANCE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/skills",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "skills"]
+            },
+            "description": "Creates a new skill under one of the 4 valid categories: GDA BASIC, GDA ADVANCE, NURSE, OTHERS."
+          }
+        },
+        {
+          "name": "6. Update Skill (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"GDA ADVANCE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/skills/{{skillId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "skills", "{{skillId}}"]
+            },
+            "description": "Updates a skill's name or category."
           }
         }
       ]
