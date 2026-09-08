@@ -224,6 +224,25 @@
             },
             "description": "Assigns the chosen worker to this booking/JobCard."
           }
+        },
+        {
+          "name": "5. Create Booking (JobCard) with Patient Skills",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientDetails\": {\n    \"name\": \"Ramesh Kumar\",\n    \"phone\": \"9876543210\",\n    \"age\": 68,\n    \"gender\": \"male\",\n    \"address\": \"Flat 302, Green Valley Apartments\",\n    \"city\": \"Noida\",\n    \"pincode\": \"201301\",\n    \"height\": 170,\n    \"weight\": 75,\n    \"preferredStaff\": \"male\"\n  },\n  \"serviceDetails\": {\n    \"service\": \"{{serviceId}}\",\n    \"plan\": \"advance\"\n  },\n  \"requestedSkills\": [\n    \"Cannula\",\n    \"Blood Pressure & Sugar Checking\"\n  ],\n  \"serviceStart\": \"2026-09-10\",\n  \"checkInTime\": \"08:00\",\n  \"checkOutTime\": \"20:00\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/job-cards",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "job-cards"]
+            },
+            "description": "Creates a new customer booking (JobCard) with patient skills selected from the booking screen. The backend automatically normalizes both 'skills' (ObjectIds) and 'requestedSkills' (names)."
+          }
         }
       ]
     },
