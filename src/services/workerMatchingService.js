@@ -8,6 +8,7 @@ const Skill = require("../modals/skillModel");
 const LocationLog = require("../modals/locationLogModel");
 const getDistance = require("../utils/getDistanse");
 const { convertAddressToCordinate } = require("../utils/convertAdresstoCordinate");
+const { normalizeBookingSkills } = require("../utils/serviceSkillsHelper");
 
 /**
  * Calculates total minutes from time string or Date in IST timezone
@@ -62,6 +63,7 @@ const findMatchedWorkersForBooking = async (options = {}) => {
             matchGender = true,
             matchHeightCapacity = false,
             matchWeightCapacity = false,
+            matchSkills = true,
             limit = 50,
             page = 1
         } = options;
@@ -86,11 +88,21 @@ const findMatchedWorkersForBooking = async (options = {}) => {
         let clientDoc = null;
         let linkedJobCardId = jobCardId || null;
 
+        let bookingSkillsRaw = [];
+        if (options.skills) {
+            bookingSkillsRaw.push(options.skills);
+        }
+        if (options.requestedSkills) {
+            bookingSkillsRaw.push(options.requestedSkills);
+        }
+
         // 1. Load JobCard Context if provided
         if (jobCardId) {
             const safeJobCardId = typeof jobCardId === 'string' ? jobCardId.trim() : jobCardId;
             const jobCard = await JobCard.findById(safeJobCardId)
                 .populate("serviceDetails.service")
+                .populate("skills", "name category")
+                .populate("patientDetails.skills", "name category")
                 .populate("userId")
                 .populate("inquiryId")
                 .lean();
@@ -134,6 +146,14 @@ const findMatchedWorkersForBooking = async (options = {}) => {
                     userLatitude = parseFloat(jobCard.inquiryId.latitude);
                     userLongitude = parseFloat(jobCard.inquiryId.longitude);
                 }
+
+                // Collect skills from jobCard if not explicitly passed in options
+                if (bookingSkillsRaw.length === 0) {
+                    if (jobCard.skills && jobCard.skills.length > 0) bookingSkillsRaw.push(...jobCard.skills);
+                    if (jobCard.requestedSkills && jobCard.requestedSkills.length > 0) bookingSkillsRaw.push(...jobCard.requestedSkills);
+                    if (jobCard.patientDetails?.skills && jobCard.patientDetails.skills.length > 0) bookingSkillsRaw.push(...jobCard.patientDetails.skills);
+                    if (jobCard.patientDetails?.requestedSkills && jobCard.patientDetails.requestedSkills.length > 0) bookingSkillsRaw.push(...jobCard.patientDetails.requestedSkills);
+                }
             }
         }
 
@@ -142,6 +162,7 @@ const findMatchedWorkersForBooking = async (options = {}) => {
             const safeEnquiryId = typeof enquiryId === 'string' ? enquiryId.trim() : enquiryId;
             const enquiry = await Enquiry.findById(safeEnquiryId)
                 .populate("service")
+                .populate("skills", "name category")
                 .populate("client")
                 .lean();
 
@@ -169,6 +190,12 @@ const findMatchedWorkersForBooking = async (options = {}) => {
                 } else if (!userLatitude && clientDoc?.latitude && clientDoc?.longitude) {
                     userLatitude = parseFloat(clientDoc.latitude);
                     userLongitude = parseFloat(clientDoc.longitude);
+                }
+
+                // Collect skills from enquiry if not explicitly passed
+                if (bookingSkillsRaw.length === 0) {
+                    if (enquiry.skills && enquiry.skills.length > 0) bookingSkillsRaw.push(...enquiry.skills);
+                    if (enquiry.requestedSkills && enquiry.requestedSkills.length > 0) bookingSkillsRaw.push(...enquiry.requestedSkills);
                 }
             }
         }
@@ -211,6 +238,8 @@ const findMatchedWorkersForBooking = async (options = {}) => {
 
                 const latestBooking = await JobCard.findOne({ $or: orCriteria })
                     .populate("serviceDetails.service")
+                    .populate("skills", "name category")
+                    .populate("patientDetails.skills", "name category")
                     .sort({ createdAt: -1 })
                     .lean();
 
@@ -239,6 +268,14 @@ const findMatchedWorkersForBooking = async (options = {}) => {
                     if (!preferredStaff && latestBooking.patientDetails?.preferredStaff) {
                         preferredStaff = latestBooking.patientDetails.preferredStaff;
                     }
+
+                    // Collect skills from latestBooking if not explicitly passed
+                    if (bookingSkillsRaw.length === 0) {
+                        if (latestBooking.skills && latestBooking.skills.length > 0) bookingSkillsRaw.push(...latestBooking.skills);
+                        if (latestBooking.requestedSkills && latestBooking.requestedSkills.length > 0) bookingSkillsRaw.push(...latestBooking.requestedSkills);
+                        if (latestBooking.patientDetails?.skills && latestBooking.patientDetails.skills.length > 0) bookingSkillsRaw.push(...latestBooking.patientDetails.skills);
+                        if (latestBooking.patientDetails?.requestedSkills && latestBooking.patientDetails.requestedSkills.length > 0) bookingSkillsRaw.push(...latestBooking.patientDetails.requestedSkills);
+                    }
                 }
             }
         }
@@ -256,6 +293,15 @@ const findMatchedWorkersForBooking = async (options = {}) => {
                 console.warn("[WorkerMatching] Geocoding fallback failed for:", fullAddr, geoErr.message);
             }
         }
+
+        // Normalize booking skills
+        const normalizedSkillsData = await normalizeBookingSkills(bookingSkillsRaw);
+        const targetSkillObjectIds = normalizedSkillsData.skills || [];
+        const targetSkillNames = normalizedSkillsData.requestedSkills || [];
+        const targetSkillIdStrs = targetSkillObjectIds.map(id => id.toString());
+        const totalReqSkills = targetSkillNames.length;
+        const isMatchSkills = matchSkills === undefined || matchSkills === null ? true : (matchSkills === true || matchSkills === 'true');
+
 
         // 5. Build MongoDB Query for Workers
         const workerQuery = {
@@ -297,25 +343,40 @@ const findMatchedWorkersForBooking = async (options = {}) => {
         const candidates = await Worker.find(workerQuery)
             .select("-refreshToken -otp -otpExpires -documents -__v")
             .populate("services", "name serviceType")
-            .populate("skills", "name")
+            .populate("skills", "name category")
             .lean();
 
         if (candidates.length === 0) {
             return {
                 bookingInfo: {
+                    jobCardId: linkedJobCardId || null,
+                    userId: clientDoc?._id?.toString() || userId || null,
+                    phone: clientDoc?.phone || phone || null,
+                    enquiryId: enquiryId || null,
                     patientName,
                     address: patientAddress,
                     city: patientCity,
                     coordinates: (userLatitude && userLongitude) ? { latitude: userLatitude, longitude: userLongitude } : null,
                     service: resolvedServiceId ? { id: resolvedServiceId, name: serviceName, type: serviceType } : null,
-                    patientSpecs: { height: patientHeight, weight: patientWeight, preferredStaff }
+                    patientSpecs: { height: patientHeight, weight: patientWeight, preferredStaff },
+                    requiredSkills: targetSkillNames,
+                    requiredSkillIds: targetSkillIdStrs
                 },
                 filtersApplied: {
                     radiusKm: radius ? parseFloat(radius) : null,
                     filterBusy: isFilterBusy,
                     matchGender: isMatchGender,
                     matchHeightCapacity: isMatchHeight,
-                    matchWeightCapacity: isMatchWeight
+                    matchWeightCapacity: isMatchWeight,
+                    matchSkills: isMatchSkills,
+                    requiredSkillsCount: totalReqSkills,
+                    is12HourShift: is12Hour
+                },
+                pagination: {
+                    total: 0,
+                    page: parseInt(page, 10) || 1,
+                    limit: parseInt(limit, 10) || 50,
+                    pages: 1
                 },
                 totalMatched: 0,
                 workers: []
@@ -363,6 +424,39 @@ const findMatchedWorkersForBooking = async (options = {}) => {
             const workerIdStr = worker._id.toString();
             const logEntry = logMap.get(workerIdStr);
 
+            // Skill matching evaluation
+            const workerSkillIds = (worker.skills || []).map(s => (s && s._id ? s._id.toString() : s ? s.toString() : "")).filter(Boolean);
+            const workerSkillNames = (worker.skills || []).map(s => (s && s.name ? s.name : "").toLowerCase().trim()).filter(Boolean);
+            const workerSkillIdSet = new Set(workerSkillIds);
+            const workerSkillNameSet = new Set(workerSkillNames);
+
+            const matchedSkills = [];
+            const missingSkills = [];
+
+            for (let i = 0; i < targetSkillNames.length; i++) {
+                const reqName = targetSkillNames[i];
+                const reqId = targetSkillIdStrs[i] || null;
+
+                const isMatched = (reqId && workerSkillIdSet.has(reqId)) ||
+                                  (reqName && workerSkillNameSet.has(reqName.toLowerCase().trim()));
+
+                if (isMatched) {
+                    matchedSkills.push(reqName);
+                } else {
+                    missingSkills.push(reqName);
+                }
+            }
+
+            const totalMatchedSkills = matchedSkills.length;
+            const isFullSkillMatch = totalReqSkills === 0 || (missingSkills.length === 0 && totalMatchedSkills === totalReqSkills);
+            const skillMatchScore = totalReqSkills > 0 ? Math.round((totalMatchedSkills / totalReqSkills) * 100) : 100;
+
+            // Extra filter check: when matchSkills is enabled and skills were selected in booking,
+            // worker must have ALL requested skills (full match)!
+            if (isMatchSkills && totalReqSkills > 0 && !isFullSkillMatch) {
+                continue; // Exclude worker who does not have full match of all required skills
+            }
+
             let wLat = null;
             let wLng = null;
             let locSource = "profile";
@@ -407,6 +501,13 @@ const findMatchedWorkersForBooking = async (options = {}) => {
             if (genderMatch === true) badges.push("Gender Match");
             if (heightMatch === true) badges.push("Height Capacity OK");
             if (weightMatch === true) badges.push("Weight Capacity OK");
+            if (totalReqSkills > 0) {
+                if (isFullSkillMatch) {
+                    badges.push("All Skills Matched (100%)");
+                } else {
+                    badges.push(`${totalMatchedSkills}/${totalReqSkills} Skills Matched`);
+                }
+            }
             if (!worker.isBusy) badges.push("Available Now");
 
             processedWorkers.push({
@@ -422,6 +523,14 @@ const findMatchedWorkersForBooking = async (options = {}) => {
                 applyingFor: worker.applyingFor,
                 services: worker.services || [],
                 skills: worker.skills || [],
+                skillsMatched: {
+                    isFullMatch: isFullSkillMatch,
+                    matchScore: skillMatchScore,
+                    matchedCount: totalMatchedSkills,
+                    requiredCount: totalReqSkills,
+                    matchedSkills,
+                    missingSkills
+                },
                 isBusy: worker.isBusy || false,
                 isOnline: worker.isOnline || false,
                 distance: distanceKm !== null ? {
@@ -450,10 +559,18 @@ const findMatchedWorkersForBooking = async (options = {}) => {
         // 9. Sort: Closest distance first, workers with known distance prioritized
         processedWorkers.sort((a, b) => {
             if (a.distance && b.distance) {
-                return a.distance.km - b.distance.km;
+                if (a.distance.km !== b.distance.km) {
+                    return a.distance.km - b.distance.km;
+                }
+            } else if (a.distance && !b.distance) {
+                return -1;
+            } else if (!a.distance && b.distance) {
+                return 1;
             }
-            if (a.distance && !b.distance) return -1;
-            if (!a.distance && b.distance) return 1;
+            // Secondary sort: workers with higher skill match score first
+            if ((b.skillsMatched?.matchScore || 0) !== (a.skillsMatched?.matchScore || 0)) {
+                return (b.skillsMatched?.matchScore || 0) - (a.skillsMatched?.matchScore || 0);
+            }
             return 0;
         });
 
@@ -477,7 +594,9 @@ const findMatchedWorkersForBooking = async (options = {}) => {
                     height: patientHeight,
                     weight: patientWeight,
                     preferredStaff
-                }
+                },
+                requiredSkills: targetSkillNames,
+                requiredSkillIds: targetSkillIdStrs
             },
             filtersApplied: {
                 radiusKm,
@@ -485,6 +604,8 @@ const findMatchedWorkersForBooking = async (options = {}) => {
                 matchGender: isMatchGender,
                 matchHeightCapacity: isMatchHeight,
                 matchWeightCapacity: isMatchWeight,
+                matchSkills: isMatchSkills,
+                requiredSkillsCount: totalReqSkills,
                 is12HourShift: is12Hour
             },
             pagination: {

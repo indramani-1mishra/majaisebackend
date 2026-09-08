@@ -116,30 +116,59 @@ const normalizeBookingSkills = async (rawSkillsInput) => {
     }
 
     let inputArr = [];
-    if (Array.isArray(rawSkillsInput)) {
-        inputArr = rawSkillsInput;
-    } else if (typeof rawSkillsInput === "string") {
-        try {
-            const parsed = JSON.parse(rawSkillsInput);
-            inputArr = Array.isArray(parsed) ? parsed : [rawSkillsInput];
-        } catch (e) {
-            inputArr = rawSkillsInput.split(",").map(s => s.trim()).filter(Boolean);
+    const pushItem = (val) => {
+        if (val === null || val === undefined) return;
+        if (typeof val === "string") {
+            const trimmed = val.trim();
+            if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                try {
+                    const parsed = JSON.parse(trimmed);
+                    if (Array.isArray(parsed)) {
+                        parsed.forEach(pushItem);
+                        return;
+                    }
+                } catch (e) {}
+            }
+            if (trimmed.includes(",")) {
+                trimmed.split(",").map(s => s.trim()).filter(Boolean).forEach(s => inputArr.push(s));
+                return;
+            }
+            if (trimmed) inputArr.push(trimmed);
+        } else if (Array.isArray(val)) {
+            val.forEach(pushItem);
+        } else {
+            inputArr.push(val);
         }
-    } else {
-        inputArr = [rawSkillsInput];
-    }
+    };
+    pushItem(rawSkillsInput);
 
     const objectIds = [];
     const names = [];
 
     for (const item of inputArr) {
         if (!item) continue;
-        const val = typeof item === "object" && item._id ? item._id.toString() : (typeof item === "object" && item.name ? item.name : item.toString().trim());
+        let val = "";
+        let itemName = "";
+        if (typeof item === "object") {
+            if (item._id) val = item._id.toString();
+            if (item.name) itemName = item.name.toString().trim();
+            if (!val && itemName) val = itemName;
+        } else {
+            val = item.toString().trim();
+        }
 
         if (mongoose.isValidObjectId(val)) {
-            objectIds.push(new mongoose.Types.ObjectId(val));
-        } else {
-            names.push(val);
+            const objId = new mongoose.Types.ObjectId(val);
+            if (!objectIds.some(id => id.equals(objId))) {
+                objectIds.push(objId);
+            }
+        } else if (val) {
+            if (!names.some(n => n.toLowerCase().trim() === val.toLowerCase().trim())) {
+                names.push(val);
+            }
+        }
+        if (itemName && !names.some(n => n.toLowerCase().trim() === itemName.toLowerCase().trim())) {
+            names.push(itemName);
         }
     }
 
@@ -147,18 +176,26 @@ const normalizeBookingSkills = async (rawSkillsInput) => {
     if (objectIds.length > 0) {
         const foundByIds = await Skill.find({ _id: { $in: objectIds } }).select("_id name").lean();
         foundByIds.forEach(s => {
-            if (!names.includes(s.name)) {
+            if (!names.some(n => n.toLowerCase().trim() === s.name.toLowerCase().trim())) {
                 names.push(s.name);
             }
         });
     }
 
-    // Resolve missing ObjectIds from names
+    // Resolve missing ObjectIds from names (case-insensitive)
     if (names.length > 0) {
-        const foundByNames = await Skill.find({ name: { $in: names } }).select("_id name").lean();
+        const nameRegexes = names.map(n => new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, "i"));
+        const foundByNames = await Skill.find({ name: { $in: nameRegexes } }).select("_id name").lean();
         foundByNames.forEach(s => {
             if (!objectIds.some(id => id.equals(s._id))) {
                 objectIds.push(s._id);
+            }
+            // Canonicalize name
+            const matchIdx = names.findIndex(n => n.toLowerCase().trim() === s.name.toLowerCase().trim());
+            if (matchIdx !== -1) {
+                names[matchIdx] = s.name;
+            } else {
+                names.push(s.name);
             }
         });
     }

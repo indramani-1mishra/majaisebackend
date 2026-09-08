@@ -473,6 +473,87 @@
             },
             "description": "POST request with manual coordinate overrides, custom radius, patient specs, and capacity toggles."
           }
+        },
+        {
+          "name": "9. Match by JobCard ID + Full Skill Matching (matchSkills=true)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-booking?jobCardId={{jobCardId}}&radius=10&filterBusy=true&matchSkills=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-booking"],
+              "query": [
+                {
+                  "key": "jobCardId",
+                  "value": "{{jobCardId}}",
+                  "description": "JobCard ID with patient skills selected"
+                },
+                {
+                  "key": "radius",
+                  "value": "10"
+                },
+                {
+                  "key": "filterBusy",
+                  "value": "true"
+                },
+                {
+                  "key": "matchSkills",
+                  "value": "true",
+                  "description": "EXTRA FILTER: When true, only workers who possess ALL skills selected during booking are returned (100% full match)"
+                }
+              ]
+            },
+            "description": "Matches candidate workers for a customer JobCard and guarantees full match for ALL skills selected during booking."
+          }
+        },
+        {
+          "name": "10. Match by Required Skills (Direct Filter Override)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-booking?requestedSkills=Cannula,Blood Pressure %26 Sugar Checking&matchSkills=true&filterBusy=false",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-booking"],
+              "query": [
+                {
+                  "key": "requestedSkills",
+                  "value": "Cannula,Blood Pressure & Sugar Checking",
+                  "description": "Comma-separated list of required skills (or skill IDs via 'skills' param)"
+                },
+                {
+                  "key": "matchSkills",
+                  "value": "true",
+                  "description": "Enforces 100% full match of all listed skills"
+                },
+                {
+                  "key": "filterBusy",
+                  "value": "false"
+                }
+              ]
+            },
+            "description": "Finds all workers possessing all specified skills (full skill match)."
+          }
+        },
+        {
+          "name": "11. Custom Match via POST (with Skills Array & matchSkills Toggle)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jobCardId\": \"{{jobCardId}}\",\n  \"requestedSkills\": [\n    \"Cannula\",\n    \"Blood Pressure & Sugar Checking\"\n  ],\n  \"matchSkills\": true,\n  \"filterBusy\": true,\n  \"matchGender\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-booking",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-booking"]
+            },
+            "description": "POST endpoint allowing custom skills array specification and full matching toggle."
+          }
         }
       ]
     },
