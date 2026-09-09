@@ -20,7 +20,15 @@ const CartSchema = new mongoose.Schema({
             city: {
                 type: String,
                 required: true
-            }
+            },
+            requestedSkills: {
+                type: [String],
+                default: []
+            },
+            skills: [{
+                type: mongoose.Schema.Types.ObjectId,
+                ref: "Skill"
+            }]
         }
     ],
     equipments: [

@@ -8,6 +8,26 @@ const Attendance = require("../modals/attendanceModel");
 const JobCard = require("../modals/jobcartModel");
 const getdate = require("../utils/getCurrentDate");
 const jobcartRepository = require("../repository/jobcartRepository");
+const { convertAddressToCordinate } = require("../utils/convertAdresstoCordinate");
+
+// Auto-generate coordinates from worker address
+const autoGeocodeAddress = async (parts) => {
+    try {
+        const cleanParts = parts.filter(p => p && typeof p === "string" && p.trim() !== "");
+        if (cleanParts.length === 0) return null;
+        const completeAddress = cleanParts.join(", ");
+        const coords = await convertAddressToCordinate(completeAddress);
+        if (coords && coords.latitude && coords.longitude) {
+            return {
+                latitude: String(coords.latitude),
+                longitude: String(coords.longitude)
+            };
+        }
+    } catch (err) {
+        console.error("[Worker Geocoding Error]:", err.message);
+    }
+    return null;
+};
 
 
 
@@ -39,6 +59,21 @@ const createWorker = async (data) => {
         throw new AppError("Worker already exists with this phone", 409);
     }
 
+    // Auto-generate latitude and longitude from address
+    if (value.address || value.city || value.pincode || value.state) {
+        const coords = await autoGeocodeAddress([
+            value.address,
+            value.landmark,
+            value.city,
+            value.state,
+            value.pincode
+        ]);
+        if (coords) {
+            value.latitude = coords.latitude;
+            value.longitude = coords.longitude;
+        }
+    }
+
     const worker = await workerRepository.createWorker(value);
     return worker;
 };
@@ -59,6 +94,32 @@ const updateWorker = async (id, data) => {
 
     if (value.email === "") {
         value.email = null;
+    }
+
+    // Auto-generate latitude and longitude if address fields are updated
+    if (value.address !== undefined || value.city !== undefined || value.pincode !== undefined || value.state !== undefined || value.landmark !== undefined) {
+        try {
+            const existingWorker = await workerRepository.findWorkerById(id);
+            const activeAddress = value.address !== undefined ? value.address : existingWorker?.address;
+            const activeLandmark = value.landmark !== undefined ? value.landmark : existingWorker?.landmark;
+            const activeCity = value.city !== undefined ? value.city : existingWorker?.city;
+            const activeState = value.state !== undefined ? value.state : existingWorker?.state;
+            const activePincode = value.pincode !== undefined ? value.pincode : existingWorker?.pincode;
+
+            const coords = await autoGeocodeAddress([
+                activeAddress,
+                activeLandmark,
+                activeCity,
+                activeState,
+                activePincode
+            ]);
+            if (coords) {
+                value.latitude = coords.latitude;
+                value.longitude = coords.longitude;
+            }
+        } catch (geoErr) {
+            console.error("Geocoding failed during updateWorker:", geoErr.message);
+        }
     }
 
     const worker = await workerRepository.updateWorker(id, value);
@@ -298,6 +359,21 @@ const completeWorkerSelfRegistration = async (id, data) => {
     // Strip out any attempts to self-approve or self-verify
     delete value.fullWorkerApproved;
     delete value.vcallVerification;
+
+    // Auto-generate latitude and longitude from address on worker self-registration
+    if (value.address || value.city || value.pincode || value.state) {
+        const coords = await autoGeocodeAddress([
+            value.address,
+            value.landmark,
+            value.city,
+            value.state,
+            value.pincode
+        ]);
+        if (coords) {
+            value.latitude = coords.latitude;
+            value.longitude = coords.longitude;
+        }
+    }
 
     // Automatically link Physiotherapy skill for Physiotherapists
     if (value.highestQualification && value.highestQualification.length > 0) {

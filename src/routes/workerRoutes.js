@@ -39,6 +39,10 @@ router.put(
 // (If you want staff or frontend to see this without admin login, you can remove isAdmin or authMiddleware)
 router.get("/getall", authMiddleware, isPermission("worker", "view"), workerController.getAllWorkersController);
 
+// Match/Filter Workers for Booking (location radius, busy status, service, gender, height/weight capacity)
+router.get("/match-booking", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForBookingController);
+router.post("/match-booking", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForBookingController);
+
 // Get Worker by ID - Admin/Worker authorized
 router.get("/get/:id", allowAnyAuth, workerController.getWorkerByIdController);
 

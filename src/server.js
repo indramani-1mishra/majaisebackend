@@ -168,13 +168,24 @@ server.listen(CURRENT_PORT, async () => {
     console.log(`${NODE_ENV} Server is running on port ${CURRENT_PORT}`);
     await connectToDatabase();
 
+    // Auto-migrate skills to GDA BASIC / GDA ADVANCE if any legacy GDA skills exist
+    try {
+        const migrateSkills = require('./utils/migrateSkills');
+        await migrateSkills();
+    } catch (migErr) {
+        console.error("Skill migration warning:", migErr.message);
+    }
+
     // Start background jobs
     startPaymentReminderCron();
     // startCheckInReminderCron();
+<<<<<<< HEAD
     const { triggerpopupOpen } = require('./utils/triggerpopupOpen');
     triggerpopupOpen()
 
 
+=======
+>>>>>>> d0a614d648637c5e597c6a976086e6f3a148ec13
 });
 // Trigger nodemon reload
 

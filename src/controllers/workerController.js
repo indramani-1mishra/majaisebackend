@@ -1,4 +1,5 @@
 const workerService = require("../services/workerService");
+const workerMatchingService = require("../services/workerMatchingService");
 const cleanArray = (arr) => {
     if (typeof arr === "string") {
         if (arr.trim() === "") return [];
@@ -610,16 +611,23 @@ const getWorkersPendingApprovalController = async (req, res) => {
     }
 };
 
+<<<<<<< HEAD
 const { matchWorkers } = require("../services/workerMatchingService");
 
 const matchBookingWorkersController = async (req, res) => {
     try {
         // Merge query parameters and body data (supports both GET and POST)
         const filterParams = {
+=======
+const matchWorkersForBookingController = async (req, res) => {
+    try {
+        const queryOptions = {
+>>>>>>> d0a614d648637c5e597c6a976086e6f3a148ec13
             ...req.query,
             ...(req.body || {})
         };
 
+<<<<<<< HEAD
         const matchedWorkers = await matchWorkers(filterParams);
 
         return res.status(200).json({
@@ -632,6 +640,20 @@ const matchBookingWorkersController = async (req, res) => {
         return res.status(400).json({
             success: false,
             message: error.message
+=======
+        const result = await workerMatchingService.findMatchedWorkersForBooking(queryOptions);
+
+        return res.status(200).json({
+            success: true,
+            message: "Workers matched and filtered successfully",
+            data: result
+        });
+    } catch (error) {
+        console.error("Error in matchWorkersForBookingController:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to match workers for booking"
+>>>>>>> d0a614d648637c5e597c6a976086e6f3a148ec13
         });
     }
 };
@@ -655,5 +677,9 @@ module.exports = {
     uploadDocumentsController,
     adminApproveWorkerController,
     getWorkersPendingApprovalController,
+<<<<<<< HEAD
     matchBookingWorkersController
+=======
+    matchWorkersForBookingController
+>>>>>>> d0a614d648637c5e597c6a976086e6f3a148ec13
 };

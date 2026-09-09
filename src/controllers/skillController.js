@@ -17,11 +17,32 @@ const createSkillController = async (req, res) => {
     }
 };
 
+const getSkillCategoriesController = async (req, res) => {
+    try {
+        const categories = ["GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS"];
+        return res.status(200).json({
+            success: true,
+            data: categories
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 const getSkillsController = async (req, res) => {
     try {
         const filter = {};
         if (req.query.category) {
-            filter.category = req.query.category;
+            const cat = req.query.category.trim();
+            // Backward compatibility: If "GDA" is requested, return both GDA BASIC and GDA ADVANCE
+            if (cat.toUpperCase() === "GDA") {
+                filter.category = { $in: ["GDA BASIC", "GDA ADVANCE"] };
+            } else {
+                filter.category = new RegExp(`^${cat}$`, "i");
+            }
         }
         if (req.query.isActive !== undefined) {
             filter.isActive = req.query.isActive === "true";
@@ -92,6 +113,7 @@ const deleteSkillController = async (req, res) => {
     }
 };
 
+<<<<<<< HEAD
 const getSkillCategoriesController = async (req, res) => {
     try {
         const categories = ["GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS"];
@@ -101,6 +123,29 @@ const getSkillCategoriesController = async (req, res) => {
         });
     } catch (error) {
         return res.status(500).json({
+=======
+const getSkillsForServiceController = async (req, res) => {
+    try {
+        const { getSkillsForService } = require("../utils/serviceSkillsHelper");
+        const serviceId = req.params.serviceId || req.params.id || req.query.serviceId;
+        const plan = req.query.plan;
+
+        if (!serviceId) {
+            return res.status(400).json({
+                success: false,
+                message: "serviceId is required as a route parameter or query parameter"
+            });
+        }
+
+        const data = await getSkillsForService(serviceId, plan);
+        return res.status(200).json({
+            success: true,
+            data
+        });
+    } catch (error) {
+        const statusCode = error.message === "Service not found" ? 404 : 500;
+        return res.status(statusCode).json({
+>>>>>>> d0a614d648637c5e597c6a976086e6f3a148ec13
             success: false,
             message: error.message
         });
@@ -113,5 +158,7 @@ module.exports = {
     getSkillCategoriesController,
     getSkillByIdController,
     updateSkillController,
-    deleteSkillController
+    deleteSkillController,
+    getSkillCategoriesController,
+    getSkillsForServiceController
 };

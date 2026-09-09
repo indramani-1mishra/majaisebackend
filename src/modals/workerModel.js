@@ -47,7 +47,38 @@ const workerSchema = new mongoose.Schema({
     },
 
     city: {
-        type: String
+        type: String,
+        default: ""
+    },
+
+    address: {
+        type: String,
+        default: ""
+    },
+
+    pincode: {
+        type: String,
+        default: ""
+    },
+
+    landmark: {
+        type: String,
+        default: ""
+    },
+
+    state: {
+        type: String,
+        default: ""
+    },
+
+    latitude: {
+        type: String,
+        default: ""
+    },
+
+    longitude: {
+        type: String,
+        default: ""
     },
 
     services: [{
@@ -121,7 +152,7 @@ const workerSchema = new mongoose.Schema({
     }],
     applyingFor: {
         type: String,
-        enum: ["GDA", "NURSE", "OTHERS"],
+        enum: ["GDA", "GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS"],
         default: "OTHERS"
     },
     createdBy: {

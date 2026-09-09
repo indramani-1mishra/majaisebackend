@@ -90,12 +90,44 @@ const getServiceByIdController = async (req, res) => {
     try {
         const { id } = req.params;
         const service = await serviceService.getServiceByIdService(id);
+        const serviceObj = service.toObject ? service.toObject() : { ...service };
+
+        // Attach dynamic skills for booking according to service category/plan
+        try {
+            const { getSkillsForService } = require("../utils/serviceSkillsHelper");
+            const skillsConfig = await getSkillsForService(id, req.query.plan);
+            serviceObj.showSkills = skillsConfig.showSkills;
+            serviceObj.skillCategory = skillsConfig.skillCategory;
+            serviceObj.availableSkills = skillsConfig.skills;
+        } catch (skillsErr) {
+            console.warn("[getServiceByIdController] Failed to attach skills:", skillsErr.message);
+        }
+
         return res.status(200).json({
             success: true,
-            data: service
+            data: serviceObj
         });
     } catch (error) {
         return res.status(404).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+const getServiceSkillsController = async (req, res) => {
+    try {
+        const { getSkillsForService } = require("../utils/serviceSkillsHelper");
+        const serviceId = req.params.id || req.params.serviceId;
+        const plan = req.query.plan;
+        const skillsData = await getSkillsForService(serviceId, plan);
+        return res.status(200).json({
+            success: true,
+            data: skillsData
+        });
+    } catch (error) {
+        const statusCode = error.message === "Service not found" ? 404 : 500;
+        return res.status(statusCode).json({
             success: false,
             message: error.message
         });

@@ -52,8 +52,9 @@ const AdminLogin = async (req, res) => {
 
             return res.status(200).json({
                 success: true,
-                message: "Admin logged in successfully"
-
+                message: "Admin logged in successfully",
+                token: accessToken,
+                refreshToken: refreshToken
             });
         }
 
