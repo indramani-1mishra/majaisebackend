@@ -18,6 +18,10 @@ router.post(
 router.get("/getbyphone/:phone", allowAnyAuth, workerController.getWorkerByPhoneController);
 router.get("/getbyemail/:email", allowAnyAuth, workerController.getWorkerByEmailController);
 
+// Worker Matchmaking Engine (GET & POST)
+router.get("/match-booking", allowAnyAuth, workerController.matchBookingWorkersController);
+router.post("/match-booking", allowAnyAuth, workerController.matchBookingWorkersController);
+
 
 // Update Worker - Admin only
 router.put(

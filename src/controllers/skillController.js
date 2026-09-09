@@ -92,9 +92,25 @@ const deleteSkillController = async (req, res) => {
     }
 };
 
+const getSkillCategoriesController = async (req, res) => {
+    try {
+        const categories = ["GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS"];
+        return res.status(200).json({
+            success: true,
+            data: categories
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     createSkillController,
     getSkillsController,
+    getSkillCategoriesController,
     getSkillByIdController,
     updateSkillController,
     deleteSkillController

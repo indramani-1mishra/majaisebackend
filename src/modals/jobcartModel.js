@@ -57,6 +57,10 @@ const jobCardSchema = new mongoose.Schema({
     prefreredReligion: String,
     preferredShift: String,
     requestedSkills: [String],
+    skills: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Skill"
+    }],
     instruction: String,
     patientDescription: String,
 

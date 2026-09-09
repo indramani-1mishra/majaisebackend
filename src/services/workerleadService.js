@@ -60,25 +60,119 @@ const verifyOtp = async (phone, otp) => {
 };
 
 const createLead = async (leadData) => {
-    const updatedLead = await workerleadRepo.updateLeadByPhone(leadData.phone, leadData);
-    return updatedLead;
+    if (!leadData.phone) {
+        throw new Error("Phone number is required");
+    }
+
+    const isleadExist = await workerleadRepo.getLeadByPhone(leadData.phone);
+    if (!isleadExist) {
+        throw new Error("No application record found for this number. Please verify your phone number via OTP first.");
+    }
+
+    if (!isleadExist.phoneVerified) {
+        throw new Error("Phone number is not verified. Please verify your phone number via OTP first.");
+    }
+
+    return await workerleadRepo.updateLeadByPhone(leadData.phone, leadData);
 };
 
-const getAllLeads = async (search, page = 1, limit = 10, status, assignedHr) => {
-    return await workerleadRepo.getAllLeads(search, page, limit, status, assignedHr);
+const getAllLeads = async (search, page = 1, limit = 10, status, callStatus, assignedHr) => {
+    return await workerleadRepo.getAllLeads(search, page, limit, status, callStatus, assignedHr);
 };
 
 const getLeadById = async (id) => {
     return await workerleadRepo.getLeadById(id);
 };
 
+const { sendWorkerAppLinkWhatsapp } = require('../utils/sendWorkerAppLinkWhatsapp');
+
 const updateLead = async (id, leadData) => {
+    const isleadExist = await workerleadRepo.getLeadById(id);
+    if (!isleadExist) {
+        throw new Error("No record found for this ID");
+    }
+
+    const updatedLead = await workerleadRepo.updateLead(id, leadData);
+
+    // If status updated to READY_TO_WORK, send WhatsApp app link
+    if (leadData.status === "READY_TO_WORK" && isleadExist.status !== "READY_TO_WORK") {
+        const targetPhone = updatedLead?.phone || isleadExist.phone;
+        const targetName = updatedLead?.name || isleadExist.name || "Partner";
+        const appLink = updatedLead?.applink || isleadExist.applink || "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner";
+
+        if (targetPhone) {
+            sendWorkerAppLinkWhatsapp(targetPhone, targetName, appLink).catch((err) => {
+                console.error("[WhatsApp] Error sending app link on updateLead:", err.message);
+            });
+        }
+    }
+
+    return updatedLead;
+};
+
+const updateWorkerStatus = async (id, data = {}) => {
+    if (!id) {
+        throw new Error("Lead ID is required");
+    }
 
     const isleadExist = await workerleadRepo.getLeadById(id);
     if (!isleadExist) {
         throw new Error("No record found for this ID");
     }
-    return await workerleadRepo.updateLead(id, leadData);
+
+    const updatePayload = {};
+
+    // Validate and set Lead Status
+    if (data.status) {
+        const validStatuses = ["APPLIED", "IN_PROGRESS", "READY_TO_WORK", "NOT_RELEVANT"];
+        if (!validStatuses.includes(data.status)) {
+            throw new Error(`Invalid lead status: ${data.status}. Must be one of: ${validStatuses.join(", ")}`);
+        }
+        updatePayload.status = data.status;
+    }
+
+    // Validate and set Call Status
+    if (data.callStatus) {
+        const validCallStatuses = ["PENDING", "NOT_CONNECT", "NOT_ANSWER", "CONNECT", "SCHEDULED"];
+        if (!validCallStatuses.includes(data.callStatus)) {
+            throw new Error(`Invalid call status: ${data.callStatus}. Must be one of: ${validCallStatuses.join(", ")}`);
+        }
+        updatePayload.callStatus = data.callStatus;
+    }
+
+    if (data.remark !== undefined) {
+        updatePayload.remark = data.remark;
+    }
+
+    if (data.assignedHr) {
+        updatePayload.assignedHr = data.assignedHr;
+    }
+
+    if (data.applink) {
+        updatePayload.applink = data.applink;
+    }
+
+    if (data.scheduledCallDateAndTime) {
+        updatePayload.scheduledCallDateAndTime = new Date(data.scheduledCallDateAndTime);
+    }
+
+    const updatedLead = await workerleadRepo.updateLead(id, updatePayload);
+
+    // If status is READY_TO_WORK, send app link to worker's WhatsApp
+    if (updatePayload.status === "READY_TO_WORK") {
+        const targetPhone = updatedLead?.phone || isleadExist.phone;
+        const targetName = updatedLead?.name || isleadExist.name || "Partner";
+        const appLink = updatePayload.applink || updatedLead?.applink || isleadExist.applink || "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner";
+
+        if (targetPhone) {
+            console.log(`[WhatsApp] Triggering Ready-To-Work app link for ${targetName} (${targetPhone}) with link: ${appLink}`);
+            sendWorkerAppLinkWhatsapp(targetPhone, targetName, appLink).catch((err) => {
+                console.error("[WhatsApp] Error sending Ready-to-Work app link:", err.message);
+            });
+        }
+    }
+
+    return updatedLead;
 };
 
 const deleteLead = async (id) => {
@@ -93,7 +187,7 @@ const findScheduledLeads = async () => {
     return await workerleadRepo.findScheduledLeads();
 };
 
-const schedulecall = async (id, scheduletime, assignedHr) => {
+const schedulecall = async (id, scheduletime, assignedHr, remark) => {
     if (!id) {
         throw new Error("Lead ID is required");
     }
@@ -104,9 +198,6 @@ const schedulecall = async (id, scheduletime, assignedHr) => {
     if (!isleadExist) {
         throw new Error("No record found for this ID");
     }
-    if (isleadExist.callStatus === "SCHEDULED") {
-        throw new Error("This lead is already scheduled");
-    }
 
     const updatePayload = {
         scheduledCallDateAndTime: new Date(scheduletime),
@@ -115,6 +206,9 @@ const schedulecall = async (id, scheduletime, assignedHr) => {
 
     if (assignedHr) {
         updatePayload.assignedHr = assignedHr;
+    }
+    if (remark) {
+        updatePayload.remark = remark;
     }
 
     const updateLead = await workerleadRepo.updateLead(id, updatePayload);
@@ -144,6 +238,10 @@ const schedulecall = async (id, scheduletime, assignedHr) => {
     }
 };
 
+const findworkerwithStutusCallSchedule = async () => {
+    return await workerleadRepo.findScheduledLeads();
+};
+
 module.exports = {
     sendOtp,
     verifyOtp,
@@ -151,6 +249,7 @@ module.exports = {
     getAllLeads,
     getLeadById,
     updateLead,
+    updateWorkerStatus,
     deleteLead,
     findScheduledLeads,
     schedulecall

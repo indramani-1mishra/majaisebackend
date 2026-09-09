@@ -121,6 +121,9 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/permissions', adminPermissionRoutes);
 app.use('/api/client-refunds', clientRefundRoutes);
 app.use('/api/worker-leads', workerleadRoutes);
+app.use('/api/worker-lead', workerleadRoutes);
+app.use('/api/workerleads', workerleadRoutes);
+app.use('/api/workerlead', workerleadRoutes);
 
 
 
@@ -168,6 +171,8 @@ server.listen(CURRENT_PORT, async () => {
     // Start background jobs
     startPaymentReminderCron();
     // startCheckInReminderCron();
+    const { triggerpopupOpen } = require('./utils/triggerpopupOpen');
+    triggerpopupOpen()
 
 
 });

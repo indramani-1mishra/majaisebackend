@@ -110,7 +110,7 @@
           },
           "applink": {
             "type": "string",
-            "example": "https://www.safahandlifecare.com"
+            "example": "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner"
           },
           "createdAt": {
             "type": "string",
@@ -791,6 +791,279 @@
                     "error": {
                       "type": "string",
                       "example": "This lead is already scheduled"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worker-leads/status/{id}": {
+      "patch": {
+        "summary": "Update worker lead status (Admin)",
+        "tags": [
+          "Worker Leads - Admin"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "description": "Updates the worker lead status. If status is set to 'READY_TO_WORK', an automated WhatsApp message with the partner app download link is sent to the candidate.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Worker Lead MongoDB ObjectId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "APPLIED",
+                      "IN_PROGRESS",
+                      "READY_TO_WORK",
+                      "NOT_RELEVANT"
+                    ],
+                    "example": "READY_TO_WORK"
+                  },
+                  "callStatus": {
+                    "type": "string",
+                    "enum": [
+                      "PENDING",
+                      "NOT_CONNECT",
+                      "NOT_ANSWER",
+                      "CONNECT",
+                      "SCHEDULED"
+                    ],
+                    "example": "CONNECT"
+                  },
+                  "remark": {
+                    "type": "string",
+                    "example": "Interview cleared, documents verified."
+                  },
+                  "assignedHr": {
+                    "type": "string",
+                    "description": "Admin ObjectId handling this update"
+                  },
+                  "applink": {
+                    "type": "string",
+                    "example": "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status updated successfully (WhatsApp triggered if READY_TO_WORK)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Worker lead status updated successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/WorkerLead"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid status or error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": false
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Invalid lead status: UNKNOWN. Must be one of: APPLIED, IN_PROGRESS, READY_TO_WORK, NOT_RELEVANT"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update worker lead status (Admin)",
+        "tags": [
+          "Worker Leads - Admin"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "description": "Alias for PATCH /api/worker-leads/status/{id}",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "APPLIED",
+                      "IN_PROGRESS",
+                      "READY_TO_WORK",
+                      "NOT_RELEVANT"
+                    ]
+                  },
+                  "callStatus": {
+                    "type": "string",
+                    "enum": [
+                      "PENDING",
+                      "NOT_CONNECT",
+                      "NOT_ANSWER",
+                      "CONNECT",
+                      "SCHEDULED"
+                    ]
+                  },
+                  "remark": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Worker lead status updated successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/WorkerLead"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worker-leads/call-status/{id}": {
+      "patch": {
+        "summary": "Update worker lead call status (Admin)",
+        "tags": [
+          "Worker Leads - Admin"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "description": "Updates the worker lead callStatus (PENDING, NOT_CONNECT, NOT_ANSWER, CONNECT, SCHEDULED).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Worker Lead MongoDB ObjectId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "callStatus": {
+                    "type": "string",
+                    "enum": [
+                      "PENDING",
+                      "NOT_CONNECT",
+                      "NOT_ANSWER",
+                      "CONNECT",
+                      "SCHEDULED"
+                    ],
+                    "example": "CONNECT"
+                  },
+                  "remark": {
+                    "type": "string",
+                    "example": "Candidate answered, interested in working."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Call status updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Worker lead status updated successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/WorkerLead"
                     }
                   }
                 }

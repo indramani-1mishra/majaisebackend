@@ -18,8 +18,24 @@ router.get("/get/:id", authMiddleware, workerleadController.getLeadById);
 router.get("/:id", authMiddleware, workerleadController.getLeadById);
 
 router.put("/schedule/:id", workerleadController.scheduleCall);
-router.put("/update/:id", authMiddleware, workerleadController.updateLead);
-router.put("/:id", authMiddleware, workerleadController.updateLead);
+
+// Status update routes (both /status/:id and /:id/status, supporting PATCH and PUT)
+router.patch("/status/:id", workerleadController.updateWorkerStatus);
+router.put("/status/:id", workerleadController.updateWorkerStatus);
+router.patch("/:id/status", workerleadController.updateWorkerStatus);
+router.put("/:id/status", workerleadController.updateWorkerStatus);
+
+// Call status update routes
+router.patch("/call-status/:id", workerleadController.updateWorkerStatus);
+router.put("/call-status/:id", workerleadController.updateWorkerStatus);
+router.patch("/:id/call-status", workerleadController.updateWorkerStatus);
+router.put("/:id/call-status", workerleadController.updateWorkerStatus);
+
+// General update routes
+router.put("/update/:id", workerleadController.updateLead);
+router.patch("/update/:id", workerleadController.updateLead);
+router.put("/:id", workerleadController.updateLead);
+router.patch("/:id", workerleadController.updateLead);
 
 router.delete("/delete/:id", authMiddleware, workerleadController.deleteLead);
 router.delete("/:id", authMiddleware, workerleadController.deleteLead);

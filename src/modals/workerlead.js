@@ -105,7 +105,7 @@ const workerLeadSchema = new mongoose.Schema(
         },
         applink: {
             type: String,
-            default: "https://www.safahandlifecare.com",
+            default: "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner",
             trim: true,
         },
 

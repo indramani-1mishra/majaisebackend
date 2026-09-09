@@ -81,7 +81,12 @@ module.exports = {
                     console.log(`👷 Worker joined room: ${workerId}`);
                 }
             });
-
+            socket.on("join_hr_room", (hrId) => {
+                if (hrId) {
+                    socket.join(hrId?.toString());
+                    console.log(`👨‍💼 HR joined room: ${hrId}`);
+                }
+            });
             // 📞 Video Call Verification System
 
             // 1. Worker joins the vcall queue

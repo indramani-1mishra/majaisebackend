@@ -610,6 +610,32 @@ const getWorkersPendingApprovalController = async (req, res) => {
     }
 };
 
+const { matchWorkers } = require("../services/workerMatchingService");
+
+const matchBookingWorkersController = async (req, res) => {
+    try {
+        // Merge query parameters and body data (supports both GET and POST)
+        const filterParams = {
+            ...req.query,
+            ...(req.body || {})
+        };
+
+        const matchedWorkers = await matchWorkers(filterParams);
+
+        return res.status(200).json({
+            success: true,
+            totalMatched: matchedWorkers.length,
+            data: matchedWorkers
+        });
+    } catch (error) {
+        console.error("[MatchBooking Error]:", error);
+        return res.status(400).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     createWorkerController,
     updateWorkerController,
@@ -628,5 +654,6 @@ module.exports = {
     updateBankDetailsController,
     uploadDocumentsController,
     adminApproveWorkerController,
-    getWorkersPendingApprovalController
+    getWorkersPendingApprovalController,
+    matchBookingWorkersController
 };

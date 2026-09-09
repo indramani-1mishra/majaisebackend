@@ -41,9 +41,13 @@ const serviceSchema = new mongoose.Schema({
             city: { type: String, required: true },
             price: { type: Number, required: true }
         }
-    ]
+    ],
+    skillCategory: {
+        type: mongoose.Schema.Types.Mixed,
+        default: null
+    }
 
 
 }, { timestamps: true });
 
-module.exports = mongoose.model("Service", serviceSchema);
+module.exports = mongoose.model("Service", serviceSchema);   

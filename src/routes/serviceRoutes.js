@@ -10,6 +10,8 @@ router.delete("/delete/:id", authMiddleware, isPermission("service", "delete"), 
 
 // Public Retrieval
 router.get("/getall", serviceController.getAllServicesController);
+router.get("/:serviceId/skills", serviceController.getServiceSkillsController);
+router.get("/get/:serviceId/skills", serviceController.getServiceSkillsController);
 router.get("/get/:id", serviceController.getServiceByIdController);
 router.get("/getbysubcategory/:subCategoryId", serviceController.getServicesBySubCategoryController);
 router.get("/getbyidandcity/:id/:city", serviceController.getServiceByidandCityController);

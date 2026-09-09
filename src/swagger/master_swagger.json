@@ -132,7 +132,7 @@
           },
           "applink": {
             "type": "string",
-            "example": "https://www.safahandlifecare.com"
+            "example": "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner"
           },
           "createdAt": {
             "type": "string",

@@ -129,6 +129,15 @@ const enquirySchema = new mongoose.Schema({
         type: [String],
         default: []
     },
+    skills: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Skill"
+    }],
+    shortlistedWorker: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Worker",
+        default: null
+    },
     prefreredReligion: {
         type: String,
         default: ""

@@ -31,8 +31,8 @@ const createLead = async (req, res) => {
 
 const getAllLeads = async (req, res) => {
     try {
-        const { search, page, limit, status, assignedHr } = req.query;
-        const leads = await workerleadService.getAllLeads(search, page, limit, status, assignedHr);
+        const { search, page, limit, status, callStatus, assignedHr } = req.query;
+        const leads = await workerleadService.getAllLeads(search, page, limit, status, callStatus, assignedHr);
         res.status(200).json({ success: true, data: leads });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
@@ -78,6 +78,24 @@ const getScheduledLeads = async (req, res) => {
     }
 };
 
+const updateWorkerStatus = async (req, res) => {
+    try {
+        const payload = { ...req.body };
+        if (!payload.assignedHr && req.user?.id) {
+            payload.assignedHr = req.user.id;
+        }
+
+        const lead = await workerleadService.updateWorkerStatus(req.params.id, payload);
+        res.status(200).json({
+            success: true,
+            message: "Worker lead status updated successfully",
+            data: lead
+        });
+    } catch (error) {
+        res.status(400).json({ success: false, error: error.message });
+    }
+};
+
 const scheduleCall = async (req, res) => {
     try {
         const scheduleTime = req.body.scheduleTime || req.body.scheduletime || req.body.scheduledCallDateAndTime;
@@ -97,6 +115,7 @@ module.exports = {
     getAllLeads,
     getLeadById,
     updateLead,
+    updateWorkerStatus,
     deleteLead,
     getScheduledLeads,
     scheduleCall

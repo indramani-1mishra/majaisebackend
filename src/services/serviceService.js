@@ -112,6 +112,69 @@ const getServiceByCityandSubCategoryIdService = async (city, subCategoryId) => {
     return service;
 };
 
+const Skill = require("../modals/skillModel");
+
+const getServiceSkillsService = async (serviceId, plan = "") => {
+    if (!serviceId) {
+        throw new Error("Service ID is required");
+    }
+
+    const service = await serviceRepository.getServiceById(serviceId);
+    if (!service) {
+        throw new Error("Service not found");
+    }
+
+    // 1. One-time services do not require skill selection
+    if (service.serviceType === "one time") {
+        return {
+            showSkills: false,
+            skillCategory: null,
+            availableSkills: []
+        };
+    }
+
+    const serviceName = (service.name || "").toLowerCase();
+    const subCategoryName = (service.subCategory?.name || "").toLowerCase();
+    const categoryName = (service.subCategory?.category?.name || "").toLowerCase();
+    const planLower = (plan || "").toLowerCase();
+
+    let targetCategory = "GDA BASIC";
+    let isNurse = serviceName.includes("nurse") || subCategoryName.includes("nurse") || categoryName.includes("nurse");
+
+    if (isNurse) {
+        targetCategory = "NURSE";
+    } else if (planLower === "advance" || planLower === "advanced" || serviceName.includes("advance")) {
+        targetCategory = "GDA ADVANCE";
+    } else if (planLower === "basic" || serviceName.includes("basic")) {
+        targetCategory = "GDA BASIC";
+    } else if (service.skillCategory) {
+        const skillCatStr = String(service.skillCategory).toUpperCase();
+        if (skillCatStr.includes("NURSE")) targetCategory = "NURSE";
+        else if (skillCatStr.includes("ADVANCE")) targetCategory = "GDA ADVANCE";
+        else if (skillCatStr.includes("BASIC")) targetCategory = "GDA BASIC";
+    }
+
+    // Fetch active skills for this category (with fallback to regex or GDA)
+    let skills = await Skill.find({
+        category: targetCategory,
+        isActive: true
+    }).select("_id name category");
+
+    if (skills.length === 0 && targetCategory.startsWith("GDA")) {
+        // Fallback to general GDA if specific subcategory not found
+        skills = await Skill.find({
+            category: { $in: [targetCategory, "GDA"] },
+            isActive: true
+        }).select("_id name category");
+    }
+
+    return {
+        showSkills: true,
+        skillCategory: targetCategory,
+        availableSkills: skills
+    };
+};
+
 module.exports = {
     createServiceService,
     updateServiceService,
@@ -122,5 +185,6 @@ module.exports = {
     getServiceByidandCityService,
     getallcityService,
     getServicesByCityService,
-    getServiceByCityandSubCategoryIdService
+    getServiceByCityandSubCategoryIdService,
+    getServiceSkillsService
 };

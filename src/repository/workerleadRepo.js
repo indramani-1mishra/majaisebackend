@@ -5,11 +5,10 @@ const createLead = async (lead) => {
     return await WorkerLead.create(lead);
 };
 
-const getAllLeads = async (search, page = 1, limit = 10, status, assignedHr) => {
+const getAllLeads = async (search, page = 1, limit = 10, status, callStatus, assignedHr) => {
     const query = {};
 
     if (search) {
-        // Search in name, phone, currentCity, and workingCity
         const searchRegex = new RegExp(search, 'i');
         query.$or = [
             { name: searchRegex },
@@ -23,19 +22,31 @@ const getAllLeads = async (search, page = 1, limit = 10, status, assignedHr) => 
         query.status = status;
     }
 
+    if (callStatus) {
+        query.callStatus = callStatus;
+    }
+
     if (assignedHr) {
         query.assignedHr = assignedHr;
     }
 
-
-
     const skip = (page - 1) * limit;
 
-    return await WorkerLead.find(query)
-        .sort({ createdAt: -1 })
-        .skip(parseInt(skip))
-        .limit(parseInt(limit))
-        .populate("assignedHr", "name"); // Populate only name for cleaner response
+    const [leads, total] = await Promise.all([
+        WorkerLead.find(query)
+            .sort({ createdAt: -1 })
+            .skip(parseInt(skip))
+            .limit(parseInt(limit))
+            .populate("assignedHr", "name phone email"),
+        WorkerLead.countDocuments(query)
+    ]);
+
+    return {
+        leads,
+        total,
+        page: parseInt(page),
+        totalPages: Math.ceil(total / limit)
+    };
 };
 
 const getLeadById = async (id) => {
@@ -67,6 +78,8 @@ const findScheduledLeads = async () => {
     }).populate("assignedHr");
 };
 
+
+
 module.exports = {
     createLead,
     getAllLeads,
@@ -75,5 +88,6 @@ module.exports = {
     deleteLead,
     getLeadByPhone,
     updateLeadByPhone,
-    findScheduledLeads
+    findScheduledLeads,
+
 };

@@ -4,6 +4,7 @@ const skillController = require("../controllers/skillController");
 const { authMiddleware, isPermission, allowAnyAuth } = require("../middleware/authmiddleware");
 
 // Fetch skills (Workers need to read this during onboarding/self-registration, Admin needs it too)
+router.get("/categories", allowAnyAuth, skillController.getSkillCategoriesController);
 router.get("/", allowAnyAuth, skillController.getSkillsController);
 router.get("/:id", allowAnyAuth, skillController.getSkillByIdController);
 

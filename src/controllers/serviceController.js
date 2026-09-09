@@ -183,6 +183,24 @@ const getServiceByCityandSubCategoryIdController = async (req, res) => {
     }
 };
 
+const getServiceSkillsController = async (req, res) => {
+    try {
+        const { serviceId, id } = req.params;
+        const targetId = serviceId || id;
+        const { plan } = req.query;
+        const result = await serviceService.getServiceSkillsService(targetId, plan);
+        return res.status(200).json({
+            success: true,
+            data: result
+        });
+    } catch (error) {
+        return res.status(400).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     uploadImages,
     createServiceController,
@@ -193,5 +211,6 @@ module.exports = {
     getServiceByidandCityController,
     getallcitycontroller,
     getServicesBySubCategoryController,
-    getServiceByCityandSubCategoryIdController
+    getServiceByCityandSubCategoryIdController,
+    getServiceSkillsController
 };
