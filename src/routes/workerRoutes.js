@@ -39,6 +39,27 @@ router.put(
 // (If you want staff or frontend to see this without admin login, you can remove isAdmin or authMiddleware)
 router.get("/getall", authMiddleware, isPermission("worker", "view"), workerController.getAllWorkersController);
 
+// Match/Filter Workers for Booking (Legacy / General multi-factor matching)
+router.get("/match-booking", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForBookingController);
+router.post("/match-booking", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForBookingController);
+
+// 1. Dedicated Matching in JobCard
+router.get("/match-jobcard/:jobCardId", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForJobCardController);
+router.get("/match-jobcard", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForJobCardController);
+router.get("/match/jobcard/:jobCardId", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForJobCardController);
+router.post("/match-jobcard", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForJobCardController);
+
+// 2. Dedicated Matching in Quick Enquiry
+router.get("/match-quick-enquiry/:enquiryId", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForQuickEnquiryController);
+router.get("/match-quick-enquiry", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForQuickEnquiryController);
+router.get("/match/quick-enquiry/:enquiryId", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForQuickEnquiryController);
+router.post("/match-quick-enquiry", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForQuickEnquiryController);
+
+// 3. Dedicated Matching in Service Enquiry
+router.get("/match-service-enquiry/:enquiryId", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForServiceEnquiryController);
+router.get("/match-service-enquiry", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForServiceEnquiryController);
+router.get("/match/service-enquiry/:enquiryId", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForServiceEnquiryController);
+router.post("/match-service-enquiry", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForServiceEnquiryController);
 // Get Worker by ID - Admin/Worker authorized
 router.get("/get/:id", allowAnyAuth, workerController.getWorkerByIdController);
 

@@ -50,6 +50,11 @@
       "key": "skillId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "enquiryId",
+      "value": "",
+      "type": "string"
     }
   ],
   "auth": {
@@ -250,6 +255,166 @@
       "name": "3. Worker Shortlist & Matchmaking Engine",
       "description": "Multi-factor filtering: availability (isBusy), service matching, distance calculation (Haversine), radius filtering (1km, 3km, 5km, 10km), gender matching, and height/weight capacity matching.\n\nYou can match by Phone, User ID, JobCard ID, or Direct Coordinates.",
       "item": [
+        {
+          "name": "0A. Match in JobCard (6-Stage Pipeline with Param Toggles)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-jobcard/{{jobCardId}}?matchService=true&filterBusy=true&matchGender=true&matchRadius=true&radius=10&matchSkills=true&matchCapacity=false",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-jobcard", "{{jobCardId}}"],
+              "query": [
+                {
+                  "key": "matchService",
+                  "value": "true",
+                  "description": "STAGE 1 (SERVICE): When true, matches workers who provide the JobCard's service."
+                },
+                {
+                  "key": "filterBusy",
+                  "value": "true",
+                  "description": "STAGE 2 (FREE/BUSY): When true, excludes busy workers (and checks 12-hr slot overlap)."
+                },
+                {
+                  "key": "matchGender",
+                  "value": "true",
+                  "description": "STAGE 3 (GENDER): When true, matches worker gender against preferred staff gender."
+                },
+                {
+                  "key": "matchRadius",
+                  "value": "true",
+                  "description": "STAGE 4 (RADIUS): When true, filters workers within specified radius in km."
+                },
+                {
+                  "key": "radius",
+                  "value": "10",
+                  "description": "Radius limit in kilometers (e.g. 5, 10, 15, 25)."
+                },
+                {
+                  "key": "matchSkills",
+                  "value": "true",
+                  "description": "STAGE 5 (SKILLS): When true, requires 100% full match of all skills requested in JobCard."
+                },
+                {
+                  "key": "matchCapacity",
+                  "value": "false",
+                  "description": "STAGE 6 (CAPACITY): When true, verifies worker height & weight capacity meets patient specs."
+                },
+                {
+                  "key": "matchHeightCapacity",
+                  "value": "false",
+                  "description": "STAGE 6a: Check worker height capacity >= patient height."
+                },
+                {
+                  "key": "matchWeightCapacity",
+                  "value": "false",
+                  "description": "STAGE 6b: Check worker weight capacity >= patient weight."
+                }
+              ]
+            },
+            "description": "Matches candidate workers for a JobCard. Runs through all 6 stages (Service -> Free/Busy -> Gender -> Radius -> Skills -> Capacity). Any parameter can be toggled to true/false."
+          }
+        },
+        {
+          "name": "0B. Match in Quick Enquiry (6-Stage Pipeline with Param Toggles)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-quick-enquiry/{{enquiryId}}?matchService=false&filterBusy=true&matchGender=true&matchRadius=true&radius=15&matchSkills=true&matchCapacity=false",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-quick-enquiry", "{{enquiryId}}"],
+              "query": [
+                {
+                  "key": "matchService",
+                  "value": "false",
+                  "description": "STAGE 1 (SERVICE): In quick enquiry, set false to match any service, or true if enquiry has a service."
+                },
+                {
+                  "key": "filterBusy",
+                  "value": "true",
+                  "description": "STAGE 2 (FREE/BUSY): Excludes busy workers."
+                },
+                {
+                  "key": "matchGender",
+                  "value": "true",
+                  "description": "STAGE 3 (GENDER): Matches preferred gender."
+                },
+                {
+                  "key": "matchRadius",
+                  "value": "true",
+                  "description": "STAGE 4 (RADIUS): Matches workers within radius km of enquiry city / address."
+                },
+                {
+                  "key": "radius",
+                  "value": "15",
+                  "description": "Radius limit in kilometers."
+                },
+                {
+                  "key": "matchSkills",
+                  "value": "true",
+                  "description": "STAGE 5 (SKILLS): Enforces skills match."
+                },
+                {
+                  "key": "matchCapacity",
+                  "value": "false",
+                  "description": "STAGE 6 (CAPACITY): Enforces height and weight capacity."
+                }
+              ]
+            },
+            "description": "Matches candidate workers for a Quick Enquiry using city/client location and 6 toggleable filter stages."
+          }
+        },
+        {
+          "name": "0C. Match in Service Enquiry (6-Stage Pipeline with Param Toggles)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/workers/match-service-enquiry/{{enquiryId}}?matchService=true&filterBusy=true&matchGender=true&matchRadius=true&radius=15&matchSkills=true&matchCapacity=false",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "workers", "match-service-enquiry", "{{enquiryId}}"],
+              "query": [
+                {
+                  "key": "matchService",
+                  "value": "true",
+                  "description": "STAGE 1 (SERVICE): Matches workers offering the enquiry's service."
+                },
+                {
+                  "key": "filterBusy",
+                  "value": "true",
+                  "description": "STAGE 2 (FREE/BUSY): Excludes busy workers."
+                },
+                {
+                  "key": "matchGender",
+                  "value": "true",
+                  "description": "STAGE 3 (GENDER): Matches preferred staff gender."
+                },
+                {
+                  "key": "matchRadius",
+                  "value": "true",
+                  "description": "STAGE 4 (RADIUS): Matches workers within radius km."
+                },
+                {
+                  "key": "radius",
+                  "value": "15",
+                  "description": "Radius limit in kilometers."
+                },
+                {
+                  "key": "matchSkills",
+                  "value": "true",
+                  "description": "STAGE 5 (SKILLS): Enforces 100% match of requested enquiry skills."
+                },
+                {
+                  "key": "matchCapacity",
+                  "value": "false",
+                  "description": "STAGE 6 (CAPACITY): Enforces height/weight capacity."
+                }
+              ]
+            },
+            "description": "Matches candidate workers for a Service Enquiry. Automatically reads service, requested skills, patient gender, location, and evaluates through the 6-stage pipeline."
+          }
+        },
         {
           "name": "1. Match by Customer Phone (Auto-resolves Booking & Location)",
           "request": {
