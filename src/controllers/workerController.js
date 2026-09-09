@@ -611,31 +611,6 @@ const getWorkersPendingApprovalController = async (req, res) => {
     }
 };
 
-const matchWorkersForBookingController = async (req, res) => {
-    try {
-        const queryOptions = {
-            ...req.query,
-            ...(req.body || {})
-        };
-
-        const result = await workerMatchingService.findMatchedWorkersForBooking(queryOptions);
-
-        return res.status(200).json({
-            success: true,
-            message: "Workers matched and filtered successfully",
-            totalMatched: result.totalMatched || (result.workers ? result.workers.length : 0),
-            data: result.workers || result
-        });
-    } catch (error) {
-        console.error("Error in matchWorkersForBookingController:", error);
-        const statusCode = error.statusCode || 500;
-        return res.status(statusCode).json({
-            success: false,
-            message: error.message || "Failed to match workers for booking"
-        });
-    }
-};
-
 /**
  * 1. Matching in JobCard
  */
@@ -739,8 +714,6 @@ module.exports = {
     uploadDocumentsController,
     adminApproveWorkerController,
     getWorkersPendingApprovalController,
-    matchWorkersForBookingController,
-    matchBookingWorkersController: matchWorkersForBookingController,
     matchWorkersForJobCardController,
     matchWorkersForQuickEnquiryController,
     matchWorkersForServiceEnquiryController

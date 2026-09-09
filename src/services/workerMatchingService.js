@@ -2,7 +2,6 @@ const mongoose = require("mongoose");
 const Worker = require("../modals/workerModel");
 const JobCard = require("../modals/jobcartModel");
 const Enquiry = require("../modals/enqueryModel");
-const Client = require("../modals/clientModel");
 const Service = require("../modals/serviceModel");
 const Skill = require("../modals/skillModel");
 const LocationLog = require("../modals/locationLogModel");
@@ -74,9 +73,7 @@ const findMatchedWorkersForBooking = async (options = {}) => {
         const {
             jobCardId,
             enquiryId,
-            userId,
-            phone,
-            contextType = (jobCardId ? "jobCard" : enquiryId ? "enquiry" : "custom"),
+            contextType = (jobCardId ? "jobCard" : "enquiry"),
             limit = 50,
             page = 1
         } = options;
@@ -236,85 +233,6 @@ const findMatchedWorkersForBooking = async (options = {}) => {
                 if (bookingSkillsRaw.length === 0) {
                     if (enquiry.skills && enquiry.skills.length > 0) bookingSkillsRaw.push(...enquiry.skills);
                     if (enquiry.requestedSkills && enquiry.requestedSkills.length > 0) bookingSkillsRaw.push(...enquiry.requestedSkills);
-                }
-            }
-        }
-
-        // 3. Find Client by userId or phone if provided
-        if (!clientDoc && (userId || phone)) {
-            if (userId && mongoose.isValidObjectId(userId)) {
-                clientDoc = await Client.findById(userId).lean();
-            }
-            if (!clientDoc && phone) {
-                const cleanPhone = phone.toString().replace(/\D/g, "").slice(-10);
-                clientDoc = await Client.findOne({
-                    $or: [
-                        { phone: phone.toString().trim() },
-                        { phone: cleanPhone },
-                        { phone: new RegExp(cleanPhone + "$") }
-                    ]
-                }).lean();
-            }
-        }
-
-        // If clientDoc found, extract coordinates and address details
-        if (clientDoc) {
-            if (!userLatitude && clientDoc.latitude && clientDoc.longitude) {
-                userLatitude = parseFloat(clientDoc.latitude);
-                userLongitude = parseFloat(clientDoc.longitude);
-            }
-            if (!patientAddress) patientAddress = clientDoc.address || "";
-            if (!patientCity) patientCity = clientDoc.city || "";
-            if (!patientPincode) patientPincode = clientDoc.pincode || clientDoc.zip || "";
-
-            // Auto-find customer's latest booking if no jobCard or enquiry was explicitly passed
-            if (!linkedJobCardId && !linkedEnquiryId) {
-                const phoneStr = (phone || clientDoc.phone || "").toString().replace(/\D/g, "").slice(-10);
-                const orCriteria = [{ userId: clientDoc._id }];
-                if (phoneStr) {
-                    orCriteria.push({ "patientDetails.phone": phoneStr });
-                    orCriteria.push({ "patientDetails.phone": new RegExp(phoneStr + "$") });
-                }
-
-                const latestBooking = await JobCard.findOne({ $or: orCriteria })
-                    .populate("serviceDetails.service")
-                    .populate("skills", "name category")
-                    .populate("patientDetails.skills", "name category")
-                    .sort({ createdAt: -1 })
-                    .lean();
-
-                if (latestBooking) {
-                    linkedJobCardId = latestBooking._id.toString();
-                    if (!resolvedServiceId && latestBooking.serviceDetails?.service) {
-                        resolvedServiceId = latestBooking.serviceDetails.service._id?.toString() || latestBooking.serviceDetails.service;
-                        serviceName = latestBooking.serviceDetails.service.name || "";
-                        serviceType = latestBooking.serviceDetails.service.serviceType || "";
-                        is12Hour = serviceType.toLowerCase().includes("12 hour");
-                    }
-                    checkInTime = checkInTime || latestBooking.checkInTime;
-                    checkOutTime = checkOutTime || latestBooking.checkOutTime;
-
-                    if (!patientName) patientName = latestBooking.patientDetails?.name || "";
-                    if (!patientAddress) patientAddress = latestBooking.patientDetails?.address || "";
-                    if (!patientCity) patientCity = latestBooking.patientDetails?.city || "";
-                    if (!patientPincode) patientPincode = latestBooking.patientDetails?.pincode || "";
-
-                    if (patientHeight === null && latestBooking.patientDetails?.height) {
-                        patientHeight = Number(latestBooking.patientDetails.height);
-                    }
-                    if (patientWeight === null && latestBooking.patientDetails?.weight) {
-                        patientWeight = Number(latestBooking.patientDetails.weight);
-                    }
-                    if (!preferredStaff && latestBooking.patientDetails?.preferredStaff) {
-                        preferredStaff = latestBooking.patientDetails.preferredStaff;
-                    }
-
-                    if (bookingSkillsRaw.length === 0) {
-                        if (latestBooking.skills && latestBooking.skills.length > 0) bookingSkillsRaw.push(...latestBooking.skills);
-                        if (latestBooking.requestedSkills && latestBooking.requestedSkills.length > 0) bookingSkillsRaw.push(...latestBooking.requestedSkills);
-                        if (latestBooking.patientDetails?.skills && latestBooking.patientDetails.skills.length > 0) bookingSkillsRaw.push(...latestBooking.patientDetails.skills);
-                        if (latestBooking.patientDetails?.requestedSkills && latestBooking.patientDetails.requestedSkills.length > 0) bookingSkillsRaw.push(...latestBooking.patientDetails.requestedSkills);
-                    }
                 }
             }
         }
@@ -680,8 +598,8 @@ const findMatchedWorkersForBooking = async (options = {}) => {
             contextDetails: {
                 jobCardId: linkedJobCardId || null,
                 enquiryId: linkedEnquiryId || null,
-                userId: clientDoc?._id?.toString() || userId || null,
-                phone: clientDoc?.phone || phone || null,
+                userId: clientDoc?._id?.toString() || null,
+                phone: clientDoc?.phone || null,
                 patientName,
                 address: patientAddress,
                 city: patientCity,
@@ -788,7 +706,6 @@ const matchWorkersForServiceEnquiry = async (enquiryId, options = {}) => {
 
 module.exports = {
     findMatchedWorkersForBooking,
-    matchWorkers: findMatchedWorkersForBooking,
     matchWorkersForJobCard,
     matchWorkersForQuickEnquiry,
     matchWorkersForServiceEnquiry

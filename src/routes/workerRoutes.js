@@ -18,10 +18,6 @@ router.post(
 router.get("/getbyphone/:phone", allowAnyAuth, workerController.getWorkerByPhoneController);
 router.get("/getbyemail/:email", allowAnyAuth, workerController.getWorkerByEmailController);
 
-// Worker Matchmaking Engine (GET & POST)
-router.get("/match-booking", allowAnyAuth, workerController.matchBookingWorkersController);
-router.post("/match-booking", allowAnyAuth, workerController.matchBookingWorkersController);
-
 
 // Update Worker - Admin only
 router.put(
@@ -38,10 +34,6 @@ router.put(
 // Get All Workers - Admin only 
 // (If you want staff or frontend to see this without admin login, you can remove isAdmin or authMiddleware)
 router.get("/getall", authMiddleware, isPermission("worker", "view"), workerController.getAllWorkersController);
-
-// Match/Filter Workers for Booking (Legacy / General multi-factor matching)
-router.get("/match-booking", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForBookingController);
-router.post("/match-booking", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForBookingController);
 
 // 1. Dedicated Matching in JobCard
 router.get("/match-jobcard/:jobCardId", authMiddleware, isPermission("worker", "view"), workerController.matchWorkersForJobCardController);
