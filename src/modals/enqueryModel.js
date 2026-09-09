@@ -133,14 +133,11 @@ const enquirySchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: "Skill"
     }],
-<<<<<<< HEAD
     shortlistedWorker: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Worker",
         default: null
     },
-=======
->>>>>>> d0a614d648637c5e597c6a976086e6f3a148ec13
     prefreredReligion: {
         type: String,
         default: ""

@@ -113,17 +113,6 @@ const deleteSkillController = async (req, res) => {
     }
 };
 
-<<<<<<< HEAD
-const getSkillCategoriesController = async (req, res) => {
-    try {
-        const categories = ["GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS"];
-        return res.status(200).json({
-            success: true,
-            data: categories
-        });
-    } catch (error) {
-        return res.status(500).json({
-=======
 const getSkillsForServiceController = async (req, res) => {
     try {
         const { getSkillsForService } = require("../utils/serviceSkillsHelper");
@@ -145,7 +134,6 @@ const getSkillsForServiceController = async (req, res) => {
     } catch (error) {
         const statusCode = error.message === "Service not found" ? 404 : 500;
         return res.status(statusCode).json({
->>>>>>> d0a614d648637c5e597c6a976086e6f3a148ec13
             success: false,
             message: error.message
         });
@@ -159,6 +147,5 @@ module.exports = {
     getSkillByIdController,
     updateSkillController,
     deleteSkillController,
-    getSkillCategoriesController,
     getSkillsForServiceController
 };

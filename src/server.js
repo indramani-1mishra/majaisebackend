@@ -179,13 +179,10 @@ server.listen(CURRENT_PORT, async () => {
     // Start background jobs
     startPaymentReminderCron();
     // startCheckInReminderCron();
-<<<<<<< HEAD
     const { triggerpopupOpen } = require('./utils/triggerpopupOpen');
     triggerpopupOpen()
 
 
-=======
->>>>>>> d0a614d648637c5e597c6a976086e6f3a148ec13
 });
 // Trigger nodemon reload
 
