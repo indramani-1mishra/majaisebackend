@@ -617,29 +617,95 @@ const getWorkersPendingApprovalController = async (req, res) => {
     }
 };
 
-const matchWorkersForBookingController = async (req, res) => {
+/**
+ * 1. Matching in JobCard
+ */
+const matchWorkersForJobCardController = async (req, res) => {
     try {
+        const jobCardId = req.params.jobCardId || req.params.id || req.query.jobCardId || req.query.id || req.body?.jobCardId;
         const queryOptions = {
             ...req.query,
             ...(req.body || {})
         };
 
-        const result = await workerMatchingService.findMatchedWorkersForBooking(queryOptions);
+        const result = await workerMatchingService.matchWorkersForJobCard(jobCardId, queryOptions);
 
         return res.status(200).json({
             success: true,
+<<<<<<< HEAD
             message: "Workers matched and filtered successfully",
             totalMatched: result.totalMatched !== undefined ? result.totalMatched : (result.workers ? result.workers.length : 0),
             bookingInfo: result.bookingInfo,
             filtersApplied: result.filtersApplied,
             pagination: result.pagination,
             data: result.workers || result
+=======
+            message: "Workers matched successfully for JobCard",
+            data: result
+>>>>>>> c2dd178125b20428aed88532d766f01926371f03
         });
     } catch (error) {
-        console.error("Error in matchWorkersForBookingController:", error);
-        return res.status(500).json({
+        console.error("Error in matchWorkersForJobCardController:", error);
+        const statusCode = error.statusCode || 500;
+        return res.status(statusCode).json({
             success: false,
-            message: error.message || "Failed to match workers for booking"
+            message: error.message || "Failed to match workers for JobCard"
+        });
+    }
+};
+
+/**
+ * 2. Matching in Quick Enquiry
+ */
+const matchWorkersForQuickEnquiryController = async (req, res) => {
+    try {
+        const enquiryId = req.params.enquiryId || req.params.id || req.query.enquiryId || req.query.id || req.body?.enquiryId;
+        const queryOptions = {
+            ...req.query,
+            ...(req.body || {})
+        };
+
+        const result = await workerMatchingService.matchWorkersForQuickEnquiry(enquiryId, queryOptions);
+
+        return res.status(200).json({
+            success: true,
+            message: "Workers matched successfully for Quick Enquiry",
+            data: result
+        });
+    } catch (error) {
+        console.error("Error in matchWorkersForQuickEnquiryController:", error);
+        const statusCode = error.statusCode || 500;
+        return res.status(statusCode).json({
+            success: false,
+            message: error.message || "Failed to match workers for Quick Enquiry"
+        });
+    }
+};
+
+/**
+ * 3. Matching in Service Enquiry
+ */
+const matchWorkersForServiceEnquiryController = async (req, res) => {
+    try {
+        const enquiryId = req.params.enquiryId || req.params.id || req.query.enquiryId || req.query.id || req.body?.enquiryId;
+        const queryOptions = {
+            ...req.query,
+            ...(req.body || {})
+        };
+
+        const result = await workerMatchingService.matchWorkersForServiceEnquiry(enquiryId, queryOptions);
+
+        return res.status(200).json({
+            success: true,
+            message: "Workers matched successfully for Service Enquiry",
+            data: result
+        });
+    } catch (error) {
+        console.error("Error in matchWorkersForServiceEnquiryController:", error);
+        const statusCode = error.statusCode || 500;
+        return res.status(statusCode).json({
+            success: false,
+            message: error.message || "Failed to match workers for Service Enquiry"
         });
     }
 };
@@ -771,9 +837,15 @@ module.exports = {
     uploadDocumentsController,
     adminApproveWorkerController,
     getWorkersPendingApprovalController,
+<<<<<<< HEAD
     matchWorkersForBookingController,
     matchBookingWorkersController: matchWorkersForBookingController,
     matchJobCardWorkersController,
     matchQuickEnquiryWorkersController,
     matchServiceEnquiryWorkersController
+=======
+    matchWorkersForJobCardController,
+    matchWorkersForQuickEnquiryController,
+    matchWorkersForServiceEnquiryController
+>>>>>>> c2dd178125b20428aed88532d766f01926371f03
 };

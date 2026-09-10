@@ -172,6 +172,8 @@ server.listen(CURRENT_PORT, async () => {
     try {
         const migrateSkills = require('./utils/migrateSkills');
         await migrateSkills();
+        const migrateServiceSkillCategories = require('./utils/migrateServiceSkillCategories');
+        await migrateServiceSkillCategories();
     } catch (migErr) {
         console.error("Skill migration warning:", migErr.message);
     }

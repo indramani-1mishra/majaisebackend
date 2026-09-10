@@ -16,6 +16,10 @@ const serviceSchema = new mongoose.Schema({
         ref: "ServiceSubCategory",
         required: true
     },
+    skillCategory: {
+        type: mongoose.Schema.Types.ObjectId,
+        default: null
+    },
     //  Basic Info
     description: {
         type: String
