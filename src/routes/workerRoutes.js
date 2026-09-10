@@ -22,6 +22,11 @@ router.get("/getbyemail/:email", allowAnyAuth, workerController.getWorkerByEmail
 router.get("/match-booking", allowAnyAuth, workerController.matchBookingWorkersController);
 router.post("/match-booking", allowAnyAuth, workerController.matchBookingWorkersController);
 
+// Dedicated Worker Matching API Endpoints
+router.get("/match-jobcard/:jobCardId", allowAnyAuth, workerController.matchJobCardWorkersController);
+router.get("/match-quick-enquiry/:quickEnquiryId", allowAnyAuth, workerController.matchQuickEnquiryWorkersController);
+router.get("/match-service-enquiry/:serviceEnquiryId", allowAnyAuth, workerController.matchServiceEnquiryWorkersController);
+
 
 // Update Worker - Admin only
 router.put(

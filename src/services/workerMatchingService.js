@@ -303,25 +303,48 @@ const findMatchedWorkersForBooking = async (options = {}) => {
         const targetSkillNames = normalizedSkillsData.requestedSkills || [];
         const targetSkillIdStrs = targetSkillObjectIds.map(id => id.toString());
         const totalReqSkills = targetSkillNames.length;
-        const isMatchSkills = matchSkills === undefined || matchSkills === null ? true : (matchSkills === true || matchSkills === 'true');
+        // Parse 6-Stage Filter Pipeline flags
+        const isMatchService = options.matchService === undefined || options.matchService === null 
+            ? true 
+            : (options.matchService === true || options.matchService === 'true' || options.matchService === 1 || options.matchService === '1');
+
+        const isFilterBusy = filterBusy === undefined || filterBusy === null
+            ? true
+            : (filterBusy === true || filterBusy === 'true' || filterBusy === 1 || filterBusy === '1');
+
+        const isMatchGender = matchGender === undefined || matchGender === null
+            ? true
+            : (matchGender === true || matchGender === 'true' || matchGender === 1 || matchGender === '1');
+
+        const isMatchRadius = options.matchRadius === undefined || options.matchRadius === null
+            ? true
+            : (options.matchRadius === true || options.matchRadius === 'true' || options.matchRadius === 1 || options.matchRadius === '1');
+
+        const isMatchCapacity = options.matchCapacity === true || options.matchCapacity === 'true' || options.matchCapacity === 1 || options.matchCapacity === '1';
+
+        const isMatchHeight = isMatchCapacity || matchHeightCapacity === true || matchHeightCapacity === 'true' || matchHeightCapacity === 1 || matchHeightCapacity === '1';
+        const isMatchWeight = isMatchCapacity || matchWeightCapacity === true || matchWeightCapacity === 'true' || matchWeightCapacity === 1 || matchWeightCapacity === '1';
+
+        const isMatchSkills = matchSkills === undefined || matchSkills === null 
+            ? true 
+            : (matchSkills === true || matchSkills === 'true' || matchSkills === 1 || matchSkills === '1');
 
         // 5. Build MongoDB Query for Workers
         const workerQuery = {
             isActive: true
         };
 
-        if (resolvedServiceId) {
+        // STAGE 1: Service matching
+        if (isMatchService && resolvedServiceId) {
             workerQuery.services = new mongoose.Types.ObjectId(resolvedServiceId);
         }
 
-        // isBusy filter (if 12-hour, we evaluate overlap in memory; otherwise query directly)
-        const isFilterBusy = filterBusy === true || filterBusy === 'true';
+        // STAGE 2: isBusy filter
         if (isFilterBusy && !is12Hour) {
             workerQuery.isBusy = false;
         }
 
-        // Preferred Staff Gender filter
-        const isMatchGender = matchGender === true || matchGender === 'true';
+        // STAGE 3: Preferred Staff Gender filter
         if (isMatchGender && preferredStaff) {
             const cleanPref = preferredStaff.toLowerCase().trim();
             if (["male", "female"].includes(cleanPref)) {
@@ -329,14 +352,12 @@ const findMatchedWorkersForBooking = async (options = {}) => {
             }
         }
 
-        // Height capacity filter
-        const isMatchHeight = matchHeightCapacity === true || matchHeightCapacity === 'true';
+        // STAGE 6a: Height capacity filter
         if (isMatchHeight && patientHeight && !isNaN(patientHeight)) {
             workerQuery.hightcapitity = { $gte: Number(patientHeight) };
         }
 
-        // Weight capacity filter
-        const isMatchWeight = matchWeightCapacity === true || matchWeightCapacity === 'true';
+        // STAGE 6b: Weight capacity filter
         if (isMatchWeight && patientWeight && !isNaN(patientWeight)) {
             workerQuery.weightcapacity = { $gte: Number(patientWeight) };
         }
@@ -558,6 +579,21 @@ const findMatchedWorkersForBooking = async (options = {}) => {
             });
         }
 
+        // 8.5 Optional search query filtering (by name, phone, workerId, city, or skills)
+        const searchQuery = (options.search || options.q || '').toString().trim().toLowerCase();
+        if (searchQuery) {
+            processedWorkers = processedWorkers.filter((w) => {
+                const nameMatch = (w.name || '').toLowerCase().includes(searchQuery);
+                const phoneMatch = (w.phone || '').includes(searchQuery);
+                const workerIdMatch = (w.workerId || '').toLowerCase().includes(searchQuery);
+                const cityMatch = (w.city || '').toLowerCase().includes(searchQuery);
+                const skillMatch = (w.skills || []).some((s) =>
+                    (typeof s === 'object' ? s.name || '' : s).toLowerCase().includes(searchQuery)
+                );
+                return nameMatch || phoneMatch || workerIdMatch || cityMatch || skillMatch;
+            });
+        }
+
         // 9. Sort: Closest distance first, workers with known distance prioritized
         processedWorkers.sort((a, b) => {
             if (a.distance && b.distance) {
@@ -577,9 +613,11 @@ const findMatchedWorkersForBooking = async (options = {}) => {
         });
 
         const totalMatched = processedWorkers.length;
-        const pageNum = parseInt(page, 10) || 1;
-        const limitNum = parseInt(limit, 10) || 50;
-        const paginatedWorkers = processedWorkers.slice((pageNum - 1) * limitNum, pageNum * limitNum);
+        const pageNum = Math.max(1, parseInt(page, 10) || 1);
+        const isAll = limit === 0 || limit === '0' || limit === 'all' || limit === 'ALL';
+        const limitNum = isAll ? totalMatched : Math.max(1, parseInt(limit, 10) || 20);
+        const totalPages = isAll ? 1 : (Math.ceil(totalMatched / limitNum) || 1);
+        const paginatedWorkers = isAll ? processedWorkers : processedWorkers.slice((pageNum - 1) * limitNum, pageNum * limitNum);
 
         return {
             bookingInfo: {
@@ -613,8 +651,8 @@ const findMatchedWorkersForBooking = async (options = {}) => {
             pagination: {
                 total: totalMatched,
                 page: pageNum,
-                limit: limitNum,
-                pages: Math.ceil(totalMatched / limitNum) || 1
+                limit: isAll ? 0 : limitNum,
+                pages: totalPages
             },
             totalMatched,
             workers: paginatedWorkers

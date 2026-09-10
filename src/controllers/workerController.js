@@ -70,6 +70,9 @@ const createWorkerController = async (req, res) => {
         workerData.services = cleanArray(workerData.services);
         workerData.skills = cleanArray(workerData.skills);
         workerData.prefer_city = cleanArray(workerData.prefer_city);
+        if (workerData.handledCases !== undefined) workerData.handledCases = cleanArray(workerData.handledCases);
+        if (workerData.preferredWorkArea !== undefined) workerData.preferredWorkArea = cleanArray(workerData.preferredWorkArea);
+        if (workerData.timeSlots !== undefined) workerData.timeSlots = cleanArray(workerData.timeSlots);
 
         if (workerData.phone) {
             const worker = await workerService.findWorkerByPhone(workerData.phone);
@@ -147,9 +150,12 @@ const updateWorkerController = async (req, res) => {
         }
 
         // Clean and parse array inputs from FormData strings
-        workerData.services = cleanArray(workerData.services);
-        workerData.skills = cleanArray(workerData.skills);
-        workerData.prefer_city = cleanArray(workerData.prefer_city);
+        if (workerData.services !== undefined) workerData.services = cleanArray(workerData.services);
+        if (workerData.skills !== undefined) workerData.skills = cleanArray(workerData.skills);
+        if (workerData.prefer_city !== undefined) workerData.prefer_city = cleanArray(workerData.prefer_city);
+        if (workerData.handledCases !== undefined) workerData.handledCases = cleanArray(workerData.handledCases);
+        if (workerData.preferredWorkArea !== undefined) workerData.preferredWorkArea = cleanArray(workerData.preferredWorkArea);
+        if (workerData.timeSlots !== undefined) workerData.timeSlots = cleanArray(workerData.timeSlots);
 
         const worker = await workerService.updateWorker(id, workerData);
 
@@ -623,7 +629,10 @@ const matchWorkersForBookingController = async (req, res) => {
         return res.status(200).json({
             success: true,
             message: "Workers matched and filtered successfully",
-            totalMatched: result.totalMatched || (result.workers ? result.workers.length : 0),
+            totalMatched: result.totalMatched !== undefined ? result.totalMatched : (result.workers ? result.workers.length : 0),
+            bookingInfo: result.bookingInfo,
+            filtersApplied: result.filtersApplied,
+            pagination: result.pagination,
             data: result.workers || result
         });
     } catch (error) {
@@ -631,6 +640,114 @@ const matchWorkersForBookingController = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: error.message || "Failed to match workers for booking"
+        });
+    }
+};
+
+// 1. Dedicated JobCard Worker Matcher
+const matchJobCardWorkersController = async (req, res) => {
+    try {
+        const { jobCardId } = req.params;
+        const queryOptions = {
+            jobCardId,
+            matchService: req.query.matchService !== undefined ? req.query.matchService : true,
+            filterBusy: req.query.filterBusy !== undefined ? req.query.filterBusy : true,
+            matchGender: req.query.matchGender !== undefined ? req.query.matchGender : true,
+            matchRadius: req.query.matchRadius !== undefined ? req.query.matchRadius : true,
+            radius: req.query.radius !== undefined ? req.query.radius : 15,
+            matchSkills: req.query.matchSkills !== undefined ? req.query.matchSkills : true,
+            matchCapacity: req.query.matchCapacity !== undefined ? req.query.matchCapacity : false,
+            ...req.query
+        };
+
+        const result = await workerMatchingService.findMatchedWorkersForBooking(queryOptions);
+
+        return res.status(200).json({
+            success: true,
+            message: "JobCard candidate workers matched successfully",
+            totalMatched: result.totalMatched !== undefined ? result.totalMatched : (result.workers ? result.workers.length : 0),
+            bookingInfo: result.bookingInfo,
+            filtersApplied: result.filtersApplied,
+            pagination: result.pagination,
+            data: result.workers || result
+        });
+    } catch (error) {
+        console.error("Error in matchJobCardWorkersController:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to match workers for JobCard"
+        });
+    }
+};
+
+// 2. Dedicated Quick Enquiry Worker Matcher
+const matchQuickEnquiryWorkersController = async (req, res) => {
+    try {
+        const { quickEnquiryId } = req.params;
+        const queryOptions = {
+            enquiryId: quickEnquiryId,
+            matchService: req.query.matchService !== undefined ? req.query.matchService : false,
+            filterBusy: req.query.filterBusy !== undefined ? req.query.filterBusy : true,
+            matchGender: req.query.matchGender !== undefined ? req.query.matchGender : true,
+            matchRadius: req.query.matchRadius !== undefined ? req.query.matchRadius : true,
+            radius: req.query.radius !== undefined ? req.query.radius : 15,
+            matchSkills: req.query.matchSkills !== undefined ? req.query.matchSkills : false,
+            matchCapacity: req.query.matchCapacity !== undefined ? req.query.matchCapacity : false,
+            ...req.query
+        };
+
+        const result = await workerMatchingService.findMatchedWorkersForBooking(queryOptions);
+
+        return res.status(200).json({
+            success: true,
+            message: "Quick Enquiry candidate workers matched successfully",
+            totalMatched: result.totalMatched !== undefined ? result.totalMatched : (result.workers ? result.workers.length : 0),
+            bookingInfo: result.bookingInfo,
+            filtersApplied: result.filtersApplied,
+            pagination: result.pagination,
+            data: result.workers || result
+        });
+    } catch (error) {
+        console.error("Error in matchQuickEnquiryWorkersController:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to match workers for Quick Enquiry"
+        });
+    }
+};
+
+// 3. Dedicated Service Enquiry Worker Matcher
+const matchServiceEnquiryWorkersController = async (req, res) => {
+    try {
+        const { serviceEnquiryId } = req.params;
+        const queryOptions = {
+            enquiryId: serviceEnquiryId,
+            matchService: req.query.matchService !== undefined ? req.query.matchService : true,
+            filterBusy: req.query.filterBusy !== undefined ? req.query.filterBusy : true,
+            matchGender: req.query.matchGender !== undefined ? req.query.matchGender : true,
+            matchRadius: req.query.matchRadius !== undefined ? req.query.matchRadius : true,
+            radius: req.query.radius !== undefined ? req.query.radius : 15,
+            matchSkills: req.query.matchSkills !== undefined ? req.query.matchSkills : true,
+            matchCapacity: req.query.matchCapacity !== undefined ? req.query.matchCapacity : false,
+            ...req.query
+        };
+
+        const result = await workerMatchingService.findMatchedWorkersForBooking(queryOptions);
+
+        return res.status(200).json({
+            success: true,
+            message: "Service Enquiry candidate workers matched successfully",
+            totalMatched: result.totalMatched !== undefined ? result.totalMatched : (result.workers ? result.workers.length : 0),
+            bookingInfo: result.bookingInfo,
+            filtersApplied: result.filtersApplied,
+            pagination: result.pagination,
+            data: result.workers || result
+        });
+    } catch (error) {
+        console.error("Error in matchServiceEnquiryWorkersController:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to match workers for Service Enquiry"
         });
     }
 };
@@ -655,5 +772,8 @@ module.exports = {
     adminApproveWorkerController,
     getWorkersPendingApprovalController,
     matchWorkersForBookingController,
-    matchBookingWorkersController: matchWorkersForBookingController
+    matchBookingWorkersController: matchWorkersForBookingController,
+    matchJobCardWorkersController,
+    matchQuickEnquiryWorkersController,
+    matchServiceEnquiryWorkersController
 };

@@ -38,6 +38,28 @@ const getSkillsForService = async (serviceId, plan = null) => {
     const catName = (service.subCategory?.category?.name || "").toLowerCase().trim();
     const selectedPlan = (plan || "").toLowerCase().trim();
 
+    // Check if skillCategory is explicitly set on service
+    let directSkillCategory = service.skillCategory;
+    let resolvedCategory = null;
+
+    if (directSkillCategory) {
+        if (typeof directSkillCategory === "object" && directSkillCategory._id) {
+            resolvedCategory = directSkillCategory.name || directSkillCategory.categoryName || "";
+        } else if (typeof directSkillCategory === "string") {
+            resolvedCategory = directSkillCategory;
+        } else if (mongoose.isValidObjectId(directSkillCategory)) {
+            try {
+                const ServiceCategory = mongoose.model("ServiceCategory");
+                const foundCat = await ServiceCategory.findById(directSkillCategory).select("name").lean();
+                if (foundCat?.name) {
+                    resolvedCategory = foundCat.name;
+                }
+            } catch (e) {}
+        }
+    }
+
+    const resolvedCatLower = (resolvedCategory || "").toLowerCase().trim();
+
     // 1. One Time Services: Skills must NOT be shown
     if (serviceType === "one time") {
         return {
@@ -47,12 +69,17 @@ const getSkillsForService = async (serviceId, plan = null) => {
             showSkills: false,
             skillCategory: null,
             message: "Skills are not applicable for one-time services",
-            skills: []
+            skills: [],
+            availableSkills: []
         };
     }
 
     // 2. Nurse Services
-    if (catName.includes("nurse") || serviceName.includes("nurse")) {
+    if (
+        resolvedCatLower.includes("nurse") ||
+        catName.includes("nurse") ||
+        serviceName.includes("nurse")
+    ) {
         const nurseSkills = await Skill.find({ category: "NURSE", isActive: true })
             .select("_id name category")
             .sort({ name: 1 })
@@ -64,13 +91,15 @@ const getSkillsForService = async (serviceId, plan = null) => {
             serviceType: service.serviceType,
             showSkills: true,
             skillCategory: "NURSE",
-            skills: nurseSkills
+            skills: nurseSkills,
+            availableSkills: nurseSkills
         };
     }
 
     // 3. GDA Advance Services
     const isAdvance =
         selectedPlan === "advance" ||
+        resolvedCatLower.includes("advance") ||
         subCatName.includes("advance") ||
         serviceName.includes("advance");
 
@@ -86,7 +115,8 @@ const getSkillsForService = async (serviceId, plan = null) => {
             serviceType: service.serviceType,
             showSkills: true,
             skillCategory: "GDA ADVANCE",
-            skills: advanceSkills
+            skills: advanceSkills,
+            availableSkills: advanceSkills
         };
     }
 
@@ -102,7 +132,8 @@ const getSkillsForService = async (serviceId, plan = null) => {
         serviceType: service.serviceType,
         showSkills: true,
         skillCategory: "GDA BASIC",
-        skills: basicSkills
+        skills: basicSkills,
+        availableSkills: basicSkills
     };
 };
 
