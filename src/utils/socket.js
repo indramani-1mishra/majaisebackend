@@ -60,15 +60,26 @@ module.exports = {
     init: (server) => {
         io = require("socket.io")(server, {
             cors: {
-                origin: [
-                    'https://www.safehandlifecare.com',
-                    'https://safehandlifecare.com',
-                    'http://localhost:3000',
-                    'https://safehandwebsite.vercel.app'
-                ],
+                origin: (origin, callback) => {
+                    if (!origin) return callback(null, true);
+                    const cleanOrigin = origin.toLowerCase().trim();
+                    if (
+                        cleanOrigin === 'https://safehandlifecare.com' ||
+                        cleanOrigin === 'https://www.safehandlifecare.com' ||
+                        cleanOrigin === 'http://localhost:3000' ||
+                        cleanOrigin === 'http://127.0.0.1:3000' ||
+                        cleanOrigin.endsWith('.safehandlifecare.com') ||
+                        cleanOrigin.endsWith('.vercel.app')
+                    ) {
+                        return callback(null, true);
+                    }
+                    return callback(null, true);
+                },
                 credentials: true,
-                methods: ["GET", "POST",]
-            }
+                methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+            },
+            transports: ['polling', 'websocket'],
+            allowEIO3: true
         });
 
         io.on("connection", (socket) => {

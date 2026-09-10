@@ -257,34 +257,6 @@ const findMatchedWorkersForBooking = async (options = {}) => {
         const targetSkillNames = normalizedSkillsData.requestedSkills || [];
         const targetSkillIdStrs = targetSkillObjectIds.map(id => id.toString());
         const totalReqSkills = targetSkillNames.length;
-<<<<<<< HEAD
-        // Parse 6-Stage Filter Pipeline flags
-        const isMatchService = options.matchService === undefined || options.matchService === null 
-            ? true 
-            : (options.matchService === true || options.matchService === 'true' || options.matchService === 1 || options.matchService === '1');
-
-        const isFilterBusy = filterBusy === undefined || filterBusy === null
-            ? true
-            : (filterBusy === true || filterBusy === 'true' || filterBusy === 1 || filterBusy === '1');
-
-        const isMatchGender = matchGender === undefined || matchGender === null
-            ? true
-            : (matchGender === true || matchGender === 'true' || matchGender === 1 || matchGender === '1');
-
-        const isMatchRadius = options.matchRadius === undefined || options.matchRadius === null
-            ? true
-            : (options.matchRadius === true || options.matchRadius === 'true' || options.matchRadius === 1 || options.matchRadius === '1');
-
-        const isMatchCapacity = options.matchCapacity === true || options.matchCapacity === 'true' || options.matchCapacity === 1 || options.matchCapacity === '1';
-
-        const isMatchHeight = isMatchCapacity || matchHeightCapacity === true || matchHeightCapacity === 'true' || matchHeightCapacity === 1 || matchHeightCapacity === '1';
-        const isMatchWeight = isMatchCapacity || matchWeightCapacity === true || matchWeightCapacity === 'true' || matchWeightCapacity === 1 || matchWeightCapacity === '1';
-
-        const isMatchSkills = matchSkills === undefined || matchSkills === null 
-            ? true 
-            : (matchSkills === true || matchSkills === 'true' || matchSkills === 1 || matchSkills === '1');
-=======
->>>>>>> c2dd178125b20428aed88532d766f01926371f03
 
         // --- Funnel Metrics Tracking ---
         const totalActiveWorkers = await Worker.countDocuments({ isActive: true });
@@ -299,38 +271,6 @@ const findMatchedWorkersForBooking = async (options = {}) => {
             finalMatchedCount: 0
         };
 
-<<<<<<< HEAD
-        // STAGE 1: Service matching
-        if (isMatchService && resolvedServiceId) {
-            workerQuery.services = new mongoose.Types.ObjectId(resolvedServiceId);
-        }
-
-        // STAGE 2: isBusy filter
-        if (isFilterBusy && !is12Hour) {
-            workerQuery.isBusy = false;
-        }
-
-        // STAGE 3: Preferred Staff Gender filter
-        if (isMatchGender && preferredStaff) {
-            const cleanPref = preferredStaff.toLowerCase().trim();
-            if (["male", "female"].includes(cleanPref)) {
-                workerQuery.gender = cleanPref;
-            }
-        }
-
-        // STAGE 6a: Height capacity filter
-        if (isMatchHeight && patientHeight && !isNaN(patientHeight)) {
-            workerQuery.hightcapitity = { $gte: Number(patientHeight) };
-        }
-
-        // STAGE 6b: Weight capacity filter
-        if (isMatchWeight && patientWeight && !isNaN(patientWeight)) {
-            workerQuery.weightcapacity = { $gte: Number(patientWeight) };
-        }
-
-        // Query active workers
-        const candidates = await Worker.find(workerQuery)
-=======
         // =========================================================================
         // STAGE 1: Service Matching
         // =========================================================================
@@ -340,7 +280,6 @@ const findMatchedWorkersForBooking = async (options = {}) => {
         }
 
         let stage1Candidates = await Worker.find(stage1Query)
->>>>>>> c2dd178125b20428aed88532d766f01926371f03
             .select("-refreshToken -otp -otpExpires -documents -__v")
             .populate("services", "name serviceType")
             .populate("skills", "name category")
@@ -579,7 +518,6 @@ const findMatchedWorkersForBooking = async (options = {}) => {
             };
         });
 
-<<<<<<< HEAD
         // 8.5 Optional search query filtering (by name, phone, workerId, city, or skills)
         const searchQuery = (options.search || options.q || '').toString().trim().toLowerCase();
         if (searchQuery) {
@@ -596,9 +534,6 @@ const findMatchedWorkersForBooking = async (options = {}) => {
         }
 
         // 9. Sort: Closest distance first, workers with known distance prioritized
-=======
-        // Sort: Closest distance first, then higher skill match score
->>>>>>> c2dd178125b20428aed88532d766f01926371f03
         processedWorkers.sort((a, b) => {
             if (a.distance && b.distance) {
                 if (a.distance.km !== b.distance.km) {

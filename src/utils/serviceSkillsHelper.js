@@ -51,32 +51,6 @@ const getSkillsForService = async (serviceId, plan = null) => {
 
     const serviceType = (service.serviceType || "").toLowerCase().trim();
 
-<<<<<<< HEAD
-    // Check if skillCategory is explicitly set on service
-    let directSkillCategory = service.skillCategory;
-    let resolvedCategory = null;
-
-    if (directSkillCategory) {
-        if (typeof directSkillCategory === "object" && directSkillCategory._id) {
-            resolvedCategory = directSkillCategory.name || directSkillCategory.categoryName || "";
-        } else if (typeof directSkillCategory === "string") {
-            resolvedCategory = directSkillCategory;
-        } else if (mongoose.isValidObjectId(directSkillCategory)) {
-            try {
-                const ServiceCategory = mongoose.model("ServiceCategory");
-                const foundCat = await ServiceCategory.findById(directSkillCategory).select("name").lean();
-                if (foundCat?.name) {
-                    resolvedCategory = foundCat.name;
-                }
-            } catch (e) {}
-        }
-    }
-
-    const resolvedCatLower = (resolvedCategory || "").toLowerCase().trim();
-
-    // 1. One Time Services: Skills must NOT be shown
-    if (serviceType === "one time") {
-=======
     // Check by ID (no character/string matching!)
     const skillCatId = service.skillCategory ? service.skillCategory.toString() : null;
     const subCatId = service.subCategory?._id ? service.subCategory._id.toString() : (service.subCategory ? service.subCategory.toString() : null);
@@ -84,73 +58,31 @@ const getSkillsForService = async (serviceId, plan = null) => {
 
     let targetSkillCategory = SKILL_CATEGORY_ID_MAP[skillCatId] || SKILL_CATEGORY_ID_MAP[subCatId] || SKILL_CATEGORY_ID_MAP[parentCatId] || null;
 
+    // Fallback: check names if direct category ID mapping wasn't present
+    if (!targetSkillCategory) {
+        const catName = (service.subCategory?.category?.name || "").toLowerCase();
+        const subCatName = (service.subCategory?.name || "").toLowerCase();
+        const sName = (service.name || "").toLowerCase();
+        if (catName.includes("nurse") || subCatName.includes("nurse") || sName.includes("nurse")) {
+            targetSkillCategory = "NURSE";
+        } else if (subCatName.includes("advance") || sName.includes("advance")) {
+            targetSkillCategory = "GDA ADVANCE";
+        } else if (subCatName.includes("basic") || sName.includes("basic") || catName.includes("gda") || subCatName.includes("gda")) {
+            targetSkillCategory = "GDA BASIC";
+        }
+    }
+
     // 1. One Time Services or services without an assigned skill category: Skills must NOT be shown
     if (serviceType === "one time" || !targetSkillCategory) {
->>>>>>> c2dd178125b20428aed88532d766f01926371f03
         return {
             serviceId: service._id,
             serviceName: service.name,
             serviceType: service.serviceType,
             showSkills: false,
             skillCategory: null,
-<<<<<<< HEAD
-            message: "Skills are not applicable for one-time services",
+            message: "Skills are not applicable for this service",
             skills: [],
             availableSkills: []
-        };
-    }
-
-    // 2. Nurse Services
-    if (
-        resolvedCatLower.includes("nurse") ||
-        catName.includes("nurse") ||
-        serviceName.includes("nurse")
-    ) {
-        const nurseSkills = await Skill.find({ category: "NURSE", isActive: true })
-            .select("_id name category")
-            .sort({ name: 1 })
-            .lean();
-
-        return {
-            serviceId: service._id,
-            serviceName: service.name,
-            serviceType: service.serviceType,
-            showSkills: true,
-            skillCategory: "NURSE",
-            skills: nurseSkills,
-            availableSkills: nurseSkills
-        };
-    }
-
-    // 3. GDA Advance Services
-    const isAdvance =
-        selectedPlan === "advance" ||
-        resolvedCatLower.includes("advance") ||
-        subCatName.includes("advance") ||
-        serviceName.includes("advance");
-
-    if (isAdvance) {
-        const advanceSkills = await Skill.find({ category: "GDA ADVANCE", isActive: true })
-            .select("_id name category")
-            .sort({ name: 1 })
-            .lean();
-
-        return {
-            serviceId: service._id,
-            serviceName: service.name,
-            serviceType: service.serviceType,
-            showSkills: true,
-            skillCategory: "GDA ADVANCE",
-            skills: advanceSkills,
-            availableSkills: advanceSkills
-        };
-    }
-
-    // 4. GDA Basic Services (Default for GDA / attendants / caregivers)
-    const basicSkills = await Skill.find({ category: "GDA BASIC", isActive: true })
-=======
-            message: "Skills are not applicable for this service",
-            skills: []
         };
     }
 
@@ -164,7 +96,6 @@ const getSkillsForService = async (serviceId, plan = null) => {
 
     // Fetch skills directly matching target category
     const skills = await Skill.find({ category: targetSkillCategory, isActive: true })
->>>>>>> c2dd178125b20428aed88532d766f01926371f03
         .select("_id name category")
         .sort({ name: 1 })
         .lean();
@@ -174,14 +105,9 @@ const getSkillsForService = async (serviceId, plan = null) => {
         serviceName: service.name,
         serviceType: service.serviceType,
         showSkills: true,
-<<<<<<< HEAD
-        skillCategory: "GDA BASIC",
-        skills: basicSkills,
-        availableSkills: basicSkills
-=======
         skillCategory: targetSkillCategory,
-        skills
->>>>>>> c2dd178125b20428aed88532d766f01926371f03
+        skills,
+        availableSkills: skills
     };
 };
 

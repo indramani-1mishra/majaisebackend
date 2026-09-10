@@ -18,7 +18,6 @@ router.post(
 router.get("/getbyphone/:phone", allowAnyAuth, workerController.getWorkerByPhoneController);
 router.get("/getbyemail/:email", allowAnyAuth, workerController.getWorkerByEmailController);
 
-<<<<<<< HEAD
 // Worker Matchmaking Engine (GET & POST)
 router.get("/match-booking", allowAnyAuth, workerController.matchBookingWorkersController);
 router.post("/match-booking", allowAnyAuth, workerController.matchBookingWorkersController);
@@ -27,9 +26,6 @@ router.post("/match-booking", allowAnyAuth, workerController.matchBookingWorkers
 router.get("/match-jobcard/:jobCardId", allowAnyAuth, workerController.matchJobCardWorkersController);
 router.get("/match-quick-enquiry/:quickEnquiryId", allowAnyAuth, workerController.matchQuickEnquiryWorkersController);
 router.get("/match-service-enquiry/:serviceEnquiryId", allowAnyAuth, workerController.matchServiceEnquiryWorkersController);
-
-=======
->>>>>>> c2dd178125b20428aed88532d766f01926371f03
 
 // Update Worker - Admin only
 router.put(

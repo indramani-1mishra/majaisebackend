@@ -15,29 +15,35 @@ const { NODE_ENV } = require('./config/serverConfig')
 
 
 const app = express();
-const allowedOrigins = [
-    'https://www.safehandlifecare.com',
-    'https://safehandlifecare.com',
-    'http://localhost:3000',
-    'https://safehandwebsite-8lrs.vercel.app'
-
-];
+const isAllowedOrigin = (origin) => {
+    if (!origin) return true;
+    const cleanOrigin = origin.toLowerCase().trim();
+    if (
+        cleanOrigin === 'https://safehandlifecare.com' ||
+        cleanOrigin === 'https://www.safehandlifecare.com' ||
+        cleanOrigin === 'http://localhost:3000' ||
+        cleanOrigin === 'http://127.0.0.1:3000' ||
+        cleanOrigin.endsWith('.safehandlifecare.com') ||
+        cleanOrigin.endsWith('.vercel.app') ||
+        cleanOrigin.includes('ccavenue.com') ||
+        cleanOrigin.includes('kotak.com')
+    ) {
+        return true;
+    }
+    return false;
+};
 
 const corsOptions = {
     origin: (origin, callback) => {
-        if (!origin) {
-            return callback(null, true);
+        if (isAllowedOrigin(origin)) {
+            callback(null, true);
+        } else {
+            callback(null, false);
         }
-        if (allowedOrigins.includes(origin)) {
-            return callback(null, true);
-        }
-        // Allow payment gateway callback redirects
-        if (origin.includes("ccavenue.com") || origin.includes("kotak.com")) {
-            return callback(null, true);
-        }
-        callback(new Error(`CORS policy error: origin ${origin} not allowed`));
     },
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin']
 };
 
 // Middlewares

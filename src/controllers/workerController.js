@@ -632,17 +632,12 @@ const matchWorkersForJobCardController = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-<<<<<<< HEAD
             message: "Workers matched and filtered successfully",
             totalMatched: result.totalMatched !== undefined ? result.totalMatched : (result.workers ? result.workers.length : 0),
             bookingInfo: result.bookingInfo,
             filtersApplied: result.filtersApplied,
             pagination: result.pagination,
             data: result.workers || result
-=======
-            message: "Workers matched successfully for JobCard",
-            data: result
->>>>>>> c2dd178125b20428aed88532d766f01926371f03
         });
     } catch (error) {
         console.error("Error in matchWorkersForJobCardController:", error);
@@ -837,15 +832,12 @@ module.exports = {
     uploadDocumentsController,
     adminApproveWorkerController,
     getWorkersPendingApprovalController,
-<<<<<<< HEAD
     matchWorkersForBookingController,
     matchBookingWorkersController: matchWorkersForBookingController,
     matchJobCardWorkersController,
     matchQuickEnquiryWorkersController,
-    matchServiceEnquiryWorkersController
-=======
+    matchServiceEnquiryWorkersController,
     matchWorkersForJobCardController,
     matchWorkersForQuickEnquiryController,
     matchWorkersForServiceEnquiryController
->>>>>>> c2dd178125b20428aed88532d766f01926371f03
 };
