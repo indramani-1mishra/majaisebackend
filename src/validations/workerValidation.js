@@ -1,5 +1,10 @@
 const Joi = require("joi");
 
+const cityPreferenceValidation = Joi.alternatives().try(
+    Joi.array().items(Joi.string()),
+    Joi.string().allow("")
+).optional();
+
 // 🔥 CREATE WORKER VALIDATION
 const createWorkerSchema = Joi.object({
     name: Joi.string().trim().min(2).max(50).required(),
@@ -31,10 +36,26 @@ const createWorkerSchema = Joi.object({
     pincode: Joi.string().allow("").optional(),
     landmark: Joi.string().allow("").optional(),
     state: Joi.string().allow("").optional(),
-    prefer_city: Joi.array().items(Joi.string()).min(1).required(),
+    latitude: Joi.string().allow("").optional(),
+    longitude: Joi.string().allow("").optional(),
+
+    // Flexible preferred city fields and aliases
+    prefer_city: cityPreferenceValidation,
+    perferdworkingcity: cityPreferenceValidation,
+    preferedworkingcity: cityPreferenceValidation,
+    preferredworkingcity: cityPreferenceValidation,
+    preferredWorkingCity: cityPreferenceValidation,
+    preferredCity: cityPreferenceValidation,
+    preferredcity: cityPreferenceValidation,
+    workingCity: cityPreferenceValidation,
+    workingcity: cityPreferenceValidation,
+
     Religion: Joi.string().allow("").optional(),
 
-    services: Joi.array().items(Joi.string()).optional(),
+    services: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
     documents: Joi.array().items(
         Joi.alternatives().try(
             Joi.string(),
@@ -62,8 +83,34 @@ const createWorkerSchema = Joi.object({
     // Onboarding Upgrades
     alternativeNumber: Joi.string().allow("").optional(),
     experience: Joi.number().min(0).optional(),
-    skills: Joi.array().items(Joi.string()).optional(),
+    skills: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
     applyingFor: Joi.string().valid("GDA", "GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS").optional(),
+    highestQualification: Joi.string().allow("").optional(),
+    collegeName: Joi.string().allow("").optional(),
+    registrationNumber: Joi.string().allow("").optional(),
+    passingYear: Joi.number().allow(null).optional(),
+    experienceRange: Joi.string().allow("").optional(),
+    employmentStatus: Joi.string().allow("").optional(),
+    currentOrgName: Joi.string().allow("", null).optional(),
+    handledCases: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
+    preferredWorkArea: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
+    nearbyAreas: Joi.string().allow("").optional(),
+    timeSlots: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
+    emergencyVisits: Joi.string().allow("").optional(),
+    ownVehicle: Joi.string().allow("").optional(),
+    maxTravelDistance: Joi.string().allow("").optional(),
 
     // 🎯 Tracking Status
     test: Joi.boolean().optional(),
@@ -73,7 +120,7 @@ const createWorkerSchema = Joi.object({
     documentsUpload: Joi.boolean().optional(),
     bankDetails: Joi.boolean().optional(),
     fullWorkerApproved: Joi.boolean().optional()
-});
+}).unknown(true);
 
 
 // 🔥 UPDATE WORKER VALIDATION
@@ -98,13 +145,29 @@ const updateWorkerSchema = Joi.object({
     pincode: Joi.string().allow("").optional(),
     landmark: Joi.string().allow("").optional(),
     state: Joi.string().allow("").optional(),
-    prefer_city: Joi.array().items(Joi.string()).min(1).optional(),
+    latitude: Joi.string().allow("").optional(),
+    longitude: Joi.string().allow("").optional(),
+
+    // Flexible preferred city fields and aliases
+    prefer_city: cityPreferenceValidation,
+    perferdworkingcity: cityPreferenceValidation,
+    preferedworkingcity: cityPreferenceValidation,
+    preferredworkingcity: cityPreferenceValidation,
+    preferredWorkingCity: cityPreferenceValidation,
+    preferredCity: cityPreferenceValidation,
+    preferredcity: cityPreferenceValidation,
+    workingCity: cityPreferenceValidation,
+    workingcity: cityPreferenceValidation,
+
     Religion: Joi.string().allow("").optional(),
 
     isActive: Joi.boolean(),
     isOnline: Joi.boolean(),
     isBusy: Joi.boolean(),
-    services: Joi.array().items(Joi.string()).optional(),
+    services: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
     documents: Joi.array().items(
         Joi.alternatives().try(
             Joi.string(),
@@ -132,19 +195,31 @@ const updateWorkerSchema = Joi.object({
     // Onboarding Upgrades
     alternativeNumber: Joi.string().allow("").optional(),
     experience: Joi.number().min(0).optional(),
-    skills: Joi.array().items(Joi.string()).optional(),
+    skills: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
     applyingFor: Joi.string().valid("GDA", "GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS").optional(),
     highestQualification: Joi.string().allow("").optional(),
     collegeName: Joi.string().allow("").optional(),
     registrationNumber: Joi.string().allow("").optional(),
-    passingYear: Joi.number().optional(),
+    passingYear: Joi.number().allow(null).optional(),
     experienceRange: Joi.string().allow("").optional(),
     employmentStatus: Joi.string().allow("").optional(),
     currentOrgName: Joi.string().allow("", null).optional(),
-    handledCases: Joi.array().items(Joi.string()).optional(),
-    preferredWorkArea: Joi.array().items(Joi.string()).optional(),
+    handledCases: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
+    preferredWorkArea: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
     nearbyAreas: Joi.string().allow("").optional(),
-    timeSlots: Joi.array().items(Joi.string()).optional(),
+    timeSlots: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
     emergencyVisits: Joi.string().allow("").optional(),
     ownVehicle: Joi.string().allow("").optional(),
     maxTravelDistance: Joi.string().allow("").optional(),
@@ -157,7 +232,7 @@ const updateWorkerSchema = Joi.object({
     documentsUpload: Joi.boolean().optional(),
     bankDetails: Joi.boolean().optional(),
     fullWorkerApproved: Joi.boolean().optional()
-});
+}).unknown(true);
 
 // 🔥 COMPLETE WORKER SELF-REGISTRATION VALIDATION
 const completeWorkerSelfRegistrationSchema = Joi.object({
@@ -174,28 +249,56 @@ const completeWorkerSelfRegistrationSchema = Joi.object({
     pincode: Joi.string().allow("").optional(),
     landmark: Joi.string().allow("").optional(),
     state: Joi.string().allow("").optional(),
-    prefer_city: Joi.array().items(Joi.string()).min(1).required(),
+    latitude: Joi.string().allow("").optional(),
+    longitude: Joi.string().allow("").optional(),
+
+    // Flexible preferred city fields and aliases
+    prefer_city: cityPreferenceValidation,
+    perferdworkingcity: cityPreferenceValidation,
+    preferedworkingcity: cityPreferenceValidation,
+    preferredworkingcity: cityPreferenceValidation,
+    preferredWorkingCity: cityPreferenceValidation,
+    preferredCity: cityPreferenceValidation,
+    preferredcity: cityPreferenceValidation,
+    workingCity: cityPreferenceValidation,
+    workingcity: cityPreferenceValidation,
+
     Religion: Joi.string().allow("").optional(),
-    services: Joi.array().items(Joi.string()).optional(),
+    services: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
     alternativeNumber: Joi.string().allow("").optional(),
     experience: Joi.number().min(0).optional(),
-    skills: Joi.array().items(Joi.string()).optional(),
+    skills: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
     applyingFor: Joi.string().valid("GDA", "GDA BASIC", "GDA ADVANCE", "NURSE", "OTHERS").optional(),
     highestQualification: Joi.string().allow("").optional(),
     collegeName: Joi.string().allow("").optional(),
     registrationNumber: Joi.string().allow("").optional(),
-    passingYear: Joi.number().optional(),
+    passingYear: Joi.number().allow(null).optional(),
     experienceRange: Joi.string().allow("").optional(),
     employmentStatus: Joi.string().allow("").optional(),
     currentOrgName: Joi.string().allow("", null).optional(),
-    handledCases: Joi.array().items(Joi.string()).optional(),
-    preferredWorkArea: Joi.array().items(Joi.string()).optional(),
+    handledCases: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
+    preferredWorkArea: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
     nearbyAreas: Joi.string().allow("").optional(),
-    timeSlots: Joi.array().items(Joi.string()).optional(),
+    timeSlots: Joi.alternatives().try(
+        Joi.array().items(Joi.string()),
+        Joi.string().allow("")
+    ).optional(),
     emergencyVisits: Joi.string().allow("").optional(),
     ownVehicle: Joi.string().allow("").optional(),
     maxTravelDistance: Joi.string().allow("").optional()
-});
+}).unknown(true);
 
 module.exports = {
     createWorkerSchema,

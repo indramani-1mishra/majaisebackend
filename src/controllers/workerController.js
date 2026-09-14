@@ -69,7 +69,8 @@ const createWorkerController = async (req, res) => {
         // Clean and parse array inputs from FormData strings
         workerData.services = cleanArray(workerData.services);
         workerData.skills = cleanArray(workerData.skills);
-        workerData.prefer_city = cleanArray(workerData.prefer_city);
+        const cityPref = workerData.prefer_city || workerData.perferdworkingcity || workerData.preferedworkingcity || workerData.preferredworkingcity || workerData.preferredWorkingCity || workerData.preferredCity || workerData.preferredcity || workerData.workingCity || workerData.workingcity;
+        if (cityPref !== undefined) workerData.prefer_city = cleanArray(cityPref);
         if (workerData.handledCases !== undefined) workerData.handledCases = cleanArray(workerData.handledCases);
         if (workerData.preferredWorkArea !== undefined) workerData.preferredWorkArea = cleanArray(workerData.preferredWorkArea);
         if (workerData.timeSlots !== undefined) workerData.timeSlots = cleanArray(workerData.timeSlots);
@@ -152,7 +153,8 @@ const updateWorkerController = async (req, res) => {
         // Clean and parse array inputs from FormData strings
         if (workerData.services !== undefined) workerData.services = cleanArray(workerData.services);
         if (workerData.skills !== undefined) workerData.skills = cleanArray(workerData.skills);
-        if (workerData.prefer_city !== undefined) workerData.prefer_city = cleanArray(workerData.prefer_city);
+        const updateCityPref = workerData.prefer_city !== undefined ? workerData.prefer_city : (workerData.perferdworkingcity || workerData.preferedworkingcity || workerData.preferredworkingcity || workerData.preferredWorkingCity || workerData.preferredCity || workerData.preferredcity || workerData.workingCity || workerData.workingcity);
+        if (updateCityPref !== undefined) workerData.prefer_city = cleanArray(updateCityPref);
         if (workerData.handledCases !== undefined) workerData.handledCases = cleanArray(workerData.handledCases);
         if (workerData.preferredWorkArea !== undefined) workerData.preferredWorkArea = cleanArray(workerData.preferredWorkArea);
         if (workerData.timeSlots !== undefined) workerData.timeSlots = cleanArray(workerData.timeSlots);
@@ -385,7 +387,8 @@ const completeWorkerSelfRegistrationController = async (req, res) => {
         // Clean and parse array inputs from FormData strings
         data.services = cleanArray(data.services);
         data.skills = cleanArray(data.skills);
-        data.prefer_city = cleanArray(data.prefer_city);
+        const selfRegCityPref = data.prefer_city || data.perferdworkingcity || data.preferedworkingcity || data.preferredworkingcity || data.preferredWorkingCity || data.preferredCity || data.preferredcity || data.workingCity || data.workingcity;
+        if (selfRegCityPref !== undefined) data.prefer_city = cleanArray(selfRegCityPref);
 
         const worker = await workerService.completeWorkerSelfRegistration(workerId, data);
 
