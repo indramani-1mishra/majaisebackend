@@ -59,6 +59,24 @@ const PaymentTransactionSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.Mixed, // Raw decrypted JSON response for debugging/auditing
         default: null
     },
+    gateway: {
+        type: String,
+        enum: ["ICICI", "KOTAK", "MANUAL"],
+        default: "ICICI",
+        index: true
+    },
+    customerName: {
+        type: String,
+        default: null
+    },
+    customerPhone: {
+        type: String,
+        default: null
+    },
+    customerEmail: {
+        type: String,
+        default: null
+    },
     proofUrl: {
         type: String,
         default: null

@@ -19,11 +19,29 @@ const normalizePaymentMethod = (method) => {
     return "upi";
 };
 
-// Initiate payment transaction
+// Initiate payment transaction (Default: ICICI Bank Orange PG, Fallback: Kotak CCAvenue)
 const initiatePayment = async (req, res) => {
     try {
-        const { amount, referenceType, referenceId, userId, billingName, billingTel, billingEmail, billingAddress, billingCity, billingState, billingZip } = req.body;
-        console.log(req.body);
+        const {
+            amount,
+            referenceType,
+            referenceId,
+            userId,
+            billingName,
+            name,
+            billingTel,
+            phone,
+            billingEmail,
+            email,
+            billingAddress,
+            billingCity,
+            billingState,
+            billingZip,
+            gateway,
+            clientRedirectUrl,
+            returnURL: customReturnURL
+        } = req.body;
+
         if (!amount || !referenceType || !referenceId) {
             return res.status(400).json({
                 success: false,
@@ -31,92 +49,218 @@ const initiatePayment = async (req, res) => {
             });
         }
 
-        const { KOTAK_MERCHANT_ID, KOTAK_ACCESS_CODE, KOTAK_WORKING_KEY, KOTAK_BASE_URL } = serverConfig;
+        // Automatic gateway detection: Default to ICICI unless explicitly requested as KOTAK
+        const selectedGateway = (gateway && typeof gateway === "string" && gateway.trim().toUpperCase() === "KOTAK")
+            ? "KOTAK"
+            : "ICICI";
 
-        if (!KOTAK_MERCHANT_ID || !KOTAK_ACCESS_CODE || !KOTAK_WORKING_KEY) {
-            return res.status(500).json({
-                success: false,
-                message: "Kotak payment gateway configuration is missing on the server."
-            });
-        }
-
-        // Generate unique Order ID
+        const customerName = (billingName || name || "Customer").trim();
+        const customerMobile = (billingTel || phone || "9999999999").trim();
+        const customerEmail = (billingEmail || email || "support@safehandlifecare.com").trim();
         const orderId = `ORD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-        // Create transaction in database
-        const transaction = await PaymentTransaction.create({
-            orderId,
-            userId,
-            referenceType,
-            referenceId,
-            amount,
-            status: "pending",
-            gatewayResponse: {
-                billing_name: billingName || "",
-                billing_tel: billingTel || "",
-                billing_email: billingEmail || "",
-                billing_address: billingAddress || "",
-                billing_city: billingCity || "",
-                billing_state: billingState || "",
-                billing_zip: billingZip || ""
+        if (selectedGateway === "ICICI") {
+            if (!serverConfig.ICICI_SECURE_KEY) {
+                return res.status(500).json({
+                    success: false,
+                    message: "ICICI payment gateway configuration is missing on the server (ICICI_SECURE_KEY is not set in .env)."
+                });
             }
-        });
 
-        // Sync to JobCard
-        try {
-            const { syncJobCardTransactions } = require("../services/jobcartservice");
-            if (referenceType === "JobCard") {
-                await syncJobCardTransactions(referenceId);
-            } else if (referenceType === "Enquiry") {
-                const JobCardModel = require("../modals/jobcartModel");
-                const jobCard = await JobCardModel.findOne({ inquiryId: referenceId });
-                if (jobCard) {
-                    await syncJobCardTransactions(jobCard._id);
-                }
+            let returnURL = customReturnURL;
+            if (!returnURL || returnURL.includes("localhost") || returnURL.includes("127.0.0.1") || returnURL.startsWith("http://") || /^\d+\.\d+\.\d+\.\d+/.test(returnURL.replace(/^https?:\/\//, ''))) {
+                returnURL = serverConfig.ICICI_RETURN_URL || "https://safehandlifecare.com/api/payments/icici/callback";
             }
-        } catch (syncErr) {
-            console.error("Failed to sync JobCard transactions during initiatePayment:", syncErr.message);
-        }
 
-        // Setup dynamic callback URLs based on current host
-        const host = req.get("host") || "";
-        const forwardedProto = req.headers["x-forwarded-proto"];
-        const protocol = (forwardedProto && typeof forwardedProto === "string")
-            ? forwardedProto
-            : (host.includes("api.safehandlifecare.com") ? "https" : req.protocol);
+            const now = new Date();
+            const utcTime = now.getTime() + (now.getTimezoneOffset() * 60000);
+            const istTime = new Date(utcTime + (3600000 * 5.5));
+            const pad = (n) => String(n).padStart(2, '0');
+            const txnDate = `${istTime.getFullYear()}${pad(istTime.getMonth() + 1)}${pad(istTime.getDate())}${pad(istTime.getHours())}${pad(istTime.getMinutes())}${pad(istTime.getSeconds())}`;
 
+            const reqData = {
+                merchantId: serverConfig.ICICI_MERCHANT_ID,
+                aggregatorID: serverConfig.ICICI_AGGREGATOR_ID,
+                merchantTxnNo: orderId,
+                amount: Number(amount).toFixed(2),
+                currencyCode: "356",
+                payType: "0",
+                customerEmailID: customerEmail,
+                transactionType: "SALE",
+                returnURL: returnURL,
+                txnDate: txnDate,
+                customerMobileNo: customerMobile,
+                customerName: customerName,
+                addlParam1: referenceType || "DirectPayment",
+                addlParam2: referenceId ? String(referenceId) : "000"
+            };
 
-        const successUrl = `${protocol}://${host}/api/payments/success`;
-        const cancelUrl = `${protocol}://${host}/api/payments/cancel`;
+            const sortedKeys = Object.keys(reqData).filter(k => k !== 'secureHash').sort();
+            const hashText = sortedKeys.map(k => {
+                const val = reqData[k];
+                return (val !== null && val !== undefined) ? String(val) : '';
+            }).join('');
 
-        // Build CCAvenue query parameter string
-        let billingParams = "";
-        if (billingName) billingParams += `&billing_name=${encodeURIComponent(billingName)}`;
-        if (billingTel) billingParams += `&billing_tel=${encodeURIComponent(billingTel)}`;
-        if (billingEmail) billingParams += `&billing_email=${encodeURIComponent(billingEmail)}`;
-        if (billingAddress) billingParams += `&billing_address=${encodeURIComponent(billingAddress)}`;
-        if (billingCity) billingParams += `&billing_city=${encodeURIComponent(billingCity)}`;
-        if (billingState) billingParams += `&billing_state=${encodeURIComponent(billingState)}`;
-        if (billingZip) billingParams += `&billing_zip=${encodeURIComponent(billingZip)}`;
+            const crypto = require('crypto');
+            const secureHash = crypto.createHmac('sha256', serverConfig.ICICI_SECURE_KEY).update(hashText).digest('hex');
+            reqData.secureHash = secureHash;
 
-        const gatewayAmount = amount ? amount : "1.00";
-        const plainTextRequest = `merchant_id=${KOTAK_MERCHANT_ID}&order_id=${orderId}&amount=${gatewayAmount}&currency=INR&redirect_url=${encodeURIComponent(successUrl)}&cancel_url=${encodeURIComponent(cancelUrl)}&language=EN${billingParams}`;
-
-        // Encrypt payload
-        const encRequest = paymentCrypto.encrypt(plainTextRequest, KOTAK_WORKING_KEY);
-        const actionUrl = `${KOTAK_BASE_URL}/transaction/transaction.do?command=initiateTransaction`;
-
-        return res.status(200).json({
-            success: true,
-            data: {
+            const transaction = await PaymentTransaction.create({
                 orderId,
-                paymentUrl: actionUrl,
-                encRequest,
-                accessCode: KOTAK_ACCESS_CODE,
-                transaction
-            }
-        });
+                userId: userId || null,
+                referenceType,
+                referenceId: referenceId || null,
+                amount: Number(amount),
+                gateway: "ICICI",
+                paymentMethod: "ICICI_PG",
+                customerName,
+                customerPhone: customerMobile,
+                customerEmail,
+                status: "pending",
+                gatewayResponse: {
+                    billing_name: customerName,
+                    billing_tel: customerMobile,
+                    billing_email: customerEmail,
+                    billing_address: billingAddress || "",
+                    billing_city: billingCity || "",
+                    billing_state: billingState || "",
+                    billing_zip: billingZip || "",
+                    clientRedirectUrl: clientRedirectUrl || "",
+                    reqData
+                }
+            });
 
+            // Sync with JobCard if applicable
+            try {
+                const { syncJobCardTransactions } = require("../services/jobcartservice");
+                if (referenceType === "JobCard") {
+                    await syncJobCardTransactions(referenceId);
+                } else if (referenceType === "Enquiry") {
+                    const JobCardModel = require("../modals/jobcartModel");
+                    const jobCard = await JobCardModel.findOne({ inquiryId: referenceId });
+                    if (jobCard) await syncJobCardTransactions(jobCard._id);
+                }
+            } catch (syncErr) {
+                console.error("Failed to sync JobCard transactions during ICICI initiate:", syncErr.message);
+            }
+
+            console.log("Initiating ICICI PG Sale Request for Order:", orderId);
+            const axios = require('axios');
+            const response = await axios.post(serverConfig.ICICI_INITIATE_URL, reqData, {
+                headers: { 'Content-Type': 'application/json' }
+            });
+
+            console.log("ICICI PG Sale Response:", response.data);
+
+            if (response.data && response.data.responseCode === "R1000") {
+                const redirectUrl = `${response.data.redirectURI}?tranCtx=${response.data.tranCtx}`;
+                return res.status(200).json({
+                    success: true,
+                    gateway: "ICICI",
+                    orderId,
+                    redirectUrl,
+                    paymentUrl: redirectUrl,
+                    data: {
+                        ...response.data,
+                        orderId,
+                        redirectUrl,
+                        paymentUrl: redirectUrl,
+                        transaction
+                    }
+                });
+            } else {
+                return res.status(400).json({
+                    success: false,
+                    gateway: "ICICI",
+                    message: response.data?.message || `Initiate Sale failed with code: ${response.data?.responseCode}`,
+                    data: response.data
+                });
+            }
+        } else {
+            // Kotak CCAvenue Flow
+            const { KOTAK_MERCHANT_ID, KOTAK_ACCESS_CODE, KOTAK_WORKING_KEY, KOTAK_BASE_URL } = serverConfig;
+
+            if (!KOTAK_MERCHANT_ID || !KOTAK_ACCESS_CODE || !KOTAK_WORKING_KEY) {
+                return res.status(500).json({
+                    success: false,
+                    message: "Kotak payment gateway configuration is missing on the server."
+                });
+            }
+
+            const transaction = await PaymentTransaction.create({
+                orderId,
+                userId: userId || null,
+                referenceType,
+                referenceId: referenceId || null,
+                amount: Number(amount),
+                gateway: "KOTAK",
+                paymentMethod: "KOTAK_PG",
+                customerName,
+                customerPhone: customerMobile,
+                customerEmail,
+                status: "pending",
+                gatewayResponse: {
+                    billing_name: customerName,
+                    billing_tel: customerMobile,
+                    billing_email: customerEmail,
+                    billing_address: billingAddress || "",
+                    billing_city: billingCity || "",
+                    billing_state: billingState || "",
+                    billing_zip: billingZip || "",
+                    clientRedirectUrl: clientRedirectUrl || ""
+                }
+            });
+
+            // Sync to JobCard
+            try {
+                const { syncJobCardTransactions } = require("../services/jobcartservice");
+                if (referenceType === "JobCard") {
+                    await syncJobCardTransactions(referenceId);
+                } else if (referenceType === "Enquiry") {
+                    const JobCardModel = require("../modals/jobcartModel");
+                    const jobCard = await JobCardModel.findOne({ inquiryId: referenceId });
+                    if (jobCard) await syncJobCardTransactions(jobCard._id);
+                }
+            } catch (syncErr) {
+                console.error("Failed to sync JobCard transactions during Kotak initiate:", syncErr.message);
+            }
+
+            const host = (req && typeof req.get === "function" ? req.get("host") : (req?.headers?.host || "")) || "";
+            const forwardedProto = req?.headers ? req.headers["x-forwarded-proto"] : null;
+            const protocol = (forwardedProto && typeof forwardedProto === "string")
+                ? forwardedProto
+                : (host.includes("api.safehandlifecare.com") ? "https" : (req?.protocol || "https"));
+
+            const successUrl = `${protocol}://${host}/api/payments/success`;
+            const cancelUrl = `${protocol}://${host}/api/payments/cancel`;
+
+            let billingParams = "";
+            if (customerName) billingParams += `&billing_name=${encodeURIComponent(customerName)}`;
+            if (customerMobile) billingParams += `&billing_tel=${encodeURIComponent(customerMobile)}`;
+            if (customerEmail) billingParams += `&billing_email=${encodeURIComponent(customerEmail)}`;
+            if (billingAddress) billingParams += `&billing_address=${encodeURIComponent(billingAddress)}`;
+            if (billingCity) billingParams += `&billing_city=${encodeURIComponent(billingCity)}`;
+            if (billingState) billingParams += `&billing_state=${encodeURIComponent(billingState)}`;
+            if (billingZip) billingParams += `&billing_zip=${encodeURIComponent(billingZip)}`;
+
+            const gatewayAmount = amount ? Number(amount).toFixed(2) : "1.00";
+            const plainTextRequest = `merchant_id=${KOTAK_MERCHANT_ID}&order_id=${orderId}&amount=${gatewayAmount}&currency=INR&redirect_url=${encodeURIComponent(successUrl)}&cancel_url=${encodeURIComponent(cancelUrl)}&language=EN${billingParams}`;
+
+            const encRequest = paymentCrypto.encrypt(plainTextRequest, KOTAK_WORKING_KEY);
+            const actionUrl = `${KOTAK_BASE_URL}/transaction/transaction.do?command=initiateTransaction`;
+
+            return res.status(200).json({
+                success: true,
+                gateway: "KOTAK",
+                data: {
+                    orderId,
+                    paymentUrl: actionUrl,
+                    encRequest,
+                    accessCode: KOTAK_ACCESS_CODE,
+                    transaction
+                }
+            });
+        }
     } catch (error) {
         console.error("Error in initiatePayment controller:", error.message);
         return res.status(500).json({
@@ -266,217 +410,130 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
     return updatedTxn;
 };
 
-// Render payment outcome page
-const renderOutcomePage = (res, title, status, orderId, amount, errorMsg = "", req = null) => {
-    const isSuccess = status === "success";
-    const statusColor = isSuccess ? "#00c853" : "#d50000";
-    const statusIcon = isSuccess ? "✓" : "✗";
-
-    const host = req ? (req.get("host") || "") : "api.safehandlifecare.com";
+// Headless Client Redirection (Zero visible backend UI - immediately forwards raw payment data to Mobile App / Web)
+const redirectClientWithOutcome = (res, outcome, req = null) => {
+    const host = (req && typeof req.get === "function" ? req.get("host") : (req?.headers?.host || "")) || "";
     const isProd = host.includes("api.safehandlifecare.com");
     const frontendUrl = isProd ? "https://www.safehandlifecare.com" : "http://localhost:3000";
 
-    const html = `
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Payment Status</title>
-        <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
-        <style>
-            body {
-                font-family: 'Outfit', sans-serif;
-                margin: 0;
-                padding: 0;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                min-height: 100vh;
-                background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-                color: #f8fafc;
-            }
-            .card {
-                background: rgba(30, 41, 59, 0.7);
-                backdrop-filter: blur(10px);
-                border: 1px solid rgba(255, 255, 255, 0.1);
-                border-radius: 24px;
-                padding: 40px;
-                width: 90%;
-                max-width: 420px;
-                text-align: center;
-                box-shadow: 0 20px 40px rgba(0,0,0,0.3);
-            }
-            .icon-circle {
-                width: 80px;
-                height: 80px;
-                background: ${statusColor}22;
-                border: 2px solid ${statusColor};
-                color: ${statusColor};
-                font-size: 40px;
-                font-weight: bold;
-                border-radius: 50%;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                margin: 0 auto 24px auto;
-                box-shadow: 0 0 20px ${statusColor}33;
-            }
-            h1 {
-                font-size: 28px;
-                margin: 0 0 12px 0;
-                font-weight: 700;
-            }
-            .subtitle {
-                color: #94a3b8;
-                font-size: 16px;
-                margin-bottom: 32px;
-            }
-            .details-box {
-                background: rgba(15, 23, 42, 0.4);
-                border-radius: 16px;
-                padding: 20px;
-                margin-bottom: 32px;
-                text-align: left;
-            }
-            .detail-row {
-                display: flex;
-                justify-content: space-between;
-                margin-bottom: 12px;
-                font-size: 14px;
-            }
-            .detail-row:last-child {
-                margin-bottom: 0;
-            }
-            .label {
-                color: #64748b;
-            }
-            .value {
-                font-weight: 600;
-                color: #e2e8f0;
-            }
-            .error-message {
-                color: #ef4444;
-                font-size: 14px;
-                margin-top: 12px;
-            }
-            .btn {
-                background: linear-gradient(90deg, #3b82f6 0%, #1d4ed8 100%);
-                border: none;
-                color: white;
-                padding: 16px 32px;
-                font-size: 16px;
-                font-weight: 600;
-                border-radius: 12px;
-                cursor: pointer;
-                transition: all 0.3s ease;
-                width: 100%;
-                box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
-            }
-            .btn:hover {
-                transform: translateY(-2px);
-                box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
-            }
-        </style>
-    </head>
-    <body>
-        <div class="card">
-            <div class="icon-circle">${statusIcon}</div>
-            <h1>${title}</h1>
-            <p class="subtitle">${isSuccess ? "Your payment was processed successfully." : "Your transaction could not be completed."}</p>
-            
-            <div class="details-box">
-                <div class="detail-row">
-                    <span class="label">Order ID</span>
-                    <span class="value">${orderId || "N/A"}</span>
-                </div>
-                <div class="detail-row">
-                    <span class="label">Amount</span>
-                    <span class="value">₹${amount || "0.00"}</span>
-                </div>
-                ${errorMsg ? `<div class="error-message">Reason: ${errorMsg}</div>` : ""}
-            </div>
-            
-            <button class="btn" onclick="returnToApp()">Return to App</button>
-        </div>
+    const params = new URLSearchParams({
+        status: outcome.status || "invalid",
+        orderId: outcome.orderId || "",
+        amount: String(outcome.amount || "0.00"),
+        trackingId: String(outcome.trackingId || ""),
+        gateway: outcome.gateway || "ICICI",
+        referenceType: outcome.referenceType || "",
+        referenceId: outcome.referenceId ? String(outcome.referenceId) : "",
+        message: outcome.message || ""
+    }).toString();
 
-        <script>
-            function returnToApp() {
-                // Try deep link first
-                const start = Date.now();
-                window.location.href = "safehand://payment-callback?status=${status}&orderId=${orderId}";
-                
-                // Fallback to web redirection if deep link is not handled
-                setTimeout(function() {
-                    if (Date.now() - start < 1500) {
-                        window.location.href = "${frontendUrl}/payment-status?status=${status}&orderId=${orderId}";
-                    }
-                }, 1000);
-            }
-            
-            // Automatically execute deep link after 3 seconds for seamless transition
-            setTimeout(returnToApp, 3000);
-        </script>
-    </body>
-    </html>
-    `;
+    const deepLinkUrl = `safehand://payment-callback?${params}`;
+    const webRedirectUrl = outcome.clientRedirectUrl 
+        ? `${outcome.clientRedirectUrl}${outcome.clientRedirectUrl.includes('?') ? '&' : '?'}${params}`
+        : `${frontendUrl}/payment-status?${params}`;
+
+    // Return a clean, instantaneous headless redirect script (0ms execution, NO visible backend UI)
+    // 1. Mobile app WebView intercepts safehand:// deep link immediately
+    // 2. Web browsers instantly redirect to webRedirectUrl
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Processing Payment...</title>
+    <script>
+        (function() {
+            var deepLink = "${deepLinkUrl}";
+            var webUrl = "${webRedirectUrl}";
+            var start = Date.now();
+            window.location.href = deepLink;
+            setTimeout(function() {
+                if (Date.now() - start < 1500) {
+                    window.location.href = webUrl;
+                }
+            }, 100);
+        })();
+    </script>
+</head>
+<body style="background:#0f172a;margin:0;padding:0;">
+    <noscript><meta http-equiv="refresh" content="0;url=${webRedirectUrl}"></noscript>
+</body>
+</html>`;
+
     res.setHeader("Content-Type", "text/html");
-    return res.status(isSuccess ? 200 : 400).send(html);
+    return res.status(200).send(html);
 };
 
-// Success postback redirect endpoint
+// Success postback redirect endpoint (Kotak)
 const paymentSuccessRedirect = async (req, res) => {
     try {
         const { KOTAK_WORKING_KEY } = serverConfig;
         const transaction = await processCallback(req, KOTAK_WORKING_KEY);
 
-        return renderOutcomePage(
+        return redirectClientWithOutcome(
             res,
-            "Payment Successful!",
-            transaction.status,
-            transaction.orderId,
-            transaction.amount,
-            "",
+            {
+                status: transaction.status,
+                orderId: transaction.orderId,
+                amount: transaction.amount,
+                trackingId: transaction.trackingId,
+                gateway: "KOTAK",
+                referenceType: transaction.referenceType,
+                referenceId: transaction.referenceId,
+                message: "Payment processed successfully",
+                clientRedirectUrl: transaction.gatewayResponse?.clientRedirectUrl
+            },
             req
         );
     } catch (error) {
         console.error("Error in paymentSuccessRedirect controller:", error.message);
-        return renderOutcomePage(
+        return redirectClientWithOutcome(
             res,
-            "Payment Failed",
-            "failure",
-            "N/A",
-            "0.00",
-            error.message,
+            {
+                status: "failure",
+                orderId: "N/A",
+                amount: "0.00",
+                trackingId: "",
+                gateway: "KOTAK",
+                message: error.message
+            },
             req
         );
     }
 };
 
-// Cancel postback redirect endpoint
+// Cancel postback redirect endpoint (Kotak)
 const paymentCancelRedirect = async (req, res) => {
     try {
         const { KOTAK_WORKING_KEY } = serverConfig;
         const transaction = await processCallback(req, KOTAK_WORKING_KEY);
 
-        return renderOutcomePage(
+        return redirectClientWithOutcome(
             res,
-            "Payment Cancelled",
-            transaction.status,
-            transaction.orderId,
-            transaction.amount,
-            transaction.failureMessage || "Transaction aborted by user.",
+            {
+                status: transaction.status,
+                orderId: transaction.orderId,
+                amount: transaction.amount,
+                trackingId: transaction.trackingId,
+                gateway: "KOTAK",
+                referenceType: transaction.referenceType,
+                referenceId: transaction.referenceId,
+                message: transaction.failureMessage || "Transaction aborted by user.",
+                clientRedirectUrl: transaction.gatewayResponse?.clientRedirectUrl
+            },
             req
         );
     } catch (error) {
         console.error("Error in paymentCancelRedirect controller:", error.message);
-        return renderOutcomePage(
+        return redirectClientWithOutcome(
             res,
-            "Payment Cancelled",
-            "aborted",
-            "N/A",
-            "0.00",
-            error.message,
+            {
+                status: "aborted",
+                orderId: "N/A",
+                amount: "0.00",
+                trackingId: "",
+                gateway: "KOTAK",
+                message: error.message
+            },
             req
         );
     }
@@ -535,9 +592,11 @@ const recordManualBookingPayment = async (req, res) => {
         // Create transaction in PaymentTransaction schema
         const transaction = await PaymentTransaction.create({
             orderId,
+            userId: enquiry.userId || null,
             referenceType: "Enquiry",
             referenceId: enquiryId,
             amount: Number(amount) || 0,
+            gateway: "MANUAL",
             status: "success",
             paymentMethod: paymentMethod || "upi",
             trackingId: transactionId || "",
@@ -719,15 +778,46 @@ const getPaymentByEnquiryId = async (req, res) => {
 
 const initiateIciciPayment = async (req, res) => {
     try {
-        const { amount, name, email, phone, returnURL: customReturnURL } = req.body;
+        const {
+            amount,
+            name,
+            billingName,
+            email,
+            billingEmail,
+            phone,
+            billingTel,
+            billingAddress,
+            billingCity,
+            billingState,
+            billingZip,
+            returnURL: customReturnURL,
+            clientRedirectUrl,
+            referenceType,
+            referenceId,
+            userId,
+            orderId: customOrderId
+        } = req.body;
 
-        const host = req.get("host") || "";
-        const forwardedProto = req.headers["x-forwarded-proto"];
-        const protocol = (forwardedProto && typeof forwardedProto === "string")
-            ? forwardedProto
-            : (host.includes("api.safehandlifecare.com") ? "https" : req.protocol);
-        const defaultReturnURL = `${protocol}://${host}/api/payments/icici/callback`;
-        const returnURL = customReturnURL || defaultReturnURL;
+        if (!amount) {
+            return res.status(400).json({
+                success: false,
+                message: "amount is mandatory."
+            });
+        }
+
+        if (!serverConfig.ICICI_SECURE_KEY) {
+            return res.status(500).json({
+                success: false,
+                message: "ICICI payment gateway configuration is missing on the server (ICICI_SECURE_KEY is not set in .env)."
+            });
+        }
+
+        let returnURL = customReturnURL;
+        // Strict production check: Never send localhost, numeric IPs, or http:// to ICICI gateway
+        if (!returnURL || returnURL.includes("localhost") || returnURL.includes("127.0.0.1") || returnURL.startsWith("http://") || /^\d+\.\d+\.\d+\.\d+/.test(returnURL.replace(/^https?:\/\//, ''))) {
+            returnURL = serverConfig.ICICI_RETURN_URL || "https://safehandlifecare.com/api/payments/icici/callback";
+        }
+        console.log("ICICI PG Request returnURL:", returnURL);
 
         const now = new Date();
         const utcTime = now.getTime() + (now.getTimezoneOffset() * 60000);
@@ -735,22 +825,71 @@ const initiateIciciPayment = async (req, res) => {
         const pad = (n) => String(n).padStart(2, '0');
         const txnDate = `${istTime.getFullYear()}${pad(istTime.getMonth() + 1)}${pad(istTime.getDate())}${pad(istTime.getHours())}${pad(istTime.getMinutes())}${pad(istTime.getSeconds())}`;
 
+        const merchantTxnNo = customOrderId || `ORD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+        const customerName = (billingName || name || "Customer").trim();
+        const customerMobile = (billingTel || phone || "9999999999").trim();
+        const customerEmail = (billingEmail || email || "support@safehandlifecare.com").trim();
+
         const reqData = {
             merchantId: serverConfig.ICICI_MERCHANT_ID,
             aggregatorID: serverConfig.ICICI_AGGREGATOR_ID,
-            merchantTxnNo: `TXN-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
-            amount: Number(amount || 2.0).toFixed(2),
+            merchantTxnNo: merchantTxnNo,
+            amount: Number(amount).toFixed(2),
             currencyCode: "356",
             payType: "0",
-            customerEmailID: email || "abc@gmail.com",
+            customerEmailID: customerEmail,
             transactionType: "SALE",
             returnURL: returnURL,
             txnDate: txnDate,
-            customerMobileNo: phone || "1234567898",
-            customerName: name || "Narayan",
-            addlParam1: "000",
-            addlParam2: "111"
+            customerMobileNo: customerMobile,
+            customerName: customerName,
+            addlParam1: referenceType || "DirectPayment",
+            addlParam2: referenceId ? String(referenceId) : "000"
         };
+
+        // Create a pending PaymentTransaction record in database
+        let transaction = null;
+        try {
+            transaction = await PaymentTransaction.create({
+                orderId: merchantTxnNo,
+                userId: userId || null,
+                referenceType: referenceType || "DirectPayment",
+                referenceId: referenceId || null,
+                amount: Number(amount),
+                gateway: "ICICI",
+                paymentMethod: "ICICI_PG",
+                customerName,
+                customerPhone: customerMobile,
+                customerEmail,
+                status: "pending",
+                gatewayResponse: {
+                    billing_name: customerName,
+                    billing_tel: customerMobile,
+                    billing_email: customerEmail,
+                    billing_address: billingAddress || "",
+                    billing_city: billingCity || "",
+                    billing_state: billingState || "",
+                    billing_zip: billingZip || "",
+                    clientRedirectUrl: clientRedirectUrl || "",
+                    reqData
+                }
+            });
+
+            // Sync with JobCard if applicable
+            if (referenceType === "JobCard" && referenceId) {
+                const { syncJobCardTransactions } = require("../services/jobcartservice");
+                await syncJobCardTransactions(referenceId);
+            } else if (referenceType === "Enquiry" && referenceId) {
+                const JobCardModel = require("../modals/jobcartModel");
+                const jobCard = await JobCardModel.findOne({ inquiryId: referenceId });
+                if (jobCard) {
+                    const { syncJobCardTransactions } = require("../services/jobcartservice");
+                    await syncJobCardTransactions(jobCard._id);
+                }
+            }
+        } catch (dbErr) {
+            console.error("Warning: Could not save initial ICICI PaymentTransaction record:", dbErr.message);
+        }
 
         const sortedKeys = Object.keys(reqData).filter(k => k !== 'secureHash').sort();
         const hashText = sortedKeys.map(k => {
@@ -777,12 +916,19 @@ const initiateIciciPayment = async (req, res) => {
             const redirectUrl = `${response.data.redirectURI}?tranCtx=${response.data.tranCtx}`;
             return res.status(200).json({
                 success: true,
+                gateway: "ICICI",
+                orderId: merchantTxnNo,
                 redirectUrl,
-                data: response.data
+                data: {
+                    ...response.data,
+                    orderId: merchantTxnNo,
+                    transaction
+                }
             });
         } else {
             return res.status(400).json({
                 success: false,
+                gateway: "ICICI",
                 message: response.data?.message || `Initiate Sale failed with code: ${response.data?.responseCode}`,
                 data: response.data
             });
@@ -799,24 +945,191 @@ const initiateIciciPayment = async (req, res) => {
 
 const iciciCallback = async (req, res) => {
     try {
-        console.log("ICICI Callback body:", req.body);
-        console.log("ICICI Callback query:", req.query);
+        const payload = { ...req.query, ...req.body };
+        console.log("ICICI Callback received payload:", payload);
 
-        const host = req.get("host") || "";
-        const isProd = host.includes("api.safehandlifecare.com");
-        const frontendUrl = isProd ? "https://www.safehandlifecare.com" : "http://localhost:3000";
+        const orderId = payload.merchantTxnNo || payload.orderId;
+        const responseCode = payload.responseCode;
+        const trackingId = payload.bankTxnNo || payload.tranCtx || payload.gatewayTxnNo || payload.paymentID || "";
+        const isSuccess = responseCode === "R1000" || payload.status === "SUCCESS";
+        const finalStatus = isSuccess ? "success" : "failure";
 
-        // Merge body and query params
-        const params = new URLSearchParams({
-            ...req.query,
-            ...req.body
-        });
+        let updatedTxn = null;
+        if (orderId) {
+            try {
+                const existingTxn = await PaymentTransaction.findOne({ orderId });
+                if (existingTxn) {
+                    updatedTxn = await PaymentTransaction.findOneAndUpdate(
+                        { orderId },
+                        {
+                            trackingId: trackingId || existingTxn.trackingId,
+                            bankRefNo: payload.bankTxnNo || payload.bankRefNo || payload.rrn || payload.gatewayTxnNo || existingTxn.bankRefNo,
+                            gateway: "ICICI",
+                            paymentMethod: normalizePaymentMethod(payload.payType || payload.paymentMode || "ICICI_PG"),
+                            status: finalStatus,
+                            failureMessage: isSuccess ? null : (payload.message || responseCode || "Payment Failed"),
+                            gatewayResponse: { ...(existingTxn.gatewayResponse || {}), ...payload }
+                        },
+                        { new: true, returnDocument: 'after' }
+                    );
 
-        // Redirect back to the frontend testing page
-        return res.redirect(`${frontendUrl}/testing-payment?${params.toString()}`);
+                    // Execute business logic if payment succeeded
+                    if (isSuccess && updatedTxn) {
+                        if (updatedTxn.referenceType === "ProductOrder") {
+                            await ProductOrder.findByIdAndUpdate(updatedTxn.referenceId, {
+                                status: "confirmed",
+                                paymentId: trackingId || "PAID"
+                            });
+                        } else if (updatedTxn.referenceType === "JobCard") {
+                            try {
+                                await clientPaymentService.createClientPayment({
+                                    jobCardId: updatedTxn.referenceId.toString(),
+                                    amount: updatedTxn.amount,
+                                    paymentMethod: "Online",
+                                    proofUrl: "",
+                                    userId: updatedTxn.userId ? updatedTxn.userId.toString() : undefined,
+                                    transactionId: trackingId || orderId,
+                                    isOnline: true
+                                });
+                            } catch (postError) {
+                                console.error("Error auto-posting ICICI payment to ClientPayment:", postError.message);
+                            }
+                        } else if (updatedTxn.referenceType === "Enquiry") {
+                            await Enquiry.findByIdAndUpdate(updatedTxn.referenceId, {
+                                paymentStatus: "paid",
+                                transactionId: trackingId || orderId,
+                                paidAmount: updatedTxn.amount
+                            });
+                            try {
+                                const JobCardModel = require("../modals/jobcartModel");
+                                const jobCard = await JobCardModel.findOne({ inquiryId: updatedTxn.referenceId });
+                                if (jobCard) {
+                                    await clientPaymentService.createClientPayment({
+                                        jobCardId: jobCard._id.toString(),
+                                        amount: updatedTxn.amount,
+                                        paymentMethod: "Online",
+                                        proofUrl: "",
+                                        userId: updatedTxn.userId ? updatedTxn.userId.toString() : undefined,
+                                        transactionId: trackingId || orderId,
+                                        isOnline: true
+                                    });
+                                }
+                            } catch (postError) {
+                                console.error("Error auto-posting Enquiry ICICI payment to ClientPayment:", postError.message);
+                            }
+                        } else if (updatedTxn.referenceType === "Order") {
+                            await Order.findByIdAndUpdate(updatedTxn.referenceId, {
+                                paymentStatus: "paid",
+                                paymentId: updatedTxn._id
+                            });
+                            const orderDoc = await Order.findById(updatedTxn.referenceId);
+                            if (orderDoc) {
+                                orderDoc.items.forEach(item => {
+                                    if (item.status === "pending") item.status = "confirmed";
+                                });
+                                await orderDoc.save();
+                            }
+                        }
+
+                        // Sync JobCard status
+                        try {
+                            const { syncJobCardTransactions } = require("../services/jobcartservice");
+                            if (updatedTxn.referenceType === "JobCard") {
+                                await syncJobCardTransactions(updatedTxn.referenceId);
+                            } else if (updatedTxn.referenceType === "Enquiry") {
+                                const JobCardModel = require("../modals/jobcartModel");
+                                const jobCard = await JobCardModel.findOne({ inquiryId: updatedTxn.referenceId });
+                                if (jobCard) {
+                                    await syncJobCardTransactions(jobCard._id);
+                                }
+                            }
+                        } catch (syncErr) {
+                            console.error("Failed to sync JobCard during ICICI callback:", syncErr.message);
+                        }
+                    }
+                }
+            } catch (dbErr) {
+                console.error("Error updating PaymentTransaction during ICICI callback:", dbErr.message);
+            }
+        }
+
+        const txnAmount = updatedTxn?.amount || payload.amount || "0.00";
+        const errorMsg = isSuccess ? "" : (payload.message || responseCode || "Transaction could not be completed");
+
+        // Headless client redirection: No visible backend UI, immediate deep-link / web redirect with all data query params
+        return redirectClientWithOutcome(
+            res,
+            {
+                status: finalStatus,
+                orderId: orderId || "N/A",
+                amount: txnAmount,
+                trackingId: trackingId,
+                gateway: "ICICI",
+                referenceType: updatedTxn?.referenceType || "",
+                referenceId: updatedTxn?.referenceId || "",
+                message: isSuccess ? "Payment Successful" : errorMsg,
+                clientRedirectUrl: updatedTxn?.gatewayResponse?.clientRedirectUrl
+            },
+            req
+        );
     } catch (error) {
         console.error("Error in iciciCallback:", error.message);
         return res.status(500).send("Error processing callback from payment gateway");
+    }
+};
+
+// ICICI Status Check API (/pg/api/command)
+const checkIciciStatus = async (req, res) => {
+    try {
+        const { merchantTxnNo } = req.params;
+        if (!merchantTxnNo) {
+            return res.status(400).json({
+                success: false,
+                message: "merchantTxnNo is required."
+            });
+        }
+
+        if (!serverConfig.ICICI_SECURE_KEY) {
+            return res.status(500).json({
+                success: false,
+                message: "ICICI payment gateway configuration is missing on the server (ICICI_SECURE_KEY is not configured in .env)."
+            });
+        }
+
+        const reqData = {
+            merchantId: serverConfig.ICICI_MERCHANT_ID,
+            aggregatorID: serverConfig.ICICI_AGGREGATOR_ID,
+            merchantTxnNo: merchantTxnNo,
+            transactionType: "STATUS"
+        };
+
+        const sortedKeys = Object.keys(reqData).filter(k => k !== 'secureHash').sort();
+        const hashText = sortedKeys.map(k => {
+            const val = reqData[k];
+            return (val !== null && val !== undefined) ? String(val) : '';
+        }).join('');
+
+        const crypto = require('crypto');
+        const secureHash = crypto.createHmac('sha256', serverConfig.ICICI_SECURE_KEY).update(hashText).digest('hex');
+        reqData.secureHash = secureHash;
+
+        const axios = require('axios');
+        const response = await axios.post(serverConfig.ICICI_STATUS_URL, reqData, {
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+
+        return res.status(200).json({
+            success: true,
+            data: response.data
+        });
+    } catch (error) {
+        console.error("Error in checkIciciStatus:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
     }
 };
 
@@ -830,5 +1143,6 @@ module.exports = {
     getUserTransactions,
     getPaymentByEnquiryId,
     initiateIciciPayment,
-    iciciCallback
+    iciciCallback,
+    checkIciciStatus
 };

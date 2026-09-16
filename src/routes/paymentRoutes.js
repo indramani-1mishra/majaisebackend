@@ -32,5 +32,6 @@ router.get("/enquiry/:enquiryId", paymentController.getPaymentByEnquiryId);
 router.post("/icici/initiate", paymentController.initiateIciciPayment);
 router.post("/icici/callback", express.urlencoded({ extended: true }), paymentController.iciciCallback);
 router.get("/icici/callback", paymentController.iciciCallback);
+router.get("/icici/status/:merchantTxnNo", paymentController.checkIciciStatus);
 
 module.exports = router;
