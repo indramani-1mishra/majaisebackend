@@ -919,9 +919,12 @@ const initiateIciciPayment = async (req, res) => {
                 gateway: "ICICI",
                 orderId: merchantTxnNo,
                 redirectUrl,
+                paymentUrl: redirectUrl,
                 data: {
                     ...response.data,
                     orderId: merchantTxnNo,
+                    redirectUrl,
+                    paymentUrl: redirectUrl,
                     transaction
                 }
             });
@@ -949,9 +952,19 @@ const iciciCallback = async (req, res) => {
         console.log("ICICI Callback received payload:", payload);
 
         const orderId = payload.merchantTxnNo || payload.orderId;
-        const responseCode = payload.responseCode;
+        const responseCode = (payload.responseCode || payload.respCode || payload.statusCode || "").toString();
+        const rawStatus = (payload.status || payload.txnStatus || "").toString().toUpperCase();
+        const respDesc = (payload.respDescription || payload.message || "").toString().toLowerCase();
         const trackingId = payload.bankTxnNo || payload.tranCtx || payload.gatewayTxnNo || payload.paymentID || "";
-        const isSuccess = responseCode === "R1000" || payload.status === "SUCCESS";
+
+        // ICICI returns "0000" for successful payment callbacks, and "R1000" for initiate sale
+        const isSuccess = responseCode === "0000" || 
+                          responseCode === "R1000" || 
+                          responseCode === "0" || 
+                          responseCode === "00" || 
+                          rawStatus === "SUCCESS" || 
+                          rawStatus === "PAID" ||
+                          respDesc.includes("success");
         const finalStatus = isSuccess ? "success" : "failure";
 
         let updatedTxn = null;
@@ -963,11 +976,11 @@ const iciciCallback = async (req, res) => {
                         { orderId },
                         {
                             trackingId: trackingId || existingTxn.trackingId,
-                            bankRefNo: payload.bankTxnNo || payload.bankRefNo || payload.rrn || payload.gatewayTxnNo || existingTxn.bankRefNo,
+                            bankRefNo: payload.bankTxnNo || payload.bankRefNo || payload.txnID || payload.rrn || payload.gatewayTxnNo || existingTxn.bankRefNo,
                             gateway: "ICICI",
                             paymentMethod: normalizePaymentMethod(payload.payType || payload.paymentMode || "ICICI_PG"),
                             status: finalStatus,
-                            failureMessage: isSuccess ? null : (payload.message || responseCode || "Payment Failed"),
+                            failureMessage: isSuccess ? null : (payload.message || payload.respDescription || responseCode || "Payment Failed"),
                             gatewayResponse: { ...(existingTxn.gatewayResponse || {}), ...payload }
                         },
                         { new: true, returnDocument: 'after' }
@@ -1054,7 +1067,7 @@ const iciciCallback = async (req, res) => {
         }
 
         const txnAmount = updatedTxn?.amount || payload.amount || "0.00";
-        const errorMsg = isSuccess ? "" : (payload.message || responseCode || "Transaction could not be completed");
+        const errorMsg = isSuccess ? "" : (payload.respDescription || payload.message || responseCode || "Transaction could not be completed");
 
         // Headless client redirection: No visible backend UI, immediate deep-link / web redirect with all data query params
         return redirectClientWithOutcome(
