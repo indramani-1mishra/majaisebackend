@@ -1,0 +1,177 @@
+const City = require("../modals/cityModel");
+
+// 1. Post City or List of Cities (Admin only)
+const createCity = async (req, res) => {
+    try {
+        const { cities, cityName, name, city, state } = req.body;
+
+        // If a list/array of cities is provided
+        const list = Array.isArray(cities) ? cities : (Array.isArray(req.body) ? req.body : null);
+
+        if (list && list.length > 0) {
+            const savedCities = [];
+            for (const item of list) {
+                const cName = (typeof item === "string" ? item : (item.cityName || item.name || item.city || "")).trim();
+                const cState = (typeof item === "object" && item.state ? item.state : (state || "Odisha")).trim();
+
+                if (!cName) continue;
+
+                // Upsert to prevent duplicate errors
+                const cityDoc = await City.findOneAndUpdate(
+                    { cityName: new RegExp(`^${cName}$`, "i") },
+                    { cityName: cName, state: cState },
+                    { upsert: true, new: true, returnDocument: 'after', setDefaultsOnInsert: true }
+                );
+                savedCities.push(cityDoc);
+            }
+
+            return res.status(201).json({
+                success: true,
+                message: "Cities saved successfully",
+                data: savedCities
+            });
+        }
+
+        // Single City
+        const finalCityName = (cityName || name || city || "").trim();
+        const finalState = (state || "Odisha").trim();
+
+        if (!finalCityName) {
+            return res.status(400).json({
+                success: false,
+                message: "cityName is required"
+            });
+        }
+
+        // Check if already exists
+        const exists = await City.findOne({ cityName: new RegExp(`^${finalCityName}$`, "i") });
+        if (exists) {
+            return res.status(400).json({
+                success: false,
+                message: `City '${finalCityName}' already exists`
+            });
+        }
+
+        const newCity = await City.create({
+            cityName: finalCityName,
+            state: finalState
+        });
+
+        return res.status(201).json({
+            success: true,
+            message: "City added successfully",
+            data: newCity
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Error adding city"
+        });
+    }
+};
+
+// 2. Get All Cities (Public / User & Admin)
+const getAllCities = async (req, res) => {
+    try {
+        const cities = await City.find().sort({ cityName: 1 });
+        return res.status(200).json({
+            success: true,
+            count: cities.length,
+            data: cities
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Error fetching cities"
+        });
+    }
+};
+
+// 3. Get Single City by ID
+const getCityById = async (req, res) => {
+    try {
+        const city = await City.findById(req.params.id);
+        if (!city) {
+            return res.status(404).json({
+                success: false,
+                message: "City not found"
+            });
+        }
+        return res.status(200).json({
+            success: true,
+            data: city
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Error fetching city"
+        });
+    }
+};
+
+// 4. Update City (Admin only)
+const updateCity = async (req, res) => {
+    try {
+        const { cityName, name, city, state } = req.body;
+        const updateData = {};
+
+        const finalCityName = (cityName || name || city || "").trim();
+        if (finalCityName) updateData.cityName = finalCityName;
+        if (state) updateData.state = state.trim();
+
+        const updatedCity = await City.findByIdAndUpdate(
+            req.params.id,
+            updateData,
+            { new: true, returnDocument: 'after' }
+        );
+
+        if (!updatedCity) {
+            return res.status(404).json({
+                success: false,
+                message: "City not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "City updated successfully",
+            data: updatedCity
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Error updating city"
+        });
+    }
+};
+
+// 5. Delete City (Admin only)
+const deleteCity = async (req, res) => {
+    try {
+        const deletedCity = await City.findByIdAndDelete(req.params.id);
+        if (!deletedCity) {
+            return res.status(404).json({
+                success: false,
+                message: "City not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: `City '${deletedCity.cityName}' deleted successfully`
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Error deleting city"
+        });
+    }
+};
+
+module.exports = {
+    createCity,
+    getAllCities,
+    getCityById,
+    updateCity,
+    deleteCity
+};

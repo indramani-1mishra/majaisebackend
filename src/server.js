@@ -88,9 +88,11 @@ const paymentRoutes = require('./routes/paymentRoutes');
 const adminPermissionRoutes = require('./routes/adminPermissionRoutes');
 const clientRefundRoutes = require('./routes/clientRefundAmout');
 const workerleadRoutes = require('./routes/workerleadRoutes');
+const cityRoutes = require('./routes/cityRoutes');
 
 
 // API Routing setup
+app.use('/api/cities', cityRoutes);
 app.use('/api/services', serviceRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/subcategories', subCategoryRoutes);
