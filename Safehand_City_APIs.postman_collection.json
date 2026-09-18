@@ -29,6 +29,103 @@
   ],
   "item": [
     {
+      "name": "0. Authentication (Auto-Saves Token & Cookie)",
+      "item": [
+        {
+          "name": "0.1 Request OTP for Admin Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"9876543210\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Step 1: Enter admin phone number to receive login OTP."
+          },
+          "response": [
+            {
+              "name": "200 OK - OTP Sent",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"message\": \"OTP sent successfully\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "0.2 Verify OTP & Login (AUTO-SETS TOKEN & COOKIES)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Automatically save the JWT token into Postman collection variables",
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    var token = jsonData.token || jsonData.accessToken || (jsonData.data && jsonData.data.token);",
+                  "    if (token) {",
+                  "        pm.collectionVariables.set(\"adminToken\", token);",
+                  "        console.log(\"SUCCESS: adminToken has been automatically saved to collection variables!\");",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"9876543210\",\n  \"otp\": \"1234\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Step 2: Enter phone and OTP. When you click Send, Postman will AUTOMATICALLY:\n1. Store the adminToken in Postman Cookies (via Set-Cookie header).\n2. Automatically set the {{adminToken}} collection variable via the Tests script.\nYou NEVER need to copy-paste the token manually!"
+          },
+          "response": [
+            {
+              "name": "200 OK - Logged In & Token Generated",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"message\": \"Admin logged in successfully\",\n  \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n  \"refreshToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\"\n}"
+            }
+          ]
+        }
+      ],
+      "description": "Run these login requests once inside Postman. Postman will automatically capture the adminToken in Cookies and set the {{adminToken}} variable for all other requests."
+    },
+    {
       "name": "1. Add Single City (JSON with Image URL - Admin Only)",
       "request": {
         "method": "POST",
