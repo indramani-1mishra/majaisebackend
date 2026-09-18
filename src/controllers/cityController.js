@@ -3,7 +3,10 @@ const City = require("../modals/cityModel");
 // 1. Post City or List of Cities (Admin only)
 const createCity = async (req, res) => {
     try {
-        const { cities, cityName, name, city } = req.body;
+        const { cities, cityName, name, city, cityImage, image, picture } = req.body;
+
+        // Image file from multer (if uploaded as multipart/form-data)
+        const uploadedImageUrl = req.file ? (req.file.location || req.file.path || "") : "";
 
         // If a list/array of cities is provided
         const list = Array.isArray(cities) ? cities : (Array.isArray(req.body) ? req.body : null);
@@ -12,13 +15,17 @@ const createCity = async (req, res) => {
             const savedCities = [];
             for (const item of list) {
                 const cName = (typeof item === "string" ? item : (item.cityName || item.name || item.city || "")).trim();
+                const cImage = typeof item === "object" && item !== null ? (item.cityImage || item.image || item.picture || "") : "";
 
                 if (!cName) continue;
+
+                const updatePayload = { cityName: cName };
+                if (cImage) updatePayload.cityImage = cImage;
 
                 // Upsert to prevent duplicate errors
                 const cityDoc = await City.findOneAndUpdate(
                     { cityName: new RegExp(`^${cName}$`, "i") },
-                    { cityName: cName },
+                    updatePayload,
                     { upsert: true, new: true, returnDocument: 'after', setDefaultsOnInsert: true }
                 );
                 savedCities.push(cityDoc);
@@ -33,6 +40,7 @@ const createCity = async (req, res) => {
 
         // Single City
         const finalCityName = (cityName || name || city || "").trim();
+        const finalCityImage = uploadedImageUrl || cityImage || image || picture || "";
 
         if (!finalCityName) {
             return res.status(400).json({
@@ -51,7 +59,8 @@ const createCity = async (req, res) => {
         }
 
         const newCity = await City.create({
-            cityName: finalCityName
+            cityName: finalCityName,
+            cityImage: finalCityImage
         });
 
         return res.status(201).json({
@@ -109,19 +118,20 @@ const getCityById = async (req, res) => {
 // 4. Update City (Admin only)
 const updateCity = async (req, res) => {
     try {
-        const { cityName, name, city } = req.body;
-        const finalCityName = (cityName || name || city || "").trim();
+        const { cityName, name, city, cityImage, image, picture } = req.body;
+        const uploadedImageUrl = req.file ? (req.file.location || req.file.path || "") : "";
 
-        if (!finalCityName) {
-            return res.status(400).json({
-                success: false,
-                message: "cityName is required"
-            });
-        }
+        const updateData = {};
+
+        const finalCityName = (cityName || name || city || "").trim();
+        if (finalCityName) updateData.cityName = finalCityName;
+
+        const finalCityImage = uploadedImageUrl || cityImage || image || picture;
+        if (finalCityImage !== undefined) updateData.cityImage = finalCityImage;
 
         const updatedCity = await City.findByIdAndUpdate(
             req.params.id,
-            { cityName: finalCityName },
+            updateData,
             { new: true, returnDocument: 'after' }
         );
 

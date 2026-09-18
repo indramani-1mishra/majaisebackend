@@ -7,6 +7,10 @@ const citySchema = new mongoose.Schema(
             required: [true, "City name is required"],
             trim: true,
             unique: true
+        },
+        cityImage: {
+            type: String,
+            default: ""
         }
     },
     { timestamps: true }
