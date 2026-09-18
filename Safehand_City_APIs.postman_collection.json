@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "SafeHand - City Management APIs",
-    "_postman_id": "safehand-city-apis-v1",
-    "description": "Simple APIs for managing operating cities in SafeHand. Stores cityName and cityImage in the database. Used by Administrators to add (single/bulk with picture), update, and delete cities, and by the User Mobile App and Website to fetch the operating cities list with images for booking and service pricing.",
+    "name": "SafeHand - Admin Auth & City Management APIs",
+    "_postman_id": "safehand-city-apis-master-v2",
+    "description": "Production Postman Collection for SafeHand Admin Authentication and City Management. Formatted in the exact same structure as Services APIs with multipart/form-data picture upload from local device to AWS S3 'cities/' folder.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -12,13 +12,8 @@
       "type": "string"
     },
     {
-      "key": "localBaseUrl",
-      "value": "http://localhost:3000",
-      "type": "string"
-    },
-    {
       "key": "adminToken",
-      "value": "PASTE_YOUR_ADMIN_JWT_TOKEN_HERE",
+      "value": "",
       "type": "string"
     },
     {
@@ -27,13 +22,27 @@
       "type": "string"
     }
   ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
   "item": [
     {
-      "name": "0. Authentication (Auto-Saves Token & Cookie)",
+      "name": "1. Admin Auth",
+      "description": "Authentication endpoints for SafeHand Admin. Run Step 1 to request OTP, then Step 2 to verify OTP. Postman will automatically set the admin session cookie and save the bearer token into {{adminToken}}.",
       "item": [
         {
-          "name": "0.1 Request OTP for Admin Login",
+          "name": "1.1 Admin Login - Step 1 (Request OTP)",
           "request": {
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
             "header": [
               {
@@ -43,7 +52,12 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"phone\": \"9876543210\"\n}"
+              "raw": "{\n  \"phone\": \"9876543210\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/login",
@@ -56,7 +70,7 @@
                 "login"
               ]
             },
-            "description": "Step 1: Enter admin phone number to receive login OTP."
+            "description": "Send admin phone number to request a login OTP."
           },
           "response": [
             {
@@ -68,19 +82,19 @@
           ]
         },
         {
-          "name": "0.2 Verify OTP & Login (AUTO-SETS TOKEN & COOKIES)",
+          "name": "1.2 Admin Login - Step 2 (Verify OTP & Auto-Set Token/Cookie)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "exec": [
-                  "// Automatically save the JWT token into Postman collection variables",
+                  "// Auto-save the admin token to collection variables upon successful login",
                   "if (pm.response.code === 200) {",
-                  "    var jsonData = pm.response.json();",
-                  "    var token = jsonData.token || jsonData.accessToken || (jsonData.data && jsonData.data.token);",
+                  "    var data = pm.response.json();",
+                  "    var token = data.token || data.accessToken || (data.data && data.data.token);",
                   "    if (token) {",
                   "        pm.collectionVariables.set(\"adminToken\", token);",
-                  "        console.log(\"SUCCESS: adminToken has been automatically saved to collection variables!\");",
+                  "        console.log(\"SUCCESS: adminToken has been saved automatically to collection variables!\");",
                   "    }",
                   "}"
                 ],
@@ -89,6 +103,9 @@
             }
           ],
           "request": {
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
             "header": [
               {
@@ -98,7 +115,12 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"phone\": \"9876543210\",\n  \"otp\": \"1234\"\n}"
+              "raw": "{\n  \"phone\": \"9876543210\",\n  \"otp\": \"1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/login",
@@ -111,275 +133,275 @@
                 "login"
               ]
             },
-            "description": "Step 2: Enter phone and OTP. When you click Send, Postman will AUTOMATICALLY:\n1. Store the adminToken in Postman Cookies (via Set-Cookie header).\n2. Automatically set the {{adminToken}} collection variable via the Tests script.\nYou NEVER need to copy-paste the token manually!"
+            "description": "Enter your phone and OTP. When clicked Send:\n1. Server sets the HttpOnly admin cookie.\n2. Postman auto-saves the JWT token into {{adminToken}}."
           },
           "response": [
             {
-              "name": "200 OK - Logged In & Token Generated",
+              "name": "200 OK - Logged In Successfully",
               "status": "OK",
               "code": 200,
               "body": "{\n  \"success\": true,\n  \"message\": \"Admin logged in successfully\",\n  \"token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n  \"refreshToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\"\n}"
             }
           ]
+        },
+        {
+          "name": "1.3 Admin Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Refreshes the admin session token using the refreshToken cookie."
+          }
+        },
+        {
+          "name": "1.4 Admin Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Logs out admin and clears the cookies."
+          }
         }
-      ],
-      "description": "Run these login requests once inside Postman. Postman will automatically capture the adminToken in Cookies and set the {{adminToken}} variable for all other requests."
+      ]
     },
     {
-      "name": "1. Add City (Upload Picture from Device to AWS 'cities/' - form-data param)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{adminToken}}"
-          }
-        ],
-        "body": {
-          "mode": "formdata",
-          "formdata": [
-            {
-              "key": "cityName",
-              "value": "Bhubaneswar",
-              "type": "text"
+      "name": "2. Cities",
+      "description": "City Management APIs. Follows the exact same format as Services API with multipart/form-data picture upload from local device.",
+      "item": [
+        {
+          "name": "Create City",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "cityName",
+                  "value": "Bhubaneswar",
+                  "description": "Name of the operating city",
+                  "type": "text"
+                },
+                {
+                  "key": "image",
+                  "type": "file",
+                  "description": "Select city picture directly from your device. Automatically uploads to AWS S3 'cities/' folder and saves URL to MongoDB.",
+                  "src": []
+                }
+              ]
             },
+            "url": {
+              "raw": "{{baseUrl}}/api/cities/create",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cities",
+                "create"
+              ],
+              "query": [
+                {
+                  "key": "cityName",
+                  "value": "Bhubaneswar",
+                  "description": "Optional: You can also pass cityName here in the Params tab if desired",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Create a new operating city with a picture. Select the image from your device in the Body tab under 'image' param (same format as Create Service). The backend saves it to AWS S3 in the dedicated 'cities/' folder."
+          },
+          "response": [
             {
-              "key": "image",
-              "type": "file",
-              "description": "Select image from your device. Backend uploads directly to AWS S3 into 'cities/' folder and saves S3 URL to DB.",
-              "src": []
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"success\": true,\n  \"message\": \"City added successfully\",\n  \"data\": {\n    \"_id\": \"65f3a1b2c3d4e5f678901234\",\n    \"cityName\": \"Bhubaneswar\",\n    \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/cities/1726650000000-bhubaneswar.jpg\",\n    \"createdAt\": \"2026-09-18T04:21:01.597Z\",\n    \"updatedAt\": \"2026-09-18T04:21:01.597Z\"\n  }\n}"
             }
           ]
         },
-        "url": {
-          "raw": "{{baseUrl}}/api/cities",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "cities"
-          ]
-        },
-        "description": "Primary Admin endpoint: Upload a city picture directly from your device using the 'image' param (same as services & products). The server uploads it to AWS S3 in a separate 'cities/' folder, and stores the public S3 URL in MongoDB."
-      },
-      "response": [
         {
-          "name": "201 Created",
-          "status": "Created",
-          "code": 201,
-          "body": "{\n  \"success\": true,\n  \"message\": \"City added successfully\",\n  \"data\": {\n    \"_id\": \"65f3a1b2c3d4e5f678901234\",\n    \"cityName\": \"Bhubaneswar\",\n    \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/cities/1726650000000-bhubaneswar.jpg\",\n    \"createdAt\": \"2026-09-18T04:21:01.597Z\",\n    \"updatedAt\": \"2026-09-18T04:21:01.597Z\"\n  }\n}"
-        }
-      ]
-    },
-    {
-      "name": "2. Add City (JSON URL fallback - Admin Only)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{adminToken}}"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"cityName\": \"Bhubaneswar\",\n  \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/cities/bhubaneswar.jpg\"\n}"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/api/cities",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "cities"
-          ]
-        },
-        "description": "Optional fallback: Add a city using an existing image URL in JSON body."
-      },
-      "response": [
-        {
-          "name": "201 Created",
-          "status": "Created",
-          "code": 201,
-          "body": "{\n  \"success\": true,\n  \"message\": \"City added successfully\",\n  \"data\": {\n    \"_id\": \"65f3a1b2c3d4e5f678901234\",\n    \"cityName\": \"Bhubaneswar\",\n    \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/cities/bhubaneswar.jpg\",\n    \"createdAt\": \"2026-09-18T04:21:01.597Z\",\n    \"updatedAt\": \"2026-09-18T04:21:01.597Z\"\n  }\n}"
-        }
-      ]
-    },
-    {
-      "name": "3. Add Cities in Bulk (Admin Only)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{adminToken}}"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"cities\": [\n    {\n      \"cityName\": \"Bhubaneswar\",\n      \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/images/bhubaneswar.jpg\"\n    },\n    {\n      \"cityName\": \"Cuttack\",\n      \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/images/cuttack.jpg\"\n    },\n    {\n      \"cityName\": \"Puri\",\n      \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/images/puri.jpg\"\n    }\n  ]\n}"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/api/cities",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "cities"
-          ]
-        },
-        "description": "Admin endpoint to upload a list of multiple cities with pictures in a single request."
-      },
-      "response": [
-        {
-          "name": "201 Created",
-          "status": "Created",
-          "code": 201,
-          "body": "{\n  \"success\": true,\n  \"message\": \"Cities saved successfully\",\n  \"data\": [\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901234\",\n      \"cityName\": \"Bhubaneswar\",\n      \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/images/bhubaneswar.jpg\"\n    },\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901235\",\n      \"cityName\": \"Cuttack\",\n      \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/images/cuttack.jpg\"\n    }\n  ]\n}"
-        }
-      ]
-    },
-    {
-      "name": "4. Get All Cities with Pictures (Public - User App & Web)",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/cities",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "cities"
-          ]
-        },
-        "description": "Public endpoint to retrieve the list of all operating cities with cityName and cityImage sorted alphabetically. No authentication required."
-      },
-      "response": [
-        {
-          "name": "200 OK",
-          "status": "OK",
-          "code": 200,
-          "body": "{\n  \"success\": true,\n  \"count\": 3,\n  \"data\": [\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901234\",\n      \"cityName\": \"Bhubaneswar\",\n      \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/images/bhubaneswar.jpg\"\n    },\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901235\",\n      \"cityName\": \"Cuttack\",\n      \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/images/cuttack.jpg\"\n    },\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901236\",\n      \"cityName\": \"Puri\",\n      \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/images/puri.jpg\"\n    }\n  ]\n}"
-        }
-      ]
-    },
-    {
-      "name": "5. Get Single City by ID",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/api/cities/{{cityId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "cities",
-            "{{cityId}}"
-          ]
-        },
-        "description": "Public endpoint to fetch a single city's information by its MongoDB ObjectId."
-      },
-      "response": [
-        {
-          "name": "200 OK",
-          "status": "OK",
-          "code": 200,
-          "body": "{\n  \"success\": true,\n  \"data\": {\n    \"_id\": \"65f3a1b2c3d4e5f678901234\",\n    \"cityName\": \"Bhubaneswar\",\n    \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/images/bhubaneswar.jpg\"\n  }\n}"
-        }
-      ]
-    },
-    {
-      "name": "6. Update City (Upload New Picture from Device - form-data param)",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{adminToken}}"
-          }
-        ],
-        "body": {
-          "mode": "formdata",
-          "formdata": [
-            {
-              "key": "cityName",
-              "value": "Bhubaneswar Smart City",
-              "type": "text"
+          "name": "Get All Cities",
+          "request": {
+            "auth": {
+              "type": "noauth"
             },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cities/getall",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cities",
+                "getall"
+              ]
+            },
+            "description": "Public API to retrieve all operating cities with their pictures for Mobile App and Website users. No login required."
+          },
+          "response": [
             {
-              "key": "image",
-              "type": "file",
-              "description": "Select new image from device to update. Backend uploads to AWS S3 'cities/' folder and updates DB.",
-              "src": []
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"count\": 2,\n  \"data\": [\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901234\",\n      \"cityName\": \"Bhubaneswar\",\n      \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/cities/1726650000000-bhubaneswar.jpg\"\n    },\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901235\",\n      \"cityName\": \"Cuttack\",\n      \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/cities/1726650000000-cuttack.jpg\"\n    }\n  ]\n}"
             }
           ]
         },
-        "url": {
-          "raw": "{{baseUrl}}/api/cities/{{cityId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "cities",
-            "{{cityId}}"
+        {
+          "name": "Get City by ID",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cities/get/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cities",
+                "get",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{cityId}}",
+                  "description": "MongoDB ObjectId of the city"
+                }
+              ]
+            },
+            "description": "Public API to fetch a single city's information by city ID."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"_id\": \"65f3a1b2c3d4e5f678901234\",\n    \"cityName\": \"Bhubaneswar\",\n    \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/cities/1726650000000-bhubaneswar.jpg\"\n  }\n}"
+            }
           ]
         },
-        "description": "Admin endpoint to update cityName and/or upload a new picture directly from device under 'image' param. Uploads into AWS S3 'cities/' folder."
-      },
-      "response": [
         {
-          "name": "200 OK",
-          "status": "OK",
-          "code": 200,
-          "body": "{\n  \"success\": true,\n  \"message\": \"City updated successfully\",\n  \"data\": {\n    \"_id\": \"65f3a1b2c3d4e5f678901234\",\n    \"cityName\": \"Bhubaneswar Smart City\",\n    \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/cities/1726650000000-bhubaneswar_new.jpg\"\n  }\n}"
-        }
-      ]
-    },
-    {
-      "name": "7. Delete City (Admin Only)",
-      "request": {
-        "method": "DELETE",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{adminToken}}"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/api/cities/{{cityId}}",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "api",
-            "cities",
-            "{{cityId}}"
+          "name": "Update City",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "cityName",
+                  "value": "Bhubaneswar Smart City",
+                  "description": "Updated name of the city",
+                  "type": "text"
+                },
+                {
+                  "key": "image",
+                  "type": "file",
+                  "description": "Select new picture from your device to replace existing image in AWS S3 'cities/' folder",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/cities/update/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cities",
+                "update",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{cityId}}",
+                  "description": "MongoDB ObjectId of the city to update"
+                }
+              ],
+              "query": [
+                {
+                  "key": "cityName",
+                  "value": "Bhubaneswar Smart City",
+                  "description": "Optional: Can also pass cityName in Params tab",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Update city name and/or upload a new picture directly from your device."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"message\": \"City updated successfully\",\n  \"data\": {\n    \"_id\": \"65f3a1b2c3d4e5f678901234\",\n    \"cityName\": \"Bhubaneswar Smart City\",\n    \"cityImage\": \"https://safehand-assets.s3.ap-south-1.amazonaws.com/cities/1726650000000-bhubaneswar_new.jpg\"\n  }\n}"
+            }
           ]
         },
-        "description": "Admin endpoint to delete a city by city ID."
-      },
-      "response": [
         {
-          "name": "200 OK",
-          "status": "OK",
-          "code": 200,
-          "body": "{\n  \"success\": true,\n  \"message\": \"City 'Bhubaneswar' deleted successfully\"\n}"
+          "name": "Delete City",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cities/delete/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cities",
+                "delete",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{cityId}}",
+                  "description": "MongoDB ObjectId of the city to delete"
+                }
+              ]
+            },
+            "description": "Delete a city by its ID."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"message\": \"City 'Bhubaneswar' deleted successfully\"\n}"
+            }
+          ]
         }
       ]
     }
