@@ -50,14 +50,30 @@ const createCity = async (req, res) => {
             });
         }
 
-        // Single City
-        const finalCityName = (cityName || name || city || "").trim();
-        const finalCityImage = uploadedImageUrl || cityImage || image || picture || "";
+        // Single City - check both req.body (form-data/json) and req.query (Postman Params tab)
+        const finalCityName = (
+            cityName ||
+            name ||
+            city ||
+            req.query?.cityName ||
+            req.query?.name ||
+            req.query?.city ||
+            ""
+        ).trim();
+
+        const finalCityImage =
+            uploadedImageUrl ||
+            cityImage ||
+            image ||
+            picture ||
+            req.query?.cityImage ||
+            req.query?.image ||
+            "";
 
         if (!finalCityName) {
             return res.status(400).json({
                 success: false,
-                message: "cityName is required"
+                message: "cityName is required (send via form-data body or query params)"
             });
         }
 
@@ -148,11 +164,28 @@ const updateCity = async (req, res) => {
 
         const updateData = {};
 
-        const finalCityName = (cityName || name || city || "").trim();
+        // Check both req.body (form-data/json) and req.query (Postman Params tab)
+        const finalCityName = (
+            cityName ||
+            name ||
+            city ||
+            req.query?.cityName ||
+            req.query?.name ||
+            req.query?.city ||
+            ""
+        ).trim();
         if (finalCityName) updateData.cityName = finalCityName;
 
-        const finalCityImage = uploadedImageUrl || cityImage || image || picture;
-        if (finalCityImage !== undefined) updateData.cityImage = finalCityImage;
+        const finalCityImage =
+            uploadedImageUrl ||
+            cityImage ||
+            image ||
+            picture ||
+            req.query?.cityImage ||
+            req.query?.image;
+        if (finalCityImage !== undefined && finalCityImage !== "") {
+            updateData.cityImage = finalCityImage;
+        }
 
         const updatedCity = await City.findByIdAndUpdate(
             req.params.id,
