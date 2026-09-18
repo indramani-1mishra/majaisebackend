@@ -203,9 +203,9 @@
                   "type": "text"
                 },
                 {
-                  "key": "image",
+                  "key": "cityImage",
                   "type": "file",
-                  "description": "Select city picture directly from your device. Automatically uploads to AWS S3 'cities/' folder and saves URL to MongoDB.",
+                  "description": "PICTURE UPLOAD KEY: Select city picture directly from your device. Uploads to AWS S3 'cities/' folder and saves URL to database.",
                   "src": []
                 }
               ]
@@ -323,9 +323,9 @@
                   "type": "text"
                 },
                 {
-                  "key": "image",
+                  "key": "cityImage",
                   "type": "file",
-                  "description": "Select new picture from your device to replace existing image in AWS S3 'cities/' folder",
+                  "description": "PICTURE UPLOAD KEY: Select new city picture directly from your device to update image in AWS S3 'cities/' folder.",
                   "src": []
                 }
               ]

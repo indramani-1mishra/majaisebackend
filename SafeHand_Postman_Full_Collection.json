@@ -393,7 +393,7 @@
               "mode": "formdata",
               "formdata": [
                 { "key": "cityName", "value": "Bhubaneswar", "type": "text" },
-                { "key": "image", "type": "file", "src": [] }
+                { "key": "cityImage", "type": "file", "src": [] }
               ]
             },
             "url": {
@@ -439,7 +439,7 @@
               "mode": "formdata",
               "formdata": [
                 { "key": "cityName", "value": "Updated City Name", "type": "text" },
-                { "key": "image", "type": "file", "src": [] }
+                { "key": "cityImage", "type": "file", "src": [] }
               ]
             },
             "url": {
