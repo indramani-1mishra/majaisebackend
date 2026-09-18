@@ -5,8 +5,20 @@ const createCity = async (req, res) => {
     try {
         const { cities, cityName, name, city, cityImage, image, picture } = req.body;
 
-        // Image file from multer (if uploaded as multipart/form-data)
-        const uploadedImageUrl = req.file ? (req.file.location || req.file.path || "") : "";
+        // Image file from multer-s3 (uploaded to AWS S3 in cities/ folder)
+        let uploadedImageUrl = "";
+        if (req.file) {
+            uploadedImageUrl = req.file.location || req.file.path || "";
+        } else if (req.files) {
+            const fileObj =
+                req.files.image?.[0] ||
+                req.files.cityImage?.[0] ||
+                req.files.picture?.[0] ||
+                req.files.file?.[0];
+            if (fileObj) {
+                uploadedImageUrl = fileObj.location || fileObj.path || "";
+            }
+        }
 
         // If a list/array of cities is provided
         const list = Array.isArray(cities) ? cities : (Array.isArray(req.body) ? req.body : null);
@@ -119,7 +131,20 @@ const getCityById = async (req, res) => {
 const updateCity = async (req, res) => {
     try {
         const { cityName, name, city, cityImage, image, picture } = req.body;
-        const uploadedImageUrl = req.file ? (req.file.location || req.file.path || "") : "";
+        // Image file from multer-s3 (uploaded to AWS S3 in cities/ folder)
+        let uploadedImageUrl = "";
+        if (req.file) {
+            uploadedImageUrl = req.file.location || req.file.path || "";
+        } else if (req.files) {
+            const fileObj =
+                req.files.image?.[0] ||
+                req.files.cityImage?.[0] ||
+                req.files.picture?.[0] ||
+                req.files.file?.[0];
+            if (fileObj) {
+                uploadedImageUrl = fileObj.location || fileObj.path || "";
+            }
+        }
 
         const updateData = {};
 
