@@ -2,7 +2,7 @@
   "info": {
     "name": "SafeHand - City Management APIs",
     "_postman_id": "safehand-city-apis-v1",
-    "description": "Complete APIs for managing serviceable operating cities in SafeHand. Used by Administrators to post, update, and delete cities, and by the User Mobile App and Website to fetch the operating cities list for booking and city-wise service pricing.",
+    "description": "Simple APIs for managing operating cities in SafeHand. Stores only cityName in the database. Used by Administrators to add, update, and delete cities, and by the User Mobile App and Website to fetch the operating cities list for booking and service pricing.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -44,7 +44,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"cityName\": \"Bhubaneswar\",\n  \"state\": \"Odisha\"\n}"
+          "raw": "{\n  \"cityName\": \"Bhubaneswar\"\n}"
         },
         "url": {
           "raw": "{{baseUrl}}/api/cities",
@@ -56,48 +56,14 @@
             "cities"
           ]
         },
-        "description": "Admin endpoint to add a new operating city with cityName and state."
+        "description": "Admin endpoint to add a new operating city with cityName."
       },
       "response": [
         {
           "name": "201 Created",
-          "originalRequest": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"cityName\": \"Bhubaneswar\",\n  \"state\": \"Odisha\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/cities",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "cities"
-              ]
-            }
-          },
           "status": "Created",
           "code": 201,
-          "_postman_previewlanguage": "json",
-          "header": [
-            {
-              "key": "Content-Type",
-              "value": "application/json"
-            }
-          ],
-          "body": "{\n  \"success\": true,\n  \"message\": \"City added successfully\",\n  \"data\": {\n    \"_id\": \"65f3a1b2c3d4e5f678901234\",\n    \"cityName\": \"Bhubaneswar\",\n    \"state\": \"Odisha\",\n    \"createdAt\": \"2026-09-18T04:21:01.597Z\",\n    \"updatedAt\": \"2026-09-18T04:21:01.597Z\"\n  }\n}"
+          "body": "{\n  \"success\": true,\n  \"message\": \"City added successfully\",\n  \"data\": {\n    \"_id\": \"65f3a1b2c3d4e5f678901234\",\n    \"cityName\": \"Bhubaneswar\",\n    \"createdAt\": \"2026-09-18T04:21:01.597Z\",\n    \"updatedAt\": \"2026-09-18T04:21:01.597Z\"\n  }\n}"
         }
       ]
     },
@@ -117,7 +83,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"cities\": [\n    {\n      \"cityName\": \"Bhubaneswar\",\n      \"state\": \"Odisha\"\n    },\n    {\n      \"cityName\": \"Cuttack\",\n      \"state\": \"Odisha\"\n    },\n    {\n      \"cityName\": \"Puri\",\n      \"state\": \"Odisha\"\n    },\n    {\n      \"cityName\": \"Rourkela\",\n      \"state\": \"Odisha\"\n    }\n  ]\n}"
+          "raw": "{\n  \"cities\": [\n    \"Bhubaneswar\",\n    \"Cuttack\",\n    \"Puri\",\n    \"Rourkela\"\n  ]\n}"
         },
         "url": {
           "raw": "{{baseUrl}}/api/cities",
@@ -129,48 +95,14 @@
             "cities"
           ]
         },
-        "description": "Admin endpoint to upload/post a list of multiple cities in a single request. Can be an array of objects or an array of city name strings."
+        "description": "Admin endpoint to upload a list of multiple cities in a single request. Can be an array of strings [\"Bhubaneswar\", \"Cuttack\"] or an array of objects [{\"cityName\": \"Bhubaneswar\"}]."
       },
       "response": [
         {
           "name": "201 Created",
-          "originalRequest": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"cities\": [\n    {\n      \"cityName\": \"Bhubaneswar\",\n      \"state\": \"Odisha\"\n    },\n    {\n      \"cityName\": \"Cuttack\",\n      \"state\": \"Odisha\"\n    }\n  ]\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/cities",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "cities"
-              ]
-            }
-          },
           "status": "Created",
           "code": 201,
-          "_postman_previewlanguage": "json",
-          "header": [
-            {
-              "key": "Content-Type",
-              "value": "application/json"
-            }
-          ],
-          "body": "{\n  \"success\": true,\n  \"message\": \"Cities saved successfully\",\n  \"data\": [\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901234\",\n      \"cityName\": \"Bhubaneswar\",\n      \"state\": \"Odisha\"\n    },\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901235\",\n      \"cityName\": \"Cuttack\",\n      \"state\": \"Odisha\"\n    }\n  ]\n}"
+          "body": "{\n  \"success\": true,\n  \"message\": \"Cities saved successfully\",\n  \"data\": [\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901234\",\n      \"cityName\": \"Bhubaneswar\"\n    },\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901235\",\n      \"cityName\": \"Cuttack\"\n    }\n  ]\n}"
         }
       ]
     },
@@ -189,35 +121,14 @@
             "cities"
           ]
         },
-        "description": "Public endpoint to retrieve the list of all operating cities sorted alphabetically. No authentication required."
+        "description": "Public endpoint to retrieve the list of all operating cities sorted alphabetically by cityName. No authentication required."
       },
       "response": [
         {
           "name": "200 OK",
-          "originalRequest": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/cities",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "cities"
-              ]
-            }
-          },
           "status": "OK",
           "code": 200,
-          "_postman_previewlanguage": "json",
-          "header": [
-            {
-              "key": "Content-Type",
-              "value": "application/json"
-            }
-          ],
-          "body": "{\n  \"success\": true,\n  \"count\": 3,\n  \"data\": [\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901234\",\n      \"cityName\": \"Bhubaneswar\",\n      \"state\": \"Odisha\"\n    },\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901235\",\n      \"cityName\": \"Cuttack\",\n      \"state\": \"Odisha\"\n    },\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901236\",\n      \"cityName\": \"Puri\",\n      \"state\": \"Odisha\"\n    }\n  ]\n}"
+          "body": "{\n  \"success\": true,\n  \"count\": 3,\n  \"data\": [\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901234\",\n      \"cityName\": \"Bhubaneswar\"\n    },\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901235\",\n      \"cityName\": \"Cuttack\"\n    },\n    {\n      \"_id\": \"65f3a1b2c3d4e5f678901236\",\n      \"cityName\": \"Puri\"\n    }\n  ]\n}"
         }
       ]
     },
@@ -242,31 +153,9 @@
       "response": [
         {
           "name": "200 OK",
-          "originalRequest": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/cities/{{cityId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "cities",
-                "{{cityId}}"
-              ]
-            }
-          },
           "status": "OK",
           "code": 200,
-          "_postman_previewlanguage": "json",
-          "header": [
-            {
-              "key": "Content-Type",
-              "value": "application/json"
-            }
-          ],
-          "body": "{\n  \"success\": true,\n  \"data\": {\n    \"_id\": \"65f3a1b2c3d4e5f678901234\",\n    \"cityName\": \"Bhubaneswar\",\n    \"state\": \"Odisha\"\n  }\n}"
+          "body": "{\n  \"success\": true,\n  \"data\": {\n    \"_id\": \"65f3a1b2c3d4e5f678901234\",\n    \"cityName\": \"Bhubaneswar\"\n  }\n}"
         }
       ]
     },
@@ -275,18 +164,12 @@
       "request": {
         "method": "PUT",
         "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{adminToken}}"
-          }
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"cityName\": \"Bhubaneswar Smart City\",\n  \"state\": \"Odisha\"\n}"
+          "raw": "{\n  \"cityName\": \"Bhubaneswar Smart City\"\n}"
         },
         "url": {
           "raw": "{{baseUrl}}/api/cities/{{cityId}}",
@@ -299,49 +182,14 @@
             "{{cityId}}"
           ]
         },
-        "description": "Admin endpoint to update city details (cityName and/or state) by city ID."
+        "description": "Admin endpoint to update cityName by city ID."
       },
       "response": [
         {
           "name": "200 OK",
-          "originalRequest": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"cityName\": \"Bhubaneswar Smart City\",\n  \"state\": \"Odisha\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/cities/{{cityId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "cities",
-                "{{cityId}}"
-              ]
-            }
-          },
           "status": "OK",
           "code": 200,
-          "_postman_previewlanguage": "json",
-          "header": [
-            {
-              "key": "Content-Type",
-              "value": "application/json"
-            }
-          ],
-          "body": "{\n  \"success\": true,\n  \"message\": \"City updated successfully\",\n  \"data\": {\n    \"_id\": \"65f3a1b2c3d4e5f678901234\",\n    \"cityName\": \"Bhubaneswar Smart City\",\n    \"state\": \"Odisha\"\n  }\n}"
+          "body": "{\n  \"success\": true,\n  \"message\": \"City updated successfully\",\n  \"data\": {\n    \"_id\": \"65f3a1b2c3d4e5f678901234\",\n    \"cityName\": \"Bhubaneswar Smart City\"\n  }\n}"
         }
       ]
     },
@@ -350,10 +198,7 @@
       "request": {
         "method": "DELETE",
         "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{adminToken}}"
-          }
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
         ],
         "url": {
           "raw": "{{baseUrl}}/api/cities/{{cityId}}",
@@ -371,35 +216,8 @@
       "response": [
         {
           "name": "200 OK",
-          "originalRequest": {
-            "method": "DELETE",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/cities/{{cityId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "cities",
-                "{{cityId}}"
-              ]
-            }
-          },
           "status": "OK",
           "code": 200,
-          "_postman_previewlanguage": "json",
-          "header": [
-            {
-              "key": "Content-Type",
-              "value": "application/json"
-            }
-          ],
           "body": "{\n  \"success\": true,\n  \"message\": \"City 'Bhubaneswar' deleted successfully\"\n}"
         }
       ]

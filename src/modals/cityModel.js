@@ -7,11 +7,6 @@ const citySchema = new mongoose.Schema(
             required: [true, "City name is required"],
             trim: true,
             unique: true
-        },
-        state: {
-            type: String,
-            trim: true,
-            default: "Odisha"
         }
     },
     { timestamps: true }

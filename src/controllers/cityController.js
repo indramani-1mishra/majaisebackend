@@ -3,7 +3,7 @@ const City = require("../modals/cityModel");
 // 1. Post City or List of Cities (Admin only)
 const createCity = async (req, res) => {
     try {
-        const { cities, cityName, name, city, state } = req.body;
+        const { cities, cityName, name, city } = req.body;
 
         // If a list/array of cities is provided
         const list = Array.isArray(cities) ? cities : (Array.isArray(req.body) ? req.body : null);
@@ -12,14 +12,13 @@ const createCity = async (req, res) => {
             const savedCities = [];
             for (const item of list) {
                 const cName = (typeof item === "string" ? item : (item.cityName || item.name || item.city || "")).trim();
-                const cState = (typeof item === "object" && item.state ? item.state : (state || "Odisha")).trim();
 
                 if (!cName) continue;
 
                 // Upsert to prevent duplicate errors
                 const cityDoc = await City.findOneAndUpdate(
                     { cityName: new RegExp(`^${cName}$`, "i") },
-                    { cityName: cName, state: cState },
+                    { cityName: cName },
                     { upsert: true, new: true, returnDocument: 'after', setDefaultsOnInsert: true }
                 );
                 savedCities.push(cityDoc);
@@ -34,7 +33,6 @@ const createCity = async (req, res) => {
 
         // Single City
         const finalCityName = (cityName || name || city || "").trim();
-        const finalState = (state || "Odisha").trim();
 
         if (!finalCityName) {
             return res.status(400).json({
@@ -53,8 +51,7 @@ const createCity = async (req, res) => {
         }
 
         const newCity = await City.create({
-            cityName: finalCityName,
-            state: finalState
+            cityName: finalCityName
         });
 
         return res.status(201).json({
@@ -112,16 +109,19 @@ const getCityById = async (req, res) => {
 // 4. Update City (Admin only)
 const updateCity = async (req, res) => {
     try {
-        const { cityName, name, city, state } = req.body;
-        const updateData = {};
-
+        const { cityName, name, city } = req.body;
         const finalCityName = (cityName || name || city || "").trim();
-        if (finalCityName) updateData.cityName = finalCityName;
-        if (state) updateData.state = state.trim();
+
+        if (!finalCityName) {
+            return res.status(400).json({
+                success: false,
+                message: "cityName is required"
+            });
+        }
 
         const updatedCity = await City.findByIdAndUpdate(
             req.params.id,
-            updateData,
+            { cityName: finalCityName },
             { new: true, returnDocument: 'after' }
         );
 
