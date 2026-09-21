@@ -83,7 +83,8 @@ const verifyOtpService = async (phone, otp, fcmToken) => {
                     vcallVerification: worker.vcallVerification,
                     documentsUpload: worker.documentsUpload,
                     bankDetails: worker.bankDetails,
-                    fullWorkerApproved: worker.fullWorkerApproved
+                    fullWorkerApproved: worker.fullWorkerApproved,
+                    workerId: worker.workerId || null
                 },
                 accessToken,
                 refreshToken
@@ -125,7 +126,8 @@ const verifyOtpService = async (phone, otp, fcmToken) => {
                 vcallVerification: worker.vcallVerification,
                 documentsUpload: worker.documentsUpload,
                 bankDetails: worker.bankDetails,
-                fullWorkerApproved: worker.fullWorkerApproved
+                fullWorkerApproved: worker.fullWorkerApproved,
+                workerId: worker.workerId || null
             },
             accessToken,
             refreshToken
@@ -190,7 +192,8 @@ const refreshTokenService = async (refreshToken) => {
                 vcallVerification: worker.vcallVerification,
                 documentsUpload: worker.documentsUpload,
                 bankDetails: worker.bankDetails,
-                fullWorkerApproved: worker.fullWorkerApproved
+                fullWorkerApproved: worker.fullWorkerApproved,
+                workerId: worker.workerId || null
             },
             accessToken,
             refreshToken: newRefreshToken

@@ -74,6 +74,12 @@ const createWorker = async (data) => {
         }
     }
 
+    // If worker is not approved, ensure workerId is not generated or assigned
+    if (value.fullWorkerApproved !== true) {
+        delete value.workerId;
+        value.workerId = null;
+    }
+
     const worker = await workerRepository.createWorker(value);
     return worker;
 };
@@ -119,6 +125,17 @@ const updateWorker = async (id, data) => {
             }
         } catch (geoErr) {
             console.error("Geocoding failed during updateWorker:", geoErr.message);
+        }
+    }
+
+    if (value.fullWorkerApproved === true || value.fullWorkerApproved === "true") {
+        const Worker = require("../modals/workerModel");
+        const existingWorker = await workerRepository.findWorkerById(id);
+        if (existingWorker && !existingWorker.workerId) {
+            value.workerId = await Worker.generateWorkerId();
+        }
+        if (value.isActive === undefined && existingWorker && !existingWorker.isActive) {
+            value.isActive = true;
         }
     }
 
@@ -356,9 +373,10 @@ const completeWorkerSelfRegistration = async (id, data) => {
         throw new AppError(error.details[0].message, 400);
     }
 
-    // Strip out any attempts to self-approve or self-verify
+    // Strip out any attempts to self-approve, self-verify, or self-assign workerId
     delete value.fullWorkerApproved;
     delete value.vcallVerification;
+    delete value.workerId;
 
     // Auto-generate latitude and longitude from address on worker self-registration
     if (value.address || value.city || value.pincode || value.state) {

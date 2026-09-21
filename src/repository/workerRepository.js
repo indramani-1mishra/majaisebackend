@@ -20,7 +20,9 @@ const findWorkerByPhone = async (phone) => {
 };
 
 const findWorkerById = async (id) => {
-    return await Worker.findById(id).populate([{ path: 'services', model: Service }, { path: 'skills', model: Skill }]);
+    const mongoose = require("mongoose");
+    const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { workerId: id };
+    return await Worker.findOne(query).populate([{ path: 'services', model: Service }, { path: 'skills', model: Skill }]);
 };
 
 const calculateTotalMinutes = (time) => {
@@ -148,8 +150,10 @@ const addworkerBookingSlot = async (id, bookingSlot) => {
 }
 
 const updateWorker = async (id, data) => {
-    return await Worker.findByIdAndUpdate(
-        id,
+    const mongoose = require("mongoose");
+    const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { workerId: id };
+    return await Worker.findOneAndUpdate(
+        query,
         { $set: data },
         { returnDocument: 'after', runValidators: true }
     ).populate([{ path: 'services', model: Service }, { path: 'skills', model: Skill }]);
@@ -299,7 +303,9 @@ const getAllWorkers = async (query = {}) => {
 
 
 const getWorkerById = async (id) => {
-    const worker = await Worker.findById(id).populate([{ path: 'services', model: Service }, { path: 'skills', model: Skill }]);
+    const mongoose = require("mongoose");
+    const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { workerId: id };
+    const worker = await Worker.findOne(query).populate([{ path: 'services', model: Service }, { path: 'skills', model: Skill }]);
     if (!worker) throw new Error("Worker not found");
     return worker;
 };

@@ -11,8 +11,11 @@ const workerSchema = new mongoose.Schema({
 
     workerId: {
         type: String,
-        unique: true,
-        index: true
+        index: {
+            unique: true,
+            partialFilterExpression: { workerId: { $type: "string" } }
+        },
+        default: null
     },
 
     photo: {
@@ -325,21 +328,33 @@ workerSchema.virtual('age').get(function() {
 });
 
 
-// AUTO GENERATE workerId (safehand00001)
+// Helper to generate next sequential workerId
+workerSchema.statics.generateWorkerId = async function () {
+    const counter = await Counter.findOneAndUpdate(
+        { id: "workerId" },
+        { $inc: { seq: 1 } },
+        { returnDocument: 'after', upsert: true }
+    );
+    return "0404" + String(counter.seq).padStart(5, "0");
+};
+
+// AUTO GENERATE workerId (040400001) ONLY on final admin approval
 workerSchema.pre("save", async function () {
     if (this.workerId) return;
 
-    try {
-        const counter = await Counter.findOneAndUpdate(
-            { id: "workerId" },
-            { $inc: { seq: 1 } },
-            { returnDocument: 'after', upsert: true }
-        );
+    // Only generate workerId when worker has final admin approval
+    if (this.fullWorkerApproved === true) {
+        try {
+            const counter = await Counter.findOneAndUpdate(
+                { id: "workerId" },
+                { $inc: { seq: 1 } },
+                { returnDocument: 'after', upsert: true }
+            );
 
-        this.workerId = "0404" + String(counter.seq).padStart(5, "0");
-
-    } catch (error) {
-        throw error;
+            this.workerId = "0404" + String(counter.seq).padStart(5, "0");
+        } catch (error) {
+            throw error;
+        }
     }
 });
 

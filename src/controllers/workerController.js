@@ -553,13 +553,30 @@ const adminApproveWorkerController = async (req, res) => {
         // Use repository directly to bypass Joi schema validation (status-only update)
         const mongoose = require("mongoose");
         let targetId = id;
+        const Worker = require("../modals/workerModel");
         if (!mongoose.Types.ObjectId.isValid(id)) {
-            const Worker = require("../modals/workerModel");
             const w = await Worker.findOne({ workerId: id });
             if (!w) {
                 return res.status(404).json({ success: false, message: "Worker not found" });
             }
             targetId = w._id;
+        }
+
+        const existingWorker = await Worker.findById(targetId);
+        if (!existingWorker) {
+            return res.status(404).json({ success: false, message: "Worker not found" });
+        }
+
+        const isApproving = updateFields.fullWorkerApproved === true || updateFields.fullWorkerApproved === "true";
+        if (isApproving) {
+            // Generate workerId on final approval if worker does not have one yet
+            if (!existingWorker.workerId) {
+                updateFields.workerId = await Worker.generateWorkerId();
+            }
+            // Ensure worker is on active list upon approval unless explicitly set to false
+            if (updateFields.isActive === undefined) {
+                updateFields.isActive = true;
+            }
         }
 
         const workerRepository = require("../repository/workerRepository");
