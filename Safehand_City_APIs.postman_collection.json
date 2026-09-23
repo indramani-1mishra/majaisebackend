@@ -207,6 +207,12 @@
                   "type": "file",
                   "description": "PICTURE UPLOAD KEY: Select city picture directly from your device. Uploads to AWS S3 'cities/' folder and saves URL to database.",
                   "src": []
+                },
+                {
+                  "key": "index",
+                  "value": "1",
+                  "description": "Integer display order number (e.g. 1 for top priority, 2 for second, etc.)",
+                  "type": "text"
                 }
               ]
             },
@@ -327,6 +333,12 @@
                   "type": "file",
                   "description": "PICTURE UPLOAD KEY: Select new city picture directly from your device to update image in AWS S3 'cities/' folder.",
                   "src": []
+                },
+                {
+                  "key": "index",
+                  "value": "1",
+                  "description": "Updated integer display order number (e.g. 1 for top priority, 2 for second, etc.)",
+                  "type": "text"
                 }
               ]
             },

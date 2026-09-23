@@ -3,7 +3,7 @@ const City = require("../modals/cityModel");
 // 1. Post City or List of Cities (Admin only)
 const createCity = async (req, res) => {
     try {
-        const { cities, cityName, name, city, cityImage, image, picture } = req.body;
+        const { cities, cityName, name, city, cityImage, image, picture, index, order } = req.body;
 
         // Image file from multer-s3 (uploaded to AWS S3 in cities/ folder)
         let uploadedImageUrl = "";
@@ -25,14 +25,20 @@ const createCity = async (req, res) => {
 
         if (list && list.length > 0) {
             const savedCities = [];
-            for (const item of list) {
+            for (let i = 0; i < list.length; i++) {
+                const item = list[i];
                 const cName = (typeof item === "string" ? item : (item.cityName || item.name || item.city || "")).trim();
                 const cImage = typeof item === "object" && item !== null ? (item.cityImage || item.image || item.picture || "") : "";
+                const rawIdx = typeof item === "object" && item !== null ? (item.index !== undefined ? item.index : item.order) : undefined;
+                const parsedIdx = rawIdx !== undefined && rawIdx !== null && rawIdx !== "" ? parseInt(rawIdx, 10) : undefined;
 
                 if (!cName) continue;
 
                 const updatePayload = { cityName: cName };
                 if (cImage) updatePayload.cityImage = cImage;
+                if (parsedIdx !== undefined && !isNaN(parsedIdx)) {
+                    updatePayload.index = parsedIdx;
+                }
 
                 // Upsert to prevent duplicate errors
                 const cityDoc = await City.findOneAndUpdate(
@@ -70,6 +76,22 @@ const createCity = async (req, res) => {
             req.query?.image ||
             "";
 
+        const rawIndex = index !== undefined
+            ? index
+            : (order !== undefined
+                ? order
+                : (req.query?.index !== undefined
+                    ? req.query?.index
+                    : req.query?.order));
+
+        let finalIndex = 0;
+        if (rawIndex !== undefined && rawIndex !== null && rawIndex !== "") {
+            const parsed = parseInt(rawIndex, 10);
+            if (!isNaN(parsed)) {
+                finalIndex = parsed;
+            }
+        }
+
         if (!finalCityName) {
             return res.status(400).json({
                 success: false,
@@ -88,7 +110,8 @@ const createCity = async (req, res) => {
 
         const newCity = await City.create({
             cityName: finalCityName,
-            cityImage: finalCityImage
+            cityImage: finalCityImage,
+            index: finalIndex
         });
 
         return res.status(201).json({
@@ -107,7 +130,7 @@ const createCity = async (req, res) => {
 // 2. Get All Cities (Public / User & Admin)
 const getAllCities = async (req, res) => {
     try {
-        const cities = await City.find().sort({ cityName: 1 });
+        const cities = await City.find().sort({ index: 1, cityName: 1 });
         return res.status(200).json({
             success: true,
             count: cities.length,
@@ -187,10 +210,25 @@ const updateCity = async (req, res) => {
             updateData.cityImage = finalCityImage;
         }
 
+        const rawIndex = req.body.index !== undefined
+            ? req.body.index
+            : (req.body.order !== undefined
+                ? req.body.order
+                : (req.query?.index !== undefined
+                    ? req.query?.index
+                    : req.query?.order));
+
+        if (rawIndex !== undefined && rawIndex !== null && rawIndex !== "") {
+            const parsedIndex = parseInt(rawIndex, 10);
+            if (!isNaN(parsedIndex)) {
+                updateData.index = parsedIndex;
+            }
+        }
+
         const updatedCity = await City.findByIdAndUpdate(
             req.params.id,
             updateData,
-            { new: true, returnDocument: 'after' }
+            { returnDocument: 'after' }
         );
 
         if (!updatedCity) {

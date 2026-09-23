@@ -11,6 +11,11 @@ const citySchema = new mongoose.Schema(
         cityImage: {
             type: String,
             default: ""
+        },
+        index: {
+            type: Number,
+            default: 0,
+            index: true
         }
     },
     { timestamps: true }
