@@ -1,4 +1,6 @@
 const workerleadService = require('../services/workerleadService');
+const { FACEBOOK_VERIFY_TOKEN, FACEBOOK_ACCESS_TOKEN } = require('../config/serverConfig');
+const axios = require('axios');
 
 const sendOtp = async (req, res) => {
     try {
@@ -10,6 +12,86 @@ const sendOtp = async (req, res) => {
     }
 };
 
+
+const facebookWebhookVerification = (req, res) => {
+    const mode = req.query["hub.mode"];
+    const token = req.query["hub.verify_token"];
+    const challenge = req.query["hub.challenge"];
+
+    if (
+        mode === "subscribe" &&
+        token === FACEBOOK_VERIFY_TOKEN
+    ) {
+        return res.status(200).send(challenge);
+    }
+
+    return res.sendStatus(403);
+};
+
+const facebookLeadWebhook = async (req, res) => {
+    try {
+        console.log(
+            "Facebook Webhook:",
+            JSON.stringify(req.body, null, 2)
+        );
+
+        const leadId =
+            req.body.entry?.[0]?.changes?.[0]?.value?.leadgen_id;
+
+        console.log("Facebook Lead ID:", leadId);
+
+        if (!leadId) {
+            return res.sendStatus(400);
+        }
+
+        const response = await axios.get(
+            `https://graph.facebook.com/${leadId}`,
+            {
+                params: {
+                    access_token: process.env.FACEBOOK_ACCESS_TOKEN,
+                },
+            }
+        );
+
+        console.log(response.data);
+
+        const fieldData = response.data.field_data;
+
+        const getField = (fieldName) => {
+            const field = fieldData.find(
+                (item) => item.name === fieldName
+            );
+
+            return field?.values?.[0] || "";
+        };
+
+        const leadData = {
+            name: getField("full_name"),
+            phone: getField("phone_number"),
+            currentCity: getField("city"),
+            source: "FACEBOOK",
+            facebookLeadId: response.data.id
+        };
+
+        console.log("Mapped Lead Data:", leadData);
+
+        const lead = await workerleadService.createLead(leadData);
+
+        console.log("Facebook Lead Saved:", lead);
+
+        return res.sendStatus(200);
+
+
+
+    } catch (error) {
+        console.error(
+            "Facebook Webhook Error:",
+            error.response?.data || error.message
+        );
+
+        return res.sendStatus(500);
+    }
+};
 const verifyOtp = async (req, res) => {
     try {
         const { phone, otp } = req.body;
@@ -85,6 +167,10 @@ const updateWorkerStatus = async (req, res) => {
             payload.assignedHr = req.user.id;
         }
 
+        if (!payload.scheduledCallDateAndTime && (payload.scheduleTime || payload.scheduletime)) {
+            payload.scheduledCallDateAndTime = payload.scheduleTime || payload.scheduletime;
+        }
+
         const lead = await workerleadService.updateWorkerStatus(req.params.id, payload);
         res.status(200).json({
             success: true,
@@ -118,5 +204,7 @@ module.exports = {
     updateWorkerStatus,
     deleteLead,
     getScheduledLeads,
-    scheduleCall
+    scheduleCall,
+    facebookWebhookVerification,
+    facebookLeadWebhook
 };

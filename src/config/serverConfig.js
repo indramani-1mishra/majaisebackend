@@ -34,13 +34,21 @@ const KOTAK_ACCESS_CODE = process.env.KOTAK_ACCESS_CODE;
 const KOTAK_WORKING_KEY = process.env.KOTAK_WORKING_KEY;
 const KOTAK_BASE_URL = process.env.KOTAK_BASE_URL || "https://test.ccavenue.com";
 const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY;
+const FACEBOOK_VERIFY_TOKEN = process.env.FACEBOOK_VERIFY_TOKEN;
+const FACEBOOK_ACCESS_TOKEN = process.env.FACEBOOK_ACCESS_TOKEN;
 
-const ICICI_MERCHANT_ID = process.env.ICICI_MERCHANT_ID || "100000000515417";
-const ICICI_AGGREGATOR_ID = process.env.ICICI_AGGREGATOR_ID || "100000000515416";
-const ICICI_SECURE_KEY = process.env.ICICI_SECURE_KEY;
-const ICICI_INITIATE_URL = process.env.ICICI_INITIATE_URL || "https://pgpay.icicibank.com/pg/api/v2/initiateSale";
-const ICICI_STATUS_URL = process.env.ICICI_STATUS_URL || "https://pgpay.icicibank.com/pg/api/command";
-const ICICI_RETURN_URL = process.env.ICICI_RETURN_URL || "https://safehandlifecare.com/api/payments/icici/callback";
+const cleanEnv = (val, fallback = "") => {
+    if (!val) return fallback;
+    return String(val).trim().replace(/^["']|["';]+$/g, '').trim();
+};
+
+const ICICI_MERCHANT_ID = cleanEnv(process.env.ICICI_MERCHANT_ID, "100000000007164");
+const ICICI_AGGREGATOR_ID = cleanEnv(process.env.ICICI_AGGREGATOR_ID, "A100000000007164");
+const ICICI_SECURE_KEY = cleanEnv(process.env.ICICI_SECURE_KEY, "");
+const ICICI_INITIATE_URL = cleanEnv(process.env.ICICI_INITIATE_URL, "https://pgpayuat.icicibank.com/tsp/pg/api/v2/initiateSale");
+const ICICI_STATUS_URL = cleanEnv(process.env.ICICI_STATUS_URL, "https://pgpayuat.icicibank.com/tsp/pg/api/command");
+const ICICI_RETURN_URL = cleanEnv(process.env.ICICI_RETURN_URL, "https://safehandlifecare.com/api/payments/icici/callback");
+
 
 module.exports = {
     PORT,
@@ -83,5 +91,7 @@ module.exports = {
     ICICI_SECURE_KEY,
     ICICI_INITIATE_URL,
     ICICI_STATUS_URL,
-    ICICI_RETURN_URL
+    ICICI_RETURN_URL,
+    FACEBOOK_VERIFY_TOKEN,
+    FACEBOOK_ACCESS_TOKEN,
 }

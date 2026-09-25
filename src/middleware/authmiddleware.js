@@ -5,10 +5,7 @@ const AdminPermissionModel = require("../modals/AdminPermissionModel");
 const AdminModel = require("../modals/adminModal");
 const authMiddleware = async (req, res, next) => {
     try {
-        let token = req.cookies?.adminToken;
-        if (!token && req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
-            token = req.headers.authorization.split(" ")[1];
-        }
+        const token = req.cookies?.adminToken;
         if (!token) {
             return res.status(401).json({ message: "No token found or invalid format, Unauthorized" });
         }
@@ -16,12 +13,10 @@ const authMiddleware = async (req, res, next) => {
         req.user = decoded;
         const findRole = await AdminModel.findById(decoded.id);
 
-        if (findRole.role !== decoded.role) {
+        if (findRole && findRole.role !== decoded.role) {
             decoded.role = findRole.role;
-
         }
         const permission = await AdminPermissionModel.findOne({ adminId: decoded.id });
-
 
         req.user.permission = permission?.permissions;
 
@@ -33,7 +28,7 @@ const authMiddleware = async (req, res, next) => {
 
 const optionalAdminAuth = async (req, res, next) => {
     try {
-        const token = req.cookies.adminToken;
+        const token = req.cookies?.adminToken;
         if (token) {
             const decoded = jwt.verify(token, JWT_SECRET);
             req.user = decoded;
@@ -54,7 +49,6 @@ const optionalAdminAuth = async (req, res, next) => {
 const isAdmin = (req, res, next) => {
     try {
         if (!req.user) {
-
             return res.status(401).json({ message: "User not authenticated" });
         }
         if (req.user.role !== "admin") {
@@ -69,7 +63,7 @@ const isAdmin = (req, res, next) => {
 
 const workerAuthMiddleware = async (req, res, next) => {
     try {
-        const token = req.cookies.workerAccessToken;
+        const token = req.cookies?.workerAccessToken;
         if (!token) {
             return res.status(401).json({ message: "No token found or invalid format, Unauthorized" });
         }
@@ -84,16 +78,13 @@ const workerAuthMiddleware = async (req, res, next) => {
 const allowAnyAuth = (req, res, next) => {
     const token = req.cookies?.adminToken;
     const workerToken = req.cookies?.workerAccessToken;
-    let clientToken = req.cookies?.clientAccessToken;
-    if (!clientToken && req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
-        clientToken = req.headers.authorization.split(" ")[1];
-    }
-
+    const clientToken = req.cookies?.clientAccessToken;
 
     if (token) {
         try {
             const decoded = jwt.verify(token, JWT_SECRET);
             req.admin = decoded;
+            req.user = decoded;
             return next();
         } catch (err) {
             console.log("adminToken verification failed in allowAnyAuth:", err.message);
@@ -125,10 +116,7 @@ const allowAnyAuth = (req, res, next) => {
 
 const clientAuthMiddleware = async (req, res, next) => {
     try {
-        let token = req.cookies?.clientAccessToken;
-        if (!token && req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
-            token = req.headers.authorization.split(" ")[1];
-        }
+        const token = req.cookies?.clientAccessToken;
         if (!token) {
             return res.status(401).json({ success: false, message: "Authentication required. Please login." });
         }
@@ -165,7 +153,6 @@ const isPermission = (module, action) => {
             });
         }
         if (!req.user) {
-
             return res.status(401).json({
                 message: "User not authenticated"
             });
@@ -175,10 +162,20 @@ const isPermission = (module, action) => {
             return next();
         }
 
+        const normTargetModule = module.toLowerCase();
+
         const hasPermission = req.user?.permission?.length > 0 && req.user?.permission?.some(
             (permission) => {
-                return permission.module === module &&
-                    permission.actions.includes(action)
+                if (!permission || !permission.module) return false;
+                const permModule = permission.module.toLowerCase();
+
+                const isMatchingModule =
+                    permModule === normTargetModule ||
+                    ((normTargetModule === "attendance" || normTargetModule === "attendence") && (permModule === "attendance" || permModule === "attendence")) ||
+                    ((normTargetModule === "client" || normTargetModule === "users") && (permModule === "client" || permModule === "users")) ||
+                    ((normTargetModule === "payment" || normTargetModule === "clientpayment") && (permModule === "payment" || permModule === "clientpayment"));
+
+                return isMatchingModule && Array.isArray(permission.actions) && permission.actions.includes(action);
             }
         );
 

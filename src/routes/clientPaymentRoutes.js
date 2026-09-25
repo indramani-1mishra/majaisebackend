@@ -2,17 +2,19 @@ const express = require("express");
 const router = express.Router();
 const clientPaymentController = require("../controllers/ClientPaymentController");
 const upload = require("../middleware/multer");
+const { authMiddleware, isPermission } = require("../middleware/authmiddleware");
+
 // Create payment
 router.post("/", upload.single("proofUrl"), clientPaymentController.createClientPayment);
 
 // Get today's due payments (Admin Panel Alert)
-router.get("/due/today", clientPaymentController.getTodayDuePayments);
+router.get("/due/today", authMiddleware, isPermission("payment", "view"), clientPaymentController.getTodayDuePayments);
 
 // Get all payments (with pagination)
 router.get("/", clientPaymentController.getAllClientPayments);
 
 // Get payments for a specific JobCard
-router.get("/jobcard/:jobCardId", clientPaymentController.getClientPaymentsByJobCardId);
+router.get("/jobcard/:jobCardId", authMiddleware, isPermission("payment", "view"), clientPaymentController.getClientPaymentsByJobCardId);
 
 // Delete payment
 router.delete("/:id", clientPaymentController.deleteClientPayment);

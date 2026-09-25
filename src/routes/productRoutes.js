@@ -19,9 +19,9 @@ router.get("/by-subcategory/:subCategoryId", optionalClientAuthMiddleware, getPr
 router.get("/:id", optionalClientAuthMiddleware, getProductByIdController);
 
 // Admin Routes
-router.post("/create", authMiddleware, upload.any(), createProductController);
-router.patch("/update/:id", authMiddleware, upload.any(), updateProductController);
-router.delete("/delete/:id", authMiddleware, deleteProductController);
+router.post("/create", authMiddleware, isPermission("product", "create"), upload.any(), createProductController);
+router.patch("/update/:id", authMiddleware, isPermission("product", "update"), upload.any(), updateProductController);
+router.delete("/delete/:id", authMiddleware, isPermission("product", "delete"), deleteProductController);
 
 module.exports = router;
 

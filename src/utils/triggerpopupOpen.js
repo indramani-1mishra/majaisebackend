@@ -8,24 +8,33 @@ const triggerpopupOpen = async () => {
     corn.schedule('* * * * *', async () => {
         try {
             const io = getIo();
+            if (!io) return;
+
             const leads = await workerleadRepo.findScheduledLeads();
-            if (leads.length > 0) {
+            if (leads && leads.length > 0) {
                 for (let i = 0; i < leads.length; i++) {
-                    io.to(leads[i]?.assignedHr?._id?.toString()).emit('find_Sceduled_Leads', [{
-                        message: "HR have a scheduled lead",
+                    const hrId = leads[i]?.assignedHr?._id?.toString() || (typeof leads[i]?.assignedHr === "string" ? leads[i]?.assignedHr : null);
+                    const alertData = [{
+                        message: "Scheduled lead call is due now!",
                         leadId: leads[i]._id,
-                        hrId: leads[i]?.assignedHr?._id?.toString(),
-                        hrName: leads[i]?.assignedHr?.name,
+                        hrId: hrId,
+                        hrName: leads[i]?.assignedHr?.name || "HR Team",
                         status: leads[i]?.status,
                         callStatus: leads[i]?.callStatus,
                         workername: leads[i]?.name,
                         phoneNumber: leads[i]?.phone,
                         scheduleDateTime: leads[i]?.scheduledCallDateAndTime
-                    }]);
+                    }];
+
+                    if (hrId) {
+                        io.to(hrId).emit('find_Sceduled_Leads', alertData);
+                    }
+                    // io.to("admin_room").emit('find_Sceduled_Leads', alertData);
+                    // io.emit('find_Sceduled_Leads', alertData);
                 }
             }
         } catch (error) {
-            console.error("Error fetching leads:", error);
+            console.error("Error fetching scheduled leads in popup cron:", error);
         }
     });
 

@@ -26,6 +26,7 @@ const PERMISSIONS = [
          { action: "view", label: "View", icon: "FiEye" },
          { action: "update", label: "Update", icon: "FiEdit2" },
          { action: "delete", label: "Delete", icon: "FiTrash2" },
+         { action: "approve", label: "Approve", icon: "FiCheckSquare" },
          { action: "assign", label: "Assign", icon: "FiUserCheck" }
       ]
    },
@@ -58,11 +59,13 @@ const PERMISSIONS = [
 
    {
       module: "enquiry",
-      label: "Enquiries",
+      label: "Enquiries / Bookings",
       icon: "FiMessageSquare",
 
       actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
          { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
          { action: "delete", label: "Delete", icon: "FiTrash2" },
          { action: "assign", label: "Assign", icon: "FiUserCheck" }
       ]
@@ -78,6 +81,7 @@ const PERMISSIONS = [
          { action: "view", label: "View", icon: "FiEye" },
          { action: "update", label: "Update", icon: "FiEdit2" },
          { action: "delete", label: "Delete", icon: "FiTrash2" },
+         { action: "assign", label: "Assign", icon: "FiUserCheck" },
          { action: "approve", label: "Approve", icon: "FiCheckSquare" }
       ]
    },
@@ -106,6 +110,7 @@ const PERMISSIONS = [
          { action: "create", label: "Create", icon: "FiPlus" },
          { action: "view", label: "View", icon: "FiEye" },
          { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
          { action: "approve", label: "Approve", icon: "FiCheckSquare" }
       ]
    },
@@ -118,6 +123,8 @@ const PERMISSIONS = [
       actions: [
          { action: "create", label: "Create", icon: "FiPlus" },
          { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
          { action: "approve", label: "Approve", icon: "FiCheckSquare" }
       ]
    },
@@ -131,14 +138,15 @@ const PERMISSIONS = [
          { action: "create", label: "Create", icon: "FiPlus" },
          { action: "view", label: "View", icon: "FiEye" },
          { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
          { action: "approve", label: "Approve", icon: "FiCheckSquare" }
       ]
    },
 
    {
       module: "client",
-      label: "Clients",
-      icon: "FiHome",
+      label: "Users / Clients",
+      icon: "FiUsers",
 
       actions: [
          { action: "create", label: "Create", icon: "FiPlus" },
@@ -149,14 +157,16 @@ const PERMISSIONS = [
    },
 
    {
-      module: "cart",
-      label: "Cart",
-      icon: "FiShoppingCart",
+      module: "workerLead",
+      label: "Worker Leads",
+      icon: "FiUserCheck",
 
       actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
          { action: "view", label: "View", icon: "FiEye" },
          { action: "update", label: "Update", icon: "FiEdit2" },
-         { action: "delete", label: "Delete", icon: "FiTrash2" }
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
+         { action: "assign", label: "Assign", icon: "FiUserCheck" }
       ]
    },
 
@@ -212,6 +222,18 @@ const PERMISSIONS = [
    },
 
    {
+      module: "cart",
+      label: "Cart",
+      icon: "FiShoppingCart",
+
+      actions: [
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" }
+      ]
+   },
+
+   {
       module: "checkout",
       label: "Checkout",
       icon: "FiCheckSquare",
@@ -219,20 +241,6 @@ const PERMISSIONS = [
       actions: [
          { action: "create", label: "Create", icon: "FiPlus" },
          { action: "view", label: "View", icon: "FiEye" }
-      ]
-   },
-
-   {
-      module: "workerLead",
-      label: "Worker Leads",
-      icon: "FiUserCheck",
-
-      actions: [
-         { action: "create", label: "Create", icon: "FiPlus" },
-         { action: "view", label: "View", icon: "FiEye" },
-         { action: "update", label: "Update", icon: "FiEdit2" },
-         { action: "delete", label: "Delete", icon: "FiTrash2" },
-         { action: "assign", label: "Assign", icon: "FiUserCheck" }
       ]
    },
 
@@ -349,7 +357,8 @@ const PERMISSIONS = [
          { action: "create", label: "Create", icon: "FiPlus" },
          { action: "view", label: "View", icon: "FiEye" },
          { action: "update", label: "Update", icon: "FiEdit2" },
-         { action: "delete", label: "Delete", icon: "FiTrash2" }
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
+         { action: "approve", label: "Approve", icon: "FiCheckSquare" }
       ]
    }
 

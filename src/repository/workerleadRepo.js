@@ -64,6 +64,9 @@ const deleteLead = async (id) => {
 const getLeadByPhone = async (phone) => {
     return await WorkerLead.findOne({ phone });
 };
+const getLeadByFacebookLeadId = async (facebookLeadId) => {
+    return await WorkerLead.findOne({ facebookLeadId });
+};
 const updateLeadByPhone = async (phone, lead) => {
     return await WorkerLead.findOneAndUpdate({ phone }, lead, { returnDocument: 'after' }).populate("assignedHr", "name");
 };
@@ -72,7 +75,13 @@ const updateLeadByPhone = async (phone, lead) => {
 const findScheduledLeads = async () => {
     return await WorkerLead.find({
         $and: [
-            { callStatus: "SCHEDULED" },
+            {
+                $or: [
+                    { status: "SCHEDULED" },
+                    { callStatus: "SCHEDULED" }
+                ]
+            },
+            { scheduledCallDateAndTime: { $exists: true, $ne: null } },
             { scheduledCallDateAndTime: { $lte: new Date() } }
         ]
     }).populate("assignedHr");
@@ -89,5 +98,5 @@ module.exports = {
     getLeadByPhone,
     updateLeadByPhone,
     findScheduledLeads,
-
+    getLeadByFacebookLeadId
 };

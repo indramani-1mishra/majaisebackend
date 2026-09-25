@@ -1,6 +1,6 @@
 const express = require("express");
 const AttendanceController = require("../controllers/AttendenceController");
-const { allowAnyAuth } = require("../middleware/authmiddleware");
+const { allowAnyAuth, authMiddleware, isPermission } = require("../middleware/authmiddleware");
 const router = express.Router();
 
 router.post("/request-otp", allowAnyAuth, AttendanceController.requestAttendanceOtpController);
@@ -9,8 +9,8 @@ router.get("/worker/:workerId", allowAnyAuth, AttendanceController.getAttendance
 router.get("/job-card/:jobCardId", allowAnyAuth, AttendanceController.getAttendanceByJobCardIdController);
 router.get("/job-card/:jobCardId/worker/:workerId", allowAnyAuth, AttendanceController.getAttendanceByJobCardIdAndWorkerIdController);
 router.get("/date/:date", allowAnyAuth, AttendanceController.getAttendanceByDateController);
-router.put("/:id", allowAnyAuth, AttendanceController.updateAttendanceController);
-router.delete("/:id", allowAnyAuth, AttendanceController.deleteAttendanceController);
-router.get("/", allowAnyAuth, AttendanceController.getAllWorkersAttendanceController);
+router.put("/:id", authMiddleware, isPermission("attendance", "update"), AttendanceController.updateAttendanceController);
+router.delete("/:id", authMiddleware, isPermission("attendance", "delete"), AttendanceController.deleteAttendanceController);
+router.get("/", authMiddleware, isPermission("attendance", "view"), AttendanceController.getAllWorkersAttendanceController);
 
 module.exports = router;

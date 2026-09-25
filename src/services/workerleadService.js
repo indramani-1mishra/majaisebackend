@@ -3,6 +3,10 @@ const workerRepository = require('../repository/workerRepository');
 const { generateSecureOtp, hashOtp, verifyOtp: verifyHashedOtp } = require('../utils/jenratesixdigitOtp');
 const sendOtpThroughWhatsapp = require('../utils/sendOtpThroughWhatsapp');
 const sendCallScheduledWhatsapp = require('../utils/sendCallScheduledWhatsapp');
+const { sendWorkerAppLinkWhatsapp } = require('../utils/sendWorkerAppLinkWhatsapp');
+const triggerScheduleCallNotification = require('../utils/triggerScheduleCallNotification');
+const validateScheduleTime = require('../utils/validateScheduleTime');
+
 const sendOtp = async (phone) => {
     if (!phone) {
         throw new Error("Phone number is required");
@@ -63,17 +67,18 @@ const createLead = async (leadData) => {
     if (!leadData.phone) {
         throw new Error("Phone number is required");
     }
-
+    if (leadData.facebookLeadId) {
+        const isfacebookLeadExist = await workerleadRepo.getLeadByFacebookLeadId(leadData.facebookLeadId);
+        if (isfacebookLeadExist) {
+            throw new Error("Lead already exist with this facebook lead id");
+        }
+    }
     const isleadExist = await workerleadRepo.getLeadByPhone(leadData.phone);
-    if (!isleadExist) {
-        throw new Error("No application record found for this number. Please verify your phone number via OTP first.");
+    if (isleadExist) {
+        return await workerleadRepo.updateLeadByPhone(leadData.phone, leadData);
+    } else {
+        return await workerleadRepo.createLead(leadData);
     }
-
-    if (!isleadExist.phoneVerified) {
-        throw new Error("Phone number is not verified. Please verify your phone number via OTP first.");
-    }
-
-    return await workerleadRepo.updateLeadByPhone(leadData.phone, leadData);
 };
 
 const getAllLeads = async (search, page = 1, limit = 10, status, callStatus, assignedHr) => {
@@ -83,8 +88,6 @@ const getAllLeads = async (search, page = 1, limit = 10, status, callStatus, ass
 const getLeadById = async (id) => {
     return await workerleadRepo.getLeadById(id);
 };
-
-const { sendWorkerAppLinkWhatsapp } = require('../utils/sendWorkerAppLinkWhatsapp');
 
 const updateLead = async (id, leadData) => {
     const isleadExist = await workerleadRepo.getLeadById(id);
@@ -111,54 +114,105 @@ const updateLead = async (id, leadData) => {
 };
 
 const updateWorkerStatus = async (id, data = {}) => {
+    // 1. Check ID exists
     if (!id) {
         throw new Error("Lead ID is required");
     }
 
+    // 2. Check if the lead exists
     const isleadExist = await workerleadRepo.getLeadById(id);
     if (!isleadExist) {
         throw new Error("No record found for this ID");
     }
 
+    const validStatuses = ["APPLIED", "call_attempt", "SCHEDULED", "READY_TO_WORK", "verified", "NOT_RELEVANT"];
+    const validCallStatuses = ["PENDING", "NOT_CONNECT", "WRONG_NUMBER", "NOT_ANSWER", "CONNECT"];
+
+    // 3. Validate individual status and callStatus if provided
+    if (data.status !== undefined && !validStatuses.includes(data.status)) {
+        throw new Error(`Invalid status: ${data.status}. Must be one of: ${validStatuses.join(", ")}`);
+    }
+
+    if (data.callStatus !== undefined && !validCallStatuses.includes(data.callStatus)) {
+        throw new Error(`Invalid call status: ${data.callStatus}. Must be one of: ${validCallStatuses.join(", ")}`);
+    }
+
+    // Determine effective values (provided in payload, or fallback to current database value)
+    const effectiveStatus = data.status !== undefined ? data.status : isleadExist.status;
+    const effectiveCallStatus = data.callStatus !== undefined ? data.callStatus : isleadExist.callStatus;
+
+    // 4. Business rule validations across status & callStatus
+    // SCHEDULED: call status can be NOT_CONNECT, NOT_ANSWER, or CONNECT
+    if (effectiveStatus === "SCHEDULED") {
+        const scheduledAllowedCallStatuses = ["NOT_CONNECT", "NOT_ANSWER", "CONNECT"];
+        if (!scheduledAllowedCallStatuses.includes(effectiveCallStatus)) {
+            throw new Error(`Invalid call status for SCHEDULED: ${effectiveCallStatus}. Must be one of: ${scheduledAllowedCallStatuses.join(", ")}`);
+        }
+    }
+
+    // NOT_RELEVANT: call status must be CONNECT or WRONG_NUMBER
+    if (effectiveStatus === "NOT_RELEVANT") {
+        const notRelevantAllowedCallStatuses = ["CONNECT", "WRONG_NUMBER"];
+        if (!notRelevantAllowedCallStatuses.includes(effectiveCallStatus)) {
+            throw new Error(`Invalid call status for NOT_RELEVANT: ${effectiveCallStatus}. Must be CONNECT or WRONG_NUMBER`);
+        }
+    }
+
+    // call_attempt: call status can be NOT_CONNECT, NOT_ANSWER, CONNECT, or WRONG_NUMBER
+    if (effectiveStatus === "call_attempt") {
+        const callAttemptAllowed = ["NOT_CONNECT", "NOT_ANSWER", "CONNECT", "WRONG_NUMBER"];
+        if (!callAttemptAllowed.includes(effectiveCallStatus)) {
+            throw new Error(`Invalid call status for call_attempt: ${effectiveCallStatus}. Must be one of: ${callAttemptAllowed.join(", ")}`);
+        }
+    }
+
+    // verified: call status must be CONNECT and existing status must be READY_TO_WORK
+    if (data.status === "verified") {
+        if (effectiveCallStatus !== "CONNECT") {
+            throw new Error(`Invalid call status for verified: ${effectiveCallStatus}. Must be CONNECT`);
+        }
+        if (isleadExist.status !== "READY_TO_WORK") {
+            throw new Error(`Cannot verify lead: Current status must be READY_TO_WORK (current: ${isleadExist.status})`);
+        }
+    }
+
+    // 5. Build update payload
     const updatePayload = {};
 
-    // Validate and set Lead Status
-    if (data.status) {
-        const validStatuses = ["APPLIED", "IN_PROGRESS", "READY_TO_WORK", "NOT_RELEVANT"];
-        if (!validStatuses.includes(data.status)) {
-            throw new Error(`Invalid lead status: ${data.status}. Must be one of: ${validStatuses.join(", ")}`);
-        }
+    if (data.status !== undefined) {
         updatePayload.status = data.status;
     }
-
-    // Validate and set Call Status
-    if (data.callStatus) {
-        const validCallStatuses = ["PENDING", "NOT_CONNECT", "NOT_ANSWER", "CONNECT", "SCHEDULED"];
-        if (!validCallStatuses.includes(data.callStatus)) {
-            throw new Error(`Invalid call status: ${data.callStatus}. Must be one of: ${validCallStatuses.join(", ")}`);
-        }
+    if (data.callStatus !== undefined) {
         updatePayload.callStatus = data.callStatus;
     }
-
     if (data.remark !== undefined) {
         updatePayload.remark = data.remark;
     }
-
     if (data.assignedHr) {
         updatePayload.assignedHr = data.assignedHr;
     }
-
     if (data.applink) {
         updatePayload.applink = data.applink;
     }
 
-    if (data.scheduledCallDateAndTime) {
-        updatePayload.scheduledCallDateAndTime = new Date(data.scheduledCallDateAndTime);
+    // Lead profile updates if provided
+    if (data.name !== undefined) updatePayload.name = data.name;
+    if (data.phone !== undefined) updatePayload.phone = data.phone;
+    if (data.currentCity !== undefined) updatePayload.currentCity = data.currentCity;
+    if (data.workingCity !== undefined) updatePayload.workingCity = data.workingCity;
+    if (data.applyForPosition !== undefined) updatePayload.applyForPosition = data.applyForPosition;
+    if (data.experienceType !== undefined) updatePayload.experienceType = data.experienceType;
+    if (data.experienceYears !== undefined) updatePayload.experienceYears = data.experienceYears;
+    if (data.gender !== undefined) updatePayload.gender = data.gender;
+
+    const scheduleTime = data.scheduledCallDateAndTime || data.scheduleTime || data.scheduletime;
+    if (scheduleTime) {
+        updatePayload.scheduledCallDateAndTime = validateScheduleTime(scheduleTime);
     }
 
     const updatedLead = await workerleadRepo.updateLead(id, updatePayload);
 
-    // If status is READY_TO_WORK, send app link to worker's WhatsApp
+    // 6. If status is READY_TO_WORK, send app link to worker's WhatsApp
     if (updatePayload.status === "READY_TO_WORK") {
         const targetPhone = updatedLead?.phone || isleadExist.phone;
         const targetName = updatedLead?.name || isleadExist.name || "Partner";
@@ -172,7 +226,53 @@ const updateWorkerStatus = async (id, data = {}) => {
         }
     }
 
+    // 7. If status is SCHEDULED and callStatus is CONNECT, trigger schedule call notification
+    const effectiveScheduleTime = updatePayload.scheduledCallDateAndTime || isleadExist.scheduledCallDateAndTime;
+    if (
+        (effectiveStatus === "SCHEDULED" || updatePayload.status === "SCHEDULED") &&
+        effectiveCallStatus === "CONNECT" &&
+        effectiveScheduleTime
+    ) {
+        triggerScheduleCallNotification(updatedLead || isleadExist, effectiveScheduleTime).catch((err) => {
+            console.error("[WhatsApp] Error sending Call Scheduled notification on status update:", err.message);
+        });
+
+        // If scheduled time is due now, emit socket alert immediately
+        if (new Date(effectiveScheduleTime) <= new Date()) {
+            emitScheduledLeadDueAlert(updatedLead || isleadExist);
+        }
+    }
+
     return updatedLead;
+};
+
+const emitScheduledLeadDueAlert = (lead) => {
+    try {
+        const { getIo } = require("../utils/socket");
+        const io = getIo();
+        if (!io || !lead) return;
+
+        const hrId = lead?.assignedHr?._id?.toString() || (typeof lead?.assignedHr === "string" ? lead?.assignedHr : null);
+        const alertData = [{
+            message: "Scheduled lead call is due now!",
+            leadId: lead._id,
+            hrId: hrId,
+            hrName: lead?.assignedHr?.name || "HR Team",
+            status: lead?.status,
+            callStatus: lead?.callStatus,
+            workername: lead?.name,
+            phoneNumber: lead?.phone,
+            scheduleDateTime: lead?.scheduledCallDateAndTime
+        }];
+
+        if (hrId) {
+            io.to(hrId).emit('find_Sceduled_Leads', alertData);
+        }
+        io.to("admin_room").emit('find_Sceduled_Leads', alertData);
+        io.emit('find_Sceduled_Leads', alertData);
+    } catch (err) {
+        // Socket may not be initialized or silent
+    }
 };
 
 const deleteLead = async (id) => {
@@ -199,9 +299,12 @@ const schedulecall = async (id, scheduletime, assignedHr, remark) => {
         throw new Error("No record found for this ID");
     }
 
+    const validatedDate = validateScheduleTime(scheduletime);
+
     const updatePayload = {
-        scheduledCallDateAndTime: new Date(scheduletime),
-        callStatus: "SCHEDULED"
+        scheduledCallDateAndTime: validatedDate,
+        status: "SCHEDULED",
+        callStatus: "CONNECT"
     };
 
     if (assignedHr) {
@@ -214,22 +317,14 @@ const schedulecall = async (id, scheduletime, assignedHr, remark) => {
     const updateLead = await workerleadRepo.updateLead(id, updatePayload);
 
     if (updateLead) {
-        const targetPhone = updateLead.phone || isleadExist.phone;
-        const targetName = updateLead.name || isleadExist.name || "Partner";
-        const hrContact = updateLead.assignedHr?.phone || isleadExist.assignedHr?.phone || "our helpline";
-        const hrName = updateLead.assignedHr?.name || isleadExist.assignedHr?.name || "HR Team";
-        const formattedTime = new Date(scheduletime).toLocaleString("en-IN", {
-            dateStyle: "medium",
-            timeStyle: "short",
+        // Trigger Call Scheduled notification via utility
+        triggerScheduleCallNotification(updateLead, scheduletime).catch((err) => {
+            console.error("[WhatsApp] Error sending Call Scheduled WhatsApp message:", err.message);
         });
 
-        console.log(`Hello ${targetName} (${targetPhone}), your call is scheduled at ${formattedTime} with ${hrName}. If you have time to call then call us at ${hrContact}`);
-
-        // Send WhatsApp notification to worker
-        if (targetPhone) {
-            sendCallScheduledWhatsapp(targetPhone, targetName, formattedTime, hrName, hrContact).catch((err) => {
-                console.error("[WhatsApp] Error sending Call Scheduled WhatsApp message:", err.message);
-            });
+        // If scheduled time is due now, emit socket alert immediately
+        if (new Date(validatedDate) <= new Date()) {
+            emitScheduledLeadDueAlert(updateLead);
         }
 
         return updateLead;

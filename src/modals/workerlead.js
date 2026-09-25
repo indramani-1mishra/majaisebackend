@@ -14,8 +14,29 @@ const workerLeadSchema = new mongoose.Schema(
             type: String,
             required: true,
             trim: true,
-            index: true,
+            unique: true,
         },
+
+        applyForPosition: {
+            type: String,
+            enum: ["GDA", "NURSE", "OTHER"],
+        },
+
+        currentCity: {
+            type: String,
+            trim: true,
+        },
+
+        source: {
+            type: String,
+        },
+
+        facebookLeadId: {
+            type: String,
+            unique: true,
+            sparse: true,
+        },
+
         otp: {
             type: String,
             trim: true,
@@ -46,11 +67,7 @@ const workerLeadSchema = new mongoose.Schema(
         },
 
         // Job information
-        applyForPosition: {
-            type: String,
-            enum: ["GDA", "NURSE", "OTHER"],
 
-        },
 
         experienceType: {
             type: String,
@@ -63,14 +80,21 @@ const workerLeadSchema = new mongoose.Schema(
             default: 0,
             min: 0,
         },
-
+        gender: {
+            type: String,
+            enum: ["MALE", "FEMALE"],
+            trim: true,
+        },
         // Lead status
         status: {
             type: String,
             enum: [
+
                 "APPLIED",
-                "IN_PROGRESS",
+                "call_attempt",
+                "SCHEDULED",
                 "READY_TO_WORK",
+                "verified",
                 "NOT_RELEVANT",
             ],
             default: "APPLIED",
@@ -81,9 +105,9 @@ const workerLeadSchema = new mongoose.Schema(
             enum: [
                 "PENDING",
                 "NOT_CONNECT",
+                "WRONG_NUMBER",
                 "NOT_ANSWER",
                 "CONNECT",
-                "SCHEDULED",
             ],
             default: "PENDING",
             index: true,
