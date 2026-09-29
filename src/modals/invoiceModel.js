@@ -35,8 +35,10 @@ const invoiceSchema = new mongoose.Schema(
 
 );
 
+invoiceSchema.index({ jobcard: 1, clientPayment: 1 }, { unique: true });
+
 invoiceSchema.pre("save", async function () {
-  if (this.isNew) {
+  if (this.isNew && !this.invoiceNumber) {
     const lastInvoice = await mongoose
       .model("Invoice")
       .findOne()

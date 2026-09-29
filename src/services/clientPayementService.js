@@ -222,6 +222,8 @@ async function createClientPayment(data) {
             paidFromDate,
 
             paidUntilDate,
+
+            transactionId: data.transactionId || null,
         };
 
         // Save payment
@@ -245,7 +247,7 @@ async function createClientPayment(data) {
             const PaymentTransaction = require("../modals/PaymentTransaction");
             const orderId = `TXN-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-            await PaymentTransaction.create({
+            const newTxn = await PaymentTransaction.create({
                 orderId,
                 userId: resolvedUserId || undefined,
                 referenceType: "JobCard",
@@ -256,6 +258,15 @@ async function createClientPayment(data) {
                 trackingId: data.transactionId || `MAN-${Date.now()}`,
                 proofUrl: proofUrl || ""
             });
+
+            try {
+                await ClientRepository.updateClientPayment(clientPayment._id, {
+                    paymentTransactionId: newTxn._id,
+                    transactionId: data.transactionId || orderId
+                });
+            } catch (linkErr) {
+                console.error("Failed to link transaction to ClientPayment:", linkErr.message);
+            }
 
             try {
                 const { syncJobCardTransactions } = require("./jobcartservice");
@@ -389,11 +400,21 @@ const recalculateJobCardPayments = async (jobCardId) => {
         // Self-healing: Sync any successful Enquiry and JobCard transactions to ClientPayment if missing
         try {
             const PaymentTransaction = require("../modals/PaymentTransaction");
+            const Enquiry = require("../modals/enqueryModel");
+
+            // Look up associated enquiry if present
+            let inquiryDoc = null;
+            if (jobCard.inquiryId) {
+                inquiryDoc = await Enquiry.findById(jobCard.inquiryId);
+            }
+
             const queryConditions = [
                 { referenceType: "JobCard", referenceId: jobCardId }
             ];
-            if (jobCard.inquiryId) {
-                queryConditions.push({ referenceType: "Enquiry", referenceId: jobCard.inquiryId });
+
+            // ONLY include Enquiry transactions if enquiry payment has NOT been converted yet!
+            if (inquiryDoc && inquiryDoc.paymentStatus !== "converted" && inquiryDoc.paymentStatus === "paid" && inquiryDoc.paidAmount > 0) {
+                queryConditions.push({ referenceType: "Enquiry", referenceId: inquiryDoc._id });
             }
 
             const relatedTxns = await PaymentTransaction.find({
@@ -401,14 +422,31 @@ const recalculateJobCardPayments = async (jobCardId) => {
                 status: "success"
             });
 
+            const existingPayments = await ClientPayment.find({ jobCardId });
+
             for (const txn of relatedTxns) {
-                const alreadyExists = await ClientPayment.findOne({
-                    jobCardId,
-                    amount: txn.amount,
-                    paymentDate: {
-                        $gte: new Date(txn.createdAt.getTime() - 60000), // +/- 1 minute
-                        $lte: new Date(txn.createdAt.getTime() + 60000)
+                // If it's an Enquiry transaction, check if it was already converted or covered
+                if (txn.referenceType === "Enquiry") {
+                    const enquiryAlreadyCovered = existingPayments.some(p => p.amount === txn.amount);
+                    if (enquiryAlreadyCovered || (inquiryDoc && inquiryDoc.paymentStatus === "converted")) {
+                        if (inquiryDoc && inquiryDoc.paymentStatus !== "converted") {
+                            await Enquiry.findByIdAndUpdate(inquiryDoc._id, { paymentStatus: "converted", status: "approved" });
+                        }
+                        continue;
                     }
+                }
+
+                // Check if this transaction is already recorded in ClientPayment
+                const alreadyExists = existingPayments.some(p => {
+                    if (p.paymentTransactionId && p.paymentTransactionId.toString() === txn._id.toString()) return true;
+                    if (p.transactionId && (p.transactionId === txn.orderId || (txn.trackingId && p.transactionId === txn.trackingId))) return true;
+                    if (p.amount === txn.amount) {
+                        const pTime = p.createdAt ? p.createdAt.getTime() : 0;
+                        const tTime = txn.createdAt ? txn.createdAt.getTime() : 0;
+                        const payTime = p.paymentDate ? p.paymentDate.getTime() : 0;
+                        if (Math.abs(pTime - tTime) <= 300000 || Math.abs(payTime - tTime) <= 300000) return true;
+                    }
+                    return false;
                 });
 
                 if (!alreadyExists) {
@@ -424,19 +462,27 @@ const recalculateJobCardPayments = async (jobCardId) => {
                         normalizedMethod = "upi";
                     }
 
-                    await ClientPayment.create({
+                    const newCp = await ClientPayment.create({
                         jobCardId,
                         userId: txn.userId || jobCard.userId || undefined,
                         amount: txn.amount,
                         paymentMethod: normalizedMethod,
                         paymentStatus: "paid",
                         paymentDate: txn.createdAt,
+                        transactionId: txn.orderId,
+                        paymentTransactionId: txn._id,
                         proofUrl: txn.proofUrl || "",
                         remainingAmount: 0,
                         remainingDays: 0,
                         availableBalance: 0,
                         dayCovered: 0
                     });
+
+                    existingPayments.push(newCp);
+
+                    if (txn.referenceType === "Enquiry" && inquiryDoc) {
+                        await Enquiry.findByIdAndUpdate(inquiryDoc._id, { paymentStatus: "converted", status: "approved" });
+                    }
                 }
             }
         } catch (selfHealingErr) {

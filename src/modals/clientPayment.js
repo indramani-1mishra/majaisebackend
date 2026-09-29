@@ -61,7 +61,16 @@ const ClientPaymentSchema = new mongoose.Schema({
     },
     proofUrl: {
         type: String,
-
+    },
+    transactionId: {
+        type: String,
+        default: null,
+        index: true
+    },
+    paymentTransactionId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "PaymentTransaction",
+        default: null
     },
     extendHistory: [{
         day: Number,
