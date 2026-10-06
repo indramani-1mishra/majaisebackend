@@ -19,6 +19,209 @@ const normalizePaymentMethod = (method) => {
     return "upi";
 };
 
+// Universal helper to normalize Gateway, Common Status, and Gateway Details
+const resolveTransactionGatewayAndStatus = (t) => {
+    const raw = t.gatewayResponse || {};
+
+    // 1. Resolve Gateway ("ICICI", "KOTAK", "MANUAL")
+    let gateway = t.gateway;
+    if (!gateway || gateway === "UNKNOWN") {
+        if (raw.order_status) {
+            gateway = "KOTAK";
+        } else if (t.paymentMethod === "cash" || t.proofUrl) {
+            gateway = "MANUAL";
+        } else {
+            gateway = "ICICI";
+        }
+    }
+
+    // 2. Resolve Common Status ("pending", "success", "failure", "aborted", "invalid")
+    let commonStatus = t.status || "pending";
+    if (raw.order_status) {
+        // Kotak CCAvenue format
+        const s = String(raw.order_status).toLowerCase();
+        if (s === "success") commonStatus = "success";
+        else if (s === "failure") commonStatus = "failure";
+        else if (s === "aborted" || s === "timeout") commonStatus = "aborted";
+        else if (s === "invalid") commonStatus = "invalid";
+        else if (s === "awaited" || s === "initiated") commonStatus = "pending";
+    } else if (raw.responseCode || raw.status || raw.txnStatus) {
+        // ICICI Orange PG format
+        const code = String(raw.responseCode || raw.respCode || "");
+        const st = String(raw.status || raw.txnStatus || "").toUpperCase();
+        const desc = String(raw.respDescription || raw.message || "").toLowerCase();
+        if (code === "0000" || code === "0" || code === "00" || st === "SUCCESS" || st === "PAID" || desc.includes("successful")) {
+            commonStatus = "success";
+        } else if (code === "020" || desc.includes("cancel")) {
+            commonStatus = "aborted";
+        } else if (code === "P0039") {
+            commonStatus = "aborted";
+        } else if (code && code !== "0000" && code !== "R1000") {
+            commonStatus = "failure";
+        }
+    }
+
+    // 3. Resolve Tracking ID, Bank Ref, and Gateway-Specific Details
+    let trackingId = t.trackingId;
+    let bankRefNo = t.bankRefNo;
+    let paymentMethod = t.paymentMethod;
+    let cardName = t.cardName;
+    let failureMessage = t.failureMessage;
+    let gatewayDetails = {};
+
+    if (gateway === "KOTAK") {
+        trackingId = raw.tracking_id || t.trackingId || null;
+        bankRefNo = raw.bank_ref_no || t.bankRefNo || null;
+        paymentMethod = raw.payment_mode || t.paymentMethod || "Online";
+        cardName = raw.card_name || t.cardName || "N/A";
+        failureMessage = raw.failure_message || t.failureMessage || null;
+
+        gatewayDetails = {
+            gateway: "KOTAK",
+            gatewayDisplayName: "Kotak CCAvenue",
+            rawStatus: raw.order_status || (commonStatus === "success" ? "Success" : "Pending"),
+            statusMessage: raw.status_message || "",
+            trackingId: trackingId,
+            bankRefNo: bankRefNo,
+            paymentMode: paymentMethod,
+            cardName: cardName,
+            transDate: raw.trans_date || t.createdAt,
+            failureMessage: failureMessage
+        };
+    } else if (gateway === "ICICI") {
+        trackingId = raw.paymentID || raw.bankTxnNo || raw.tranCtx || raw.gatewayTxnNo || t.trackingId || null;
+        bankRefNo = raw.txnID || raw.bankRefNo || raw.rrn || t.bankRefNo || null;
+        paymentMethod = raw.paymentMode || raw.payType || t.paymentMethod || "Online";
+        cardName = raw.paymentInstId || raw.acqName || t.cardName || "N/A";
+        failureMessage = commonStatus !== "success" ? (raw.respDescription || raw.message || t.failureMessage || null) : null;
+
+        const iciciCode = raw.responseCode || (commonStatus === "success" ? "0000" : (commonStatus === "aborted" ? "020" : "R1000"));
+        const iciciDesc = raw.respDescription || raw.message || (commonStatus === "success" ? "Transaction successful" : (commonStatus === "aborted" ? "Cancelled by customer" : "Initiated / Awaiting Payment"));
+
+        gatewayDetails = {
+            gateway: "ICICI",
+            gatewayDisplayName: "ICICI Bank PG",
+            responseCode: iciciCode,
+            respDescription: iciciDesc,
+            trackingId: trackingId,
+            bankRefNo: bankRefNo,
+            paymentMode: paymentMethod,
+            paymentInstrument: raw.paymentInstId || "N/A",
+            acquirerName: raw.acqName || "icici",
+            transDate: raw.paymentDateTime || raw.TransmissionDateTime || t.createdAt,
+            failureMessage: failureMessage
+        };
+    } else {
+        // MANUAL
+        gatewayDetails = {
+            gateway: "MANUAL",
+            gatewayDisplayName: "Manual / Cash",
+            trackingId: t.trackingId || "N/A",
+            bankRefNo: t.bankRefNo || "N/A",
+            paymentMode: t.paymentMethod || "Cash/UPI",
+            proofUrl: t.proofUrl || null,
+            transDate: t.createdAt
+        };
+    }
+
+    return {
+        gateway,
+        commonStatus,
+        trackingId,
+        bankRefNo,
+        paymentMethod,
+        cardName,
+        failureMessage,
+        gatewayDetails
+    };
+};
+
+// Reusable Post-Payment Success Action across all gateways
+const executePostPaymentSuccessActions = async (updatedTxn, trackingId, paymentMode) => {
+    try {
+        if (!updatedTxn || !updatedTxn.referenceId) return;
+
+        const orderId = updatedTxn.orderId;
+        const normalizedMode = normalizePaymentMethod(paymentMode);
+
+        if (updatedTxn.referenceType === "ProductOrder") {
+            await ProductOrder.findByIdAndUpdate(updatedTxn.referenceId, {
+                status: "confirmed",
+                paymentId: trackingId || "PAID"
+            });
+        } else if (updatedTxn.referenceType === "JobCard") {
+            try {
+                await clientPaymentService.createClientPayment({
+                    jobCardId: updatedTxn.referenceId.toString(),
+                    amount: updatedTxn.amount,
+                    paymentMethod: normalizedMode,
+                    proofUrl: "",
+                    userId: updatedTxn.userId ? updatedTxn.userId.toString() : undefined,
+                    transactionId: trackingId || orderId,
+                    isOnline: true
+                });
+            } catch (postError) {
+                console.error("Error auto-posting online payment to ClientPayment:", postError.message);
+            }
+        } else if (updatedTxn.referenceType === "Enquiry") {
+            await Enquiry.findByIdAndUpdate(updatedTxn.referenceId, {
+                paymentStatus: "paid",
+                transactionId: trackingId || orderId,
+                paidAmount: updatedTxn.amount
+            });
+            try {
+                const JobCardModel = require("../modals/jobcartModel");
+                const jobCard = await JobCardModel.findOne({ inquiryId: updatedTxn.referenceId });
+                if (jobCard) {
+                    await clientPaymentService.createClientPayment({
+                        jobCardId: jobCard._id.toString(),
+                        amount: updatedTxn.amount,
+                        paymentMethod: normalizedMode,
+                        proofUrl: "",
+                        userId: updatedTxn.userId ? updatedTxn.userId.toString() : undefined,
+                        transactionId: trackingId || orderId,
+                        isOnline: true
+                    });
+                }
+            } catch (postError) {
+                console.error("Error auto-posting Enquiry payment to ClientPayment:", postError.message);
+            }
+        } else if (updatedTxn.referenceType === "Order") {
+            await Order.findByIdAndUpdate(updatedTxn.referenceId, {
+                paymentStatus: "paid",
+                paymentId: updatedTxn._id
+            });
+            const orderDoc = await Order.findById(updatedTxn.referenceId);
+            if (orderDoc) {
+                orderDoc.items.forEach(item => {
+                    if (item.status === "pending") {
+                        item.status = "confirmed";
+                    }
+                });
+                await orderDoc.save();
+            }
+        }
+
+        // Sync status change to JobCard
+        try {
+            const { syncJobCardTransactions } = require("../services/jobcartservice");
+            if (updatedTxn.referenceType === "JobCard") {
+                await syncJobCardTransactions(updatedTxn.referenceId);
+            } else if (updatedTxn.referenceType === "Enquiry") {
+                const JobCardModel = require("../modals/jobcartModel");
+                const jobCard = await JobCardModel.findOne({ inquiryId: updatedTxn.referenceId });
+                if (jobCard) {
+                    await syncJobCardTransactions(jobCard._id);
+                }
+            }
+        } catch (syncErr) {
+            console.error("Failed to sync JobCard transactions:", syncErr.message);
+        }
+    } catch (err) {
+        console.error("Error in executePostPaymentSuccessActions:", err.message);
+    }
+};
+
 // Initiate payment transaction (Default: ICICI Bank Orange PG, Fallback: Kotak CCAvenue)
 const initiatePayment = async (req, res) => {
     try {
@@ -295,11 +498,13 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
         throw new Error("Invalid callback response: missing order_id.");
     }
 
-    // Find and update transaction record
+    // Map Kotak CCAvenue status to Common Status
     const statusMap = {
         "Success": "success",
         "Failure": "failure",
         "Aborted": "aborted",
+        "Timeout": "aborted",
+        "Awaited": "pending",
         "Invalid": "invalid"
     };
 
@@ -314,12 +519,13 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
     const updatedTxn = await PaymentTransaction.findOneAndUpdate(
         { orderId },
         {
-            trackingId,
-            bankRefNo,
-            paymentMethod: paymentMode,
-            cardName,
+            trackingId: trackingId || existingTxn?.trackingId,
+            bankRefNo: bankRefNo || existingTxn?.bankRefNo,
+            paymentMethod: paymentMode || existingTxn?.paymentMethod,
+            cardName: cardName || existingTxn?.cardName,
+            gateway: "KOTAK",
             status: finalStatus,
-            failureMessage,
+            failureMessage: finalStatus === "success" ? null : (failureMessage || orderStatus),
             gatewayResponse: mergedResponse
         },
         { new: true }
@@ -331,80 +537,7 @@ const processCallback = async (req, KOTAK_WORKING_KEY) => {
 
     // Business Logic updates for successful payments
     if (finalStatus === "success") {
-        if (updatedTxn.referenceType === "ProductOrder") {
-            await ProductOrder.findByIdAndUpdate(updatedTxn.referenceId, {
-                status: "confirmed",
-                paymentId: trackingId || "PAID"
-            });
-        } else if (updatedTxn.referenceType === "JobCard") {
-            // Automatically post to ClientPayment and calculate days covered
-            try {
-                await clientPaymentService.createClientPayment({
-                    jobCardId: updatedTxn.referenceId.toString(),
-                    amount: updatedTxn.amount,
-                    paymentMethod: normalizePaymentMethod(paymentMode),
-                    proofUrl: "",
-                    userId: updatedTxn.userId ? updatedTxn.userId.toString() : undefined,
-                    transactionId: trackingId || orderId,
-                    isOnline: true
-                });
-            } catch (postError) {
-                console.error("Error auto-posting online payment to ClientPayment:", postError.message);
-            }
-        } else if (updatedTxn.referenceType === "Enquiry") {
-            await Enquiry.findByIdAndUpdate(updatedTxn.referenceId, {
-                paymentStatus: "paid",
-                transactionId: trackingId || orderId,
-                paidAmount: updatedTxn.amount
-            });
-            // Auto-create ClientPayment for the associated JobCard if it exists
-            try {
-                const JobCardModel = require("../modals/jobcartModel");
-                const jobCard = await JobCardModel.findOne({ inquiryId: updatedTxn.referenceId });
-                if (jobCard) {
-                    await clientPaymentService.createClientPayment({
-                        jobCardId: jobCard._id.toString(),
-                        amount: updatedTxn.amount,
-                        paymentMethod: normalizePaymentMethod(paymentMode),
-                        proofUrl: "",
-                        userId: updatedTxn.userId ? updatedTxn.userId.toString() : undefined,
-                        transactionId: trackingId || orderId,
-                        isOnline: true
-                    });
-                }
-            } catch (postError) {
-                console.error("Error auto-posting Enquiry payment to ClientPayment:", postError.message);
-            }
-        } else if (updatedTxn.referenceType === "Order") {
-            await Order.findByIdAndUpdate(updatedTxn.referenceId, {
-                paymentStatus: "paid",
-                paymentId: updatedTxn._id
-            });
-            const orderDoc = await Order.findById(updatedTxn.referenceId);
-            if (orderDoc) {
-                orderDoc.items.forEach(item => {
-                    if (item.status === "pending") {
-                        item.status = "confirmed";
-                    }
-                });
-                await orderDoc.save();
-            }
-        }
-    }
-    // Sync status change to JobCard
-    try {
-        const { syncJobCardTransactions } = require("../services/jobcartservice");
-        if (updatedTxn.referenceType === "JobCard") {
-            await syncJobCardTransactions(updatedTxn.referenceId);
-        } else if (updatedTxn.referenceType === "Enquiry") {
-            const JobCardModel = require("../modals/jobcartModel");
-            const jobCard = await JobCardModel.findOne({ inquiryId: updatedTxn.referenceId });
-            if (jobCard) {
-                await syncJobCardTransactions(jobCard._id);
-            }
-        }
-    } catch (syncErr) {
-        console.error("Failed to sync JobCard transactions during processCallback:", syncErr.message);
+        await executePostPaymentSuccessActions(updatedTxn, trackingId, paymentMode);
     }
 
     return updatedTxn;
@@ -552,9 +685,21 @@ const getPaymentStatus = async (req, res) => {
             });
         }
 
+        const resolved = resolveTransactionGatewayAndStatus(transaction);
+        const data = {
+            ...transaction.toObject(),
+            status: resolved.commonStatus,
+            gateway: resolved.gateway,
+            trackingId: resolved.trackingId,
+            bankRefNo: resolved.bankRefNo,
+            paymentMethod: resolved.paymentMethod,
+            cardName: resolved.cardName,
+            gatewayDetails: resolved.gatewayDetails
+        };
+
         return res.status(200).json({
             success: true,
-            data: transaction
+            data: data
         });
     } catch (error) {
         console.error("Error in getPaymentStatus controller:", error.message);
@@ -689,23 +834,37 @@ const getAllTransactions = async (req, res) => {
             const rawResponse = t.gatewayResponse || {};
 
             // Resolve user info from gatewayResponse, Enquiry, or Client
-            const name = rawResponse.billing_name || enquiryMap[t.referenceId]?.name || clientMap[t.userId]?.name || "Guest";
-            const phone = rawResponse.billing_tel || enquiryMap[t.referenceId]?.phone || clientMap[t.userId]?.phone || "N/A";
-            const email = rawResponse.billing_email || enquiryMap[t.referenceId]?.email || clientMap[t.userId]?.email || "N/A";
-            const orderStatus = rawResponse.order_status ? rawResponse.order_status.toLowerCase() : "pending";
-            const getwayAmount = rawResponse.amount ? Number(rawResponse.amount) : t.amount;
+            const name = rawResponse.billing_name || enquiryMap[t.referenceId]?.name || clientMap[t.userId]?.name || t.customerName || "Guest";
+            const phone = rawResponse.billing_tel || enquiryMap[t.referenceId]?.phone || clientMap[t.userId]?.phone || t.customerPhone || "N/A";
+            const email = rawResponse.billing_email || enquiryMap[t.referenceId]?.email || clientMap[t.userId]?.email || t.customerEmail || "N/A";
+
+            const {
+                gateway,
+                commonStatus,
+                trackingId,
+                bankRefNo,
+                paymentMethod,
+                cardName,
+                failureMessage,
+                gatewayDetails
+            } = resolveTransactionGatewayAndStatus(t);
+
+            const gatewayAmount = rawResponse.amount ? Number(rawResponse.amount) : t.amount;
+
             return {
                 _id: t._id,
                 orderId: t.orderId,
-                trackingId: t.trackingId,
-                bankRefNo: t.bankRefNo,
-                amount: getwayAmount,
-                status: orderStatus,
-                paymentMethod: t.paymentMethod || rawResponse.payment_mode || "N/A",
-                cardName: t.cardName || rawResponse.card_name || "N/A",
+                gateway: gateway,
+                trackingId: trackingId,
+                bankRefNo: bankRefNo,
+                amount: gatewayAmount,
+                status: commonStatus, // Unified common status: "success", "pending", "failure", "aborted", "invalid"
+                rawGatewayStatus: gatewayDetails.rawStatus || gatewayDetails.responseCode || commonStatus,
+                paymentMethod: paymentMethod || "N/A",
+                cardName: cardName || "N/A",
                 referenceType: t.referenceType,
                 referenceId: t.referenceId,
-                failureMessage: t.failureMessage || rawResponse.failure_message || null,
+                failureMessage: failureMessage,
                 createdAt: t.createdAt,
                 updatedAt: t.updatedAt,
                 billingInfo: {
@@ -717,6 +876,7 @@ const getAllTransactions = async (req, res) => {
                     state: rawResponse.billing_state || "N/A",
                     zip: rawResponse.billing_zip || "N/A"
                 },
+                gatewayDetails: gatewayDetails, // Gateway-specific transaction details
                 rawResponse: t.gatewayResponse
             };
         });
@@ -746,9 +906,21 @@ const getUserTransactions = async (req, res) => {
         }
 
         const transactions = await PaymentTransaction.find({ userId }).sort({ createdAt: -1 });
+        const formatted = transactions.map(t => {
+            const resolved = resolveTransactionGatewayAndStatus(t);
+            return {
+                ...t.toObject(),
+                status: resolved.commonStatus,
+                gateway: resolved.gateway,
+                trackingId: resolved.trackingId,
+                bankRefNo: resolved.bankRefNo,
+                gatewayDetails: resolved.gatewayDetails
+            };
+        });
+
         return res.status(200).json({
             success: true,
-            data: transactions
+            data: formatted
         });
     } catch (error) {
         console.error("Error in getUserTransactions controller:", error.message);
@@ -957,15 +1129,24 @@ const iciciCallback = async (req, res) => {
         const respDesc = (payload.respDescription || payload.message || "").toString().toLowerCase();
         const trackingId = payload.bankTxnNo || payload.tranCtx || payload.gatewayTxnNo || payload.paymentID || "";
 
-        // ICICI returns "0000" for successful payment callbacks, and "R1000" for initiate sale
+        // ICICI status resolution: 0000 is success, 020/cancel is aborted, others are failure
         const isSuccess = responseCode === "0000" || 
-                          responseCode === "R1000" || 
                           responseCode === "0" || 
                           responseCode === "00" || 
                           rawStatus === "SUCCESS" || 
-                          rawStatus === "PAID" ||
+                          rawStatus === "PAID" || 
                           respDesc.includes("success");
-        const finalStatus = isSuccess ? "success" : "failure";
+
+        let finalStatus = "failure";
+        if (isSuccess) {
+            finalStatus = "success";
+        } else if (responseCode === "020" || respDesc.includes("cancel")) {
+            finalStatus = "aborted";
+        } else if (responseCode === "P0039") {
+            finalStatus = "aborted";
+        } else if (responseCode === "R1000" && !trackingId) {
+            finalStatus = "pending";
+        }
 
         let updatedTxn = null;
         if (orderId) {
@@ -988,77 +1169,7 @@ const iciciCallback = async (req, res) => {
 
                     // Execute business logic if payment succeeded
                     if (isSuccess && updatedTxn) {
-                        if (updatedTxn.referenceType === "ProductOrder") {
-                            await ProductOrder.findByIdAndUpdate(updatedTxn.referenceId, {
-                                status: "confirmed",
-                                paymentId: trackingId || "PAID"
-                            });
-                        } else if (updatedTxn.referenceType === "JobCard") {
-                            try {
-                                await clientPaymentService.createClientPayment({
-                                    jobCardId: updatedTxn.referenceId.toString(),
-                                    amount: updatedTxn.amount,
-                                    paymentMethod: "Online",
-                                    proofUrl: "",
-                                    userId: updatedTxn.userId ? updatedTxn.userId.toString() : undefined,
-                                    transactionId: trackingId || orderId,
-                                    isOnline: true
-                                });
-                            } catch (postError) {
-                                console.error("Error auto-posting ICICI payment to ClientPayment:", postError.message);
-                            }
-                        } else if (updatedTxn.referenceType === "Enquiry") {
-                            await Enquiry.findByIdAndUpdate(updatedTxn.referenceId, {
-                                paymentStatus: "paid",
-                                transactionId: trackingId || orderId,
-                                paidAmount: updatedTxn.amount
-                            });
-                            try {
-                                const JobCardModel = require("../modals/jobcartModel");
-                                const jobCard = await JobCardModel.findOne({ inquiryId: updatedTxn.referenceId });
-                                if (jobCard) {
-                                    await clientPaymentService.createClientPayment({
-                                        jobCardId: jobCard._id.toString(),
-                                        amount: updatedTxn.amount,
-                                        paymentMethod: "Online",
-                                        proofUrl: "",
-                                        userId: updatedTxn.userId ? updatedTxn.userId.toString() : undefined,
-                                        transactionId: trackingId || orderId,
-                                        isOnline: true
-                                    });
-                                }
-                            } catch (postError) {
-                                console.error("Error auto-posting Enquiry ICICI payment to ClientPayment:", postError.message);
-                            }
-                        } else if (updatedTxn.referenceType === "Order") {
-                            await Order.findByIdAndUpdate(updatedTxn.referenceId, {
-                                paymentStatus: "paid",
-                                paymentId: updatedTxn._id
-                            });
-                            const orderDoc = await Order.findById(updatedTxn.referenceId);
-                            if (orderDoc) {
-                                orderDoc.items.forEach(item => {
-                                    if (item.status === "pending") item.status = "confirmed";
-                                });
-                                await orderDoc.save();
-                            }
-                        }
-
-                        // Sync JobCard status
-                        try {
-                            const { syncJobCardTransactions } = require("../services/jobcartservice");
-                            if (updatedTxn.referenceType === "JobCard") {
-                                await syncJobCardTransactions(updatedTxn.referenceId);
-                            } else if (updatedTxn.referenceType === "Enquiry") {
-                                const JobCardModel = require("../modals/jobcartModel");
-                                const jobCard = await JobCardModel.findOne({ inquiryId: updatedTxn.referenceId });
-                                if (jobCard) {
-                                    await syncJobCardTransactions(jobCard._id);
-                                }
-                            }
-                        } catch (syncErr) {
-                            console.error("Failed to sync JobCard during ICICI callback:", syncErr.message);
-                        }
+                        await executePostPaymentSuccessActions(updatedTxn, trackingId, payload.payType || payload.paymentMode || "ICICI_PG");
                     }
                 }
             } catch (dbErr) {
@@ -1133,6 +1244,61 @@ const checkIciciStatus = async (req, res) => {
             }
         });
 
+        // Also sync to MongoDB if transaction exists
+        const iciciData = response.data || {};
+        const responseCode = String(iciciData.responseCode || iciciData.respCode || "");
+        const rawStatus = String(iciciData.status || iciciData.txnStatus || "").toUpperCase();
+        const respDesc = String(iciciData.respDescription || iciciData.message || "").toLowerCase();
+        const trackingId = iciciData.bankTxnNo || iciciData.paymentID || iciciData.tranCtx || iciciData.gatewayTxnNo || "";
+        const bankRefNo = iciciData.bankTxnNo || iciciData.bankRefNo || iciciData.txnID || iciciData.rrn || "";
+
+        const existingTxn = await PaymentTransaction.findOne({ orderId: merchantTxnNo });
+        if (existingTxn) {
+            let newCommonStatus = existingTxn.status;
+            let failureMsg = existingTxn.failureMessage;
+
+            const isSuccess = responseCode === "0000" || responseCode === "0" || responseCode === "00" || rawStatus === "SUCCESS" || rawStatus === "PAID" || respDesc.includes("success");
+            if (isSuccess) {
+                newCommonStatus = "success";
+                failureMsg = null;
+            } else if (responseCode === "020" || respDesc.includes("cancel")) {
+                newCommonStatus = "aborted";
+                failureMsg = iciciData.respDescription || "Cancelled by customer";
+            } else if (responseCode === "P0039") {
+                const ageMinutes = (Date.now() - new Date(existingTxn.createdAt).getTime()) / (1000 * 60);
+                if (ageMinutes > 20) {
+                    newCommonStatus = "aborted";
+                    failureMsg = "Session abandoned by customer (Not submitted to bank)";
+                }
+            } else if (responseCode && responseCode !== "0000" && responseCode !== "R1000") {
+                newCommonStatus = "failure";
+                failureMsg = iciciData.respDescription || iciciData.message || "Payment declined";
+            }
+
+            const mergedResponse = {
+                ...(existingTxn.gatewayResponse || {}),
+                ...iciciData,
+                lastStatusCheckAt: new Date().toISOString()
+            };
+
+            const updatedTxn = await PaymentTransaction.findOneAndUpdate(
+                { orderId: merchantTxnNo },
+                {
+                    gateway: "ICICI",
+                    trackingId: trackingId || existingTxn.trackingId,
+                    bankRefNo: bankRefNo || existingTxn.bankRefNo,
+                    status: newCommonStatus,
+                    failureMessage: failureMsg,
+                    gatewayResponse: mergedResponse
+                },
+                { new: true }
+            );
+
+            if (newCommonStatus === "success" && existingTxn.status !== "success") {
+                await executePostPaymentSuccessActions(updatedTxn, trackingId, updatedTxn.paymentMethod || "UPI");
+            }
+        }
+
         return res.status(200).json({
             success: true,
             data: response.data
@@ -1143,6 +1309,148 @@ const checkIciciStatus = async (req, res) => {
             success: false,
             message: error.message
         });
+    }
+};
+
+// Universal on-demand status sync/reconciliation for Kotak and ICICI
+const syncTransactionStatus = async (req, res) => {
+    try {
+        const { orderId } = req.params;
+        if (!orderId) {
+            return res.status(400).json({ success: false, message: "orderId is required." });
+        }
+
+        const transaction = await PaymentTransaction.findOne({ orderId });
+        if (!transaction) {
+            return res.status(404).json({ success: false, message: `Transaction ${orderId} not found.` });
+        }
+
+        const gateway = transaction.gateway || (transaction.gatewayResponse?.order_status ? "KOTAK" : "ICICI");
+
+        if (gateway === "ICICI") {
+            if (!serverConfig.ICICI_SECURE_KEY) {
+                return res.status(500).json({ success: false, message: "ICICI configuration is missing (ICICI_SECURE_KEY)." });
+            }
+
+            const reqData = {
+                merchantId: serverConfig.ICICI_MERCHANT_ID,
+                aggregatorID: serverConfig.ICICI_AGGREGATOR_ID,
+                merchantTxnNo: orderId,
+                transactionType: "STATUS"
+            };
+
+            const sortedKeys = Object.keys(reqData).filter(k => k !== 'secureHash').sort();
+            const hashText = sortedKeys.map(k => (reqData[k] !== null && reqData[k] !== undefined) ? String(reqData[k]) : '').join('');
+            const crypto = require('crypto');
+            reqData.secureHash = crypto.createHmac('sha256', serverConfig.ICICI_SECURE_KEY).update(hashText).digest('hex');
+
+            const axios = require('axios');
+            const response = await axios.post(serverConfig.ICICI_STATUS_URL, reqData, {
+                headers: { 'Content-Type': 'application/json' }
+            });
+
+            const iciciData = response.data || {};
+            const responseCode = String(iciciData.responseCode || iciciData.respCode || "");
+            const rawStatus = String(iciciData.status || iciciData.txnStatus || "").toUpperCase();
+            const respDesc = String(iciciData.respDescription || iciciData.message || "").toLowerCase();
+            const trackingId = iciciData.bankTxnNo || iciciData.paymentID || iciciData.tranCtx || iciciData.gatewayTxnNo || transaction.trackingId || "";
+            const bankRefNo = iciciData.bankTxnNo || iciciData.bankRefNo || iciciData.txnID || iciciData.rrn || transaction.bankRefNo || "";
+
+            let newCommonStatus = transaction.status;
+            let failureMsg = transaction.failureMessage;
+
+            const isSuccess = responseCode === "0000" || responseCode === "0" || responseCode === "00" || rawStatus === "SUCCESS" || rawStatus === "PAID" || respDesc.includes("success");
+            if (isSuccess) {
+                newCommonStatus = "success";
+                failureMsg = null;
+            } else if (responseCode === "020" || respDesc.includes("cancel")) {
+                newCommonStatus = "aborted";
+                failureMsg = iciciData.respDescription || "Cancelled by customer";
+            } else if (responseCode === "P0039") {
+                const ageMinutes = (Date.now() - new Date(transaction.createdAt).getTime()) / (1000 * 60);
+                if (ageMinutes > 20) {
+                    newCommonStatus = "aborted";
+                    failureMsg = "Session abandoned by customer (Not submitted to bank)";
+                }
+            } else if (responseCode && responseCode !== "0000" && responseCode !== "R1000") {
+                newCommonStatus = "failure";
+                failureMsg = iciciData.respDescription || iciciData.message || "Payment declined";
+            }
+
+            const mergedResponse = {
+                ...(transaction.gatewayResponse || {}),
+                ...iciciData,
+                lastStatusCheckAt: new Date().toISOString()
+            };
+
+            const updatedTxn = await PaymentTransaction.findOneAndUpdate(
+                { orderId },
+                {
+                    gateway: "ICICI",
+                    trackingId: trackingId || transaction.trackingId,
+                    bankRefNo: bankRefNo || transaction.bankRefNo,
+                    status: newCommonStatus,
+                    failureMessage: failureMsg,
+                    gatewayResponse: mergedResponse
+                },
+                { new: true }
+            );
+
+            if (newCommonStatus === "success" && transaction.status !== "success") {
+                await executePostPaymentSuccessActions(updatedTxn, trackingId, updatedTxn.paymentMethod || "UPI");
+            }
+
+            const resolved = resolveTransactionGatewayAndStatus(updatedTxn);
+            return res.status(200).json({
+                success: true,
+                message: `Transaction status synced: ${newCommonStatus}`,
+                data: {
+                    ...updatedTxn.toObject(),
+                    status: newCommonStatus,
+                    gateway: "ICICI",
+                    trackingId: resolved.trackingId,
+                    bankRefNo: resolved.bankRefNo,
+                    gatewayDetails: resolved.gatewayDetails
+                }
+            });
+        } else {
+            // Kotak PG check: if pending for over 30 mins, mark aborted
+            let newCommonStatus = transaction.status;
+            let failureMsg = transaction.failureMessage;
+            const ageMinutes = (Date.now() - new Date(transaction.createdAt).getTime()) / (1000 * 60);
+
+            if (transaction.status === "pending" && ageMinutes > 30) {
+                newCommonStatus = "aborted";
+                failureMsg = "Payment session expired / abandoned";
+
+                await PaymentTransaction.findOneAndUpdate(
+                    { orderId },
+                    {
+                        status: newCommonStatus,
+                        failureMessage: failureMsg,
+                        gateway: "KOTAK"
+                    }
+                );
+            }
+
+            const updatedTxn = await PaymentTransaction.findOne({ orderId });
+            const resolved = resolveTransactionGatewayAndStatus(updatedTxn);
+            return res.status(200).json({
+                success: true,
+                message: `Transaction status: ${newCommonStatus}`,
+                data: {
+                    ...updatedTxn.toObject(),
+                    status: newCommonStatus,
+                    gateway: "KOTAK",
+                    trackingId: resolved.trackingId,
+                    bankRefNo: resolved.bankRefNo,
+                    gatewayDetails: resolved.gatewayDetails
+                }
+            });
+        }
+    } catch (error) {
+        console.error("Error in syncTransactionStatus:", error.message);
+        return res.status(500).json({ success: false, message: error.message });
     }
 };
 
@@ -1157,5 +1465,7 @@ module.exports = {
     getPaymentByEnquiryId,
     initiateIciciPayment,
     iciciCallback,
-    checkIciciStatus
+    checkIciciStatus,
+    syncTransactionStatus,
+    resolveTransactionGatewayAndStatus
 };
