@@ -31,7 +31,10 @@ router.get("/enquiry/:enquiryId", paymentController.getPaymentByEnquiryId);
 // ICICI Orange Payment Gateway Routes
 router.post("/icici/initiate", paymentController.initiateIciciPayment);
 router.post("/icici/callback", express.urlencoded({ extended: true }), paymentController.iciciCallback);
-router.get("/icici/callback", paymentController.iciciCallback);
 router.get("/icici/status/:merchantTxnNo", paymentController.checkIciciStatus);
+
+// Universal status reconciliation / check with gateway (Kotak & ICICI)
+router.post("/sync-status/:orderId", allowAnyAuth, paymentController.syncTransactionStatus);
+router.get("/sync-status/:orderId", allowAnyAuth, paymentController.syncTransactionStatus);
 
 module.exports = router;

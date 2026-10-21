@@ -25,10 +25,30 @@ const createInvoiceService = async (data) => {
 
     const existingInvoice = await InvoiceRepository.getInvoiceByJobCardAndPayment(jobcard, clientPayment);
     if (existingInvoice) {
-        throw new Error("Invoice already exists for this job card and payment");
+        if (existingInvoice.invoicepdf) {
+            return existingInvoice;
+        }
+        await InvoiceRepository.deleteInvoice(existingInvoice._id);
     }
 
-    const invoiceRecord = await InvoiceRepository.createInvoice({ jobcard, clientPayment, invoicepdf: "" });
+    let invoiceRecord;
+    try {
+        invoiceRecord = await InvoiceRepository.createInvoice({ jobcard, clientPayment, invoicepdf: "" });
+    } catch (createErr) {
+        if (createErr.code === 11000) {
+            const concurrentInvoice = await InvoiceRepository.getInvoiceByJobCardAndPayment(jobcard, clientPayment);
+            if (concurrentInvoice && concurrentInvoice.invoicepdf) {
+                return concurrentInvoice;
+            }
+            if (concurrentInvoice) {
+                invoiceRecord = concurrentInvoice;
+            } else {
+                throw createErr;
+            }
+        } else {
+            throw createErr;
+        }
+    }
 
     const paymentdetails = {
         _id: paymentExists._id,
