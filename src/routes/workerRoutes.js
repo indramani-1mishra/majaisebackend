@@ -70,13 +70,13 @@ router.get("/free", authMiddleware, isPermission("worker", "view"), workerContro
 router.get("/pending-approvals", authMiddleware, isPermission("worker", "view"), workerController.getWorkersPendingApprovalController);
 
 // Filter workers by admin who created them
-router.get("/by-admin/:adminId", authMiddleware, allowAnyAuth, workerController.getWorkersByAdminIdController);
+router.get("/by-admin/:adminId", allowAnyAuth, workerController.getWorkersByAdminIdController);
 
 // Filter workers by busy status: "busy" or "free"
-router.get("/by-status/:status", authMiddleware, allowAnyAuth, workerController.getWorkersByBusyStatusController);
+router.get("/by-status/:status", allowAnyAuth, workerController.getWorkersByBusyStatusController);
 
 // Filter workers by createdAt date range
-router.get("/by-date", authMiddleware, allowAnyAuth, workerController.getWorkersByDateRangeController);
+router.get("/by-date", allowAnyAuth, workerController.getWorkersByDateRangeController);
 
 // Respond to checkin call notification (Yes/No)
 router.post("/respond-checkin-alert", allowAnyAuth, workerController.respondToCheckInAlertController);
@@ -84,7 +84,7 @@ router.post("/respond-checkin-alert", allowAnyAuth, workerController.respondToCh
 // Worker Self-Registration & Onboarding Routes
 router.put(
     "/complete-registration",
-    workerAuthMiddleware,
+    allowAnyAuth,
     workerController.completeWorkerSelfRegistrationController
 );
 
@@ -93,14 +93,14 @@ router.put(
 
 router.put(
     "/bank-details",
-    workerAuthMiddleware,
+    allowAnyAuth,
     upload.fields([{ name: "scanner", maxCount: 1 }]),
     workerController.updateBankDetailsController
 );
 
 router.put(
     "/documents",
-    workerAuthMiddleware,
+    allowAnyAuth,
     upload.fields([{ name: "documents", maxCount: 10 }]),
     workerController.uploadDocumentsController
 );

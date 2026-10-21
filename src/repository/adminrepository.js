@@ -1,5 +1,6 @@
 const Admin = require("../modals/adminModal");
 require("../modals/AdminPermissionModel");
+const { Types } = require("mongoose");
 
 const createAdmin = async (data) => {
     const admin = new Admin(data);
@@ -55,6 +56,73 @@ const findAdminByRefreshToken = async (refreshToken) => {
     return await Admin.findOne({ refreshToken });
 };
 
+const findActiveStaff = async () => {
+    return await Admin.find({ accountStatus: "active", role: "staff" }).select("_id");
+};
+
+const addUnderStaffToAdmin = async (adminId, updateData) => {
+    return await Admin.findByIdAndUpdate(
+        adminId,
+        updateData,
+        { returnDocument: "after" }
+    );
+};
+
+const removeUnderStaffFromAdmin = async (adminId, updateData) => {
+    return await Admin.findByIdAndUpdate(
+        adminId,
+        updateData,
+        { returnDocument: "after" }
+    );
+};
+
+const findActiveJrStaff = async (staffId) => {
+    const pipeline = [
+        {
+            $match: {
+                _id: new Types.ObjectId(staffId),
+                role: "staff",
+                accountStatus: "active"
+            }
+        },
+        {
+            $lookup: {
+                from: "admins",
+                localField: "underJrStaff",
+                foreignField: "_id",
+                as: "juniorStaffDetails"
+            }
+        },
+        {
+            $project: {
+                _id: 0,
+                underJrStaff: {
+                    $map: {
+                        input: {
+                            $filter: {
+                                input: "$juniorStaffDetails",
+                                as: "junior",
+                                cond: {
+                                    $eq: ["$$junior.accountStatus", "active"]
+                                }
+                            }
+                        },
+                        as: "junior",
+                        in: "$$junior._id"
+                    }
+                }
+            }
+        }
+    ];
+
+    const result = await Admin.aggregate(pipeline);
+    return result[0]?.underJrStaff || [];
+};
+
+const findHridbyStaffId = async (staffId) => {
+    return await Admin.findOne({ underStaff: { $in: [staffId] }, role: "hr", accountStatus: "active" }).select("_id")
+}
+
 module.exports = {
     createAdmin,
     findAdminByEmail,
@@ -65,5 +133,10 @@ module.exports = {
     getAdminById,
     saveRefreshToken,
     removeRefreshToken,
-    findAdminByRefreshToken
+    findAdminByRefreshToken,
+    findActiveStaff,
+    addUnderStaffToAdmin,
+    removeUnderStaffFromAdmin,
+    findActiveJrStaff,
+    findHridbyStaffId
 };

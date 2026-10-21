@@ -187,7 +187,7 @@ server.listen(CURRENT_PORT, async () => {
     }
 
     // Start background jobs
-    startPaymentReminderCron();
+    //startPaymentReminderCron();
     // startCheckInReminderCron();
     const { triggerpopupOpen } = require('./utils/triggerpopupOpen');
     triggerpopupOpen()

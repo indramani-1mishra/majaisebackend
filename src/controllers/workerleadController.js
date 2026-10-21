@@ -1,6 +1,7 @@
 const workerleadService = require('../services/workerleadService');
 const { FACEBOOK_VERIFY_TOKEN, FACEBOOK_ACCESS_TOKEN } = require('../config/serverConfig');
 const axios = require('axios');
+//const mongoose = require('mongoose');
 
 const sendOtp = async (req, res) => {
     try {
@@ -153,7 +154,8 @@ const deleteLead = async (req, res) => {
 
 const getScheduledLeads = async (req, res) => {
     try {
-        const leads = await workerleadService.findScheduledLeads();
+        const adminId = (req.user?.role !== "admin" || req.query.onlyMine === "true") ? (req.user?.id || req.user?._id) : null;
+        const leads = await workerleadService.findScheduledLeads(adminId);
         res.status(200).json({ success: true, data: leads });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
@@ -163,7 +165,7 @@ const getScheduledLeads = async (req, res) => {
 const updateWorkerStatus = async (req, res) => {
     try {
         const payload = { ...req.body };
-        if (!payload.assignedHr && req.user?.id) {
+        if (!payload.assignedHr && req.user?.role === "hr" && req.user?.id) {
             payload.assignedHr = req.user.id;
         }
 
@@ -171,7 +173,7 @@ const updateWorkerStatus = async (req, res) => {
             payload.scheduledCallDateAndTime = payload.scheduleTime || payload.scheduletime;
         }
 
-        const lead = await workerleadService.updateWorkerStatus(req.params.id, payload);
+        const lead = await workerleadService.updateWorkerStatus(req.params.id, payload, req.user);
         res.status(200).json({
             success: true,
             message: "Worker lead status updated successfully",
@@ -185,12 +187,82 @@ const updateWorkerStatus = async (req, res) => {
 const scheduleCall = async (req, res) => {
     try {
         const scheduleTime = req.body.scheduleTime || req.body.scheduletime || req.body.scheduledCallDateAndTime;
-        const assignedHr = req.body.assignedHr || req.body.hrId || req.user?.id;
+        const assignedHr = req.body.assignedHr || req.body.hrId || null;
         const remark = req.body.remark;
-        const result = await workerleadService.schedulecall(req.params.id, scheduleTime, assignedHr, remark);
+        const scheduledBy = req.user?.id || req.user?._id;
+        const result = await workerleadService.schedulecall(req.params.id, scheduleTime, assignedHr, remark, scheduledBy);
         res.status(200).json({ success: true, message: "Lead scheduled successfully", data: result });
     } catch (error) {
         res.status(400).json({ success: false, error: error.message });
+    }
+};
+
+const getWorkerLeadsbyRole = async (req, res) => {
+    try {
+        const { id, role } = req.user;
+        const { page, limit, filterstatus, status, search, query, callStatus, startdate, enddate, filter } = req.query;
+        console.log(startdate, enddate, filter, "the user role and id and filter");
+        if (!id || !role) {
+
+            return res.status(400).json({ success: false, error: "Unauthorized User" });
+        }
+
+        const effectiveStatus = filterstatus || status;
+        const effectiveSearch = search || query;
+        const dateRange = {
+            today: filter === "today" || false,
+            week: filter === "week" || false,
+            month: filter === "month" || false,
+
+            dateFrom: startdate || "",
+            dateTo: enddate || ""
+        }
+        const leads = await workerleadService.getleadbyAdminRole({
+            id,
+            role,
+            page,
+            limit,
+            filterstatus: effectiveStatus,
+            search: effectiveSearch,
+            callStatus,
+            dateRange
+        });
+        if (!leads) {
+            return res.status(404).json({ success: false, data: {}, message: "No Leads found" });
+        }
+        return res.status(200).json({ success: true, data: leads, message: "Leads fetched successfully" });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({ success: false, error: error.message });
+    }
+};
+
+const updateleadStatusbyAdminRole = async (req, res) => {
+    try {
+        const { role, id } = req.user;
+        const { statustoupdate, status, leadId, remarks, remark, callStatus, applink, scheduledCallDateAndTime, scheduleTime, scheduletime } = req.body;
+
+        if (!role || !id) {
+            return res.status(400).json({ success: false, error: "Unauthorized User" });
+        }
+
+        const effectiveStatus = statustoupdate || status;
+        const effectiveRemarks = remarks || remark;
+        const effectiveScheduleTime = scheduledCallDateAndTime || scheduleTime || scheduletime;
+
+        const result = await workerleadService.updateleadStatusbyAdminRole({
+            role,
+            id,
+            statustoupdate: effectiveStatus,
+            leadId,
+            remarks: effectiveRemarks,
+            callStatus,
+            applink,
+            scheduledCallDateAndTime: effectiveScheduleTime
+        });
+        return res.status(200).json({ success: true, data: result, message: "Lead status updated successfully" });
+    } catch (error) {
+        return res.status(400).json({ success: false, error: error.message });
     }
 };
 
@@ -206,5 +278,7 @@ module.exports = {
     getScheduledLeads,
     scheduleCall,
     facebookWebhookVerification,
-    facebookLeadWebhook
+    facebookLeadWebhook,
+    getWorkerLeadsbyRole,
+    updateleadStatusbyAdminRole
 };

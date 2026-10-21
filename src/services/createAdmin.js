@@ -146,9 +146,60 @@ const makeAdminService = async (id) => {
     return await adminRepository.updateAdmin(id, { role: "admin" });
 };
 
+const addUnderStaffService = async (adminId, underStaffId) => {
+    const hr = await adminRepository.getAdminById(adminId);
+    if (!hr) {
+        throw new Error("HR / Supervisor not found");
+    }
 
+    const staff = await adminRepository.getAdminById(underStaffId);
+    if (!staff) {
+        throw new Error("Staff not found");
+    }
 
+    const role = hr.role;
+    const staffRole = staff.role;
 
+    if (role !== "hr" && role !== "staff") {
+        throw new Error("Invalid role if client is not an HR or staff member");
+    }
+
+    if (staffRole === "admin") {
+        throw new Error("Invalid role for under staff, admin cannot be under staff");
+    }
+
+    if (role === "hr" && staffRole === "hr") {
+        throw new Error("Invalid role for under staff, hr cannot be under hr");
+    }
+
+    if (staffRole === "staff" && role === "staff") {
+        throw new Error("Invalid role for under staff, staff cannot be under staff");
+    }
+
+    const updatedata = role === "hr" 
+        ? { $addToSet: { underStaff: underStaffId } } 
+        : { $addToSet: { underJrStaff: underStaffId } };
+
+    return await adminRepository.addUnderStaffToAdmin(adminId, updatedata);
+};
+
+const removeUnderStaffService = async (adminId, underStaffId) => {
+    const supervisor = await adminRepository.getAdminById(adminId);
+    if (!supervisor) {
+        throw new Error("Supervisor/HR not found");
+    }
+
+    const { role } = supervisor;
+    if (role !== "hr" && role !== "staff") {
+        throw new Error("Only HR or Staff members can manage subordinates");
+    }
+
+    const updateData = role === "hr"
+        ? { $pull: { underStaff: underStaffId } }
+        : { $pull: { underJrStaff: underStaffId } };
+
+    return await adminRepository.removeUnderStaffFromAdmin(adminId, updateData);
+};
 
 module.exports = {
     createAdminService,
@@ -159,5 +210,7 @@ module.exports = {
     getAdminByIdService,
     approveAdminService,
     deactivateAdminService,
-    makeAdminService
+    makeAdminService,
+    addUnderStaffService,
+    removeUnderStaffService
 };

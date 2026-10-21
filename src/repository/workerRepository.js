@@ -1,6 +1,7 @@
 const Worker = require("../modals/workerModel");
 const Service = require("../modals/serviceModel");
 const Skill = require("../modals/skillModel");
+const Admin = require("../modals/adminModal");
 
 
 
@@ -262,7 +263,7 @@ const getAllWorkers = async (query = {}) => {
             Worker.find(filter)
                 .populate({ path: 'services', model: Service })
                 .populate({ path: 'skills', model: Skill })
-                .populate({ path: 'adminId', select: 'name' })
+                .populate({ path: 'adminId', model: Admin, select: 'name' })
                 .sort({ createdAt: -1 })
                 .skip((pageNum - 1) * limitNum)
                 .limit(limitNum),
@@ -295,7 +296,7 @@ const getAllWorkers = async (query = {}) => {
     const limitNum = Number(limit) || 500;
     return await Worker.find(filter)
         .populate([{ path: 'services', model: Service }, { path: 'skills', model: Skill }])
-        .populate({ path: 'adminId', select: 'name' })
+        .populate({ path: 'adminId', model: Admin, select: 'name' })
         .sort({ createdAt: -1 })
         .limit(limitNum);
 };
@@ -329,7 +330,7 @@ const findWorkerByRefreshToken = async (refreshToken) => {
 const workerPopulateOptions = [
     { path: "services", model: Service },
     { path: "skills", model: Skill },
-    { path: "adminId", select: "name email" },
+    { path: "adminId", model: Admin, select: "name email" },
 ];
 
 const findWorkersByAdminId = async (adminId) => {

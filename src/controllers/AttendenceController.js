@@ -84,6 +84,15 @@ const getAllWorkersAttendanceController = async (req, res) => {
     }
 }
 
+const getWorkerAssignedJobsController = async (req, res) => {
+    try {
+        const jobs = await attendenceWorkerService.getWorkerAssignedJobsService(req.params.workerId);
+        res.status(200).json({ success: true, data: jobs });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+}
+
 module.exports = {
     requestAttendanceOtpController,
     verifyAttendanceOtpController,
@@ -93,6 +102,7 @@ module.exports = {
     getAttendanceByDateController,
     updateAttendanceController,
     deleteAttendanceController,
-    getAllWorkersAttendanceController
+    getAllWorkersAttendanceController,
+    getWorkerAssignedJobsController
 }
 

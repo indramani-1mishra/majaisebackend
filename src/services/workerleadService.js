@@ -6,6 +6,11 @@ const sendCallScheduledWhatsapp = require('../utils/sendCallScheduledWhatsapp');
 const { sendWorkerAppLinkWhatsapp } = require('../utils/sendWorkerAppLinkWhatsapp');
 const triggerScheduleCallNotification = require('../utils/triggerScheduleCallNotification');
 const validateScheduleTime = require('../utils/validateScheduleTime');
+const { findnextAvailableStaff, findNextAvailableJrStaff } = require('../utils/findHrID');
+const leadcounterRepo = require('../repository/leadcounterrepo');
+const adminRepo = require('../repository/adminrepository');
+const { SHOW_ROLE_PERMISSIONS, workerLeadControlByRole, typeOfAdmin, workerLeaControlDate, UPDATE_ROLE_PERMISSIONS } = require('../config/workerleadpermisson');
+const { Types } = require('mongoose');
 
 const sendOtp = async (phone) => {
     if (!phone) {
@@ -64,6 +69,7 @@ const verifyOtp = async (phone, otp) => {
 };
 
 const createLead = async (leadData) => {
+    console.log("lead come to services layer ...");
     if (!leadData.phone) {
         throw new Error("Phone number is required");
     }
@@ -73,16 +79,29 @@ const createLead = async (leadData) => {
             throw new Error("Lead already exist with this facebook lead id");
         }
     }
+    console.log("lead have phone  ...");
     const isleadExist = await workerleadRepo.getLeadByPhone(leadData.phone);
     if (isleadExist) {
+        console.log("lead come to check the lead part");
         return await workerleadRepo.updateLeadByPhone(leadData.phone, leadData);
     } else {
-        return await workerleadRepo.createLead(leadData);
+        console.log("lead come to check the else part ");
+        const assignedStaff = await findnextAvailableStaff();
+        console.log("assigne hr" + assignedStaff);
+        if (assignedStaff === "NO STAFF AVAILABLE") {
+            return await workerleadRepo.createLead(leadData);
+        } else {
+            const updateLeadData = { ...leadData, assignedStaff };
+            const res = await workerleadRepo.createLead(updateLeadData);
+            await leadcounterRepo.incrementCounter('staff');
+            return res;
+        }
+
     }
 };
 
-const getAllLeads = async (search, page = 1, limit = 10, status, callStatus, assignedHr) => {
-    return await workerleadRepo.getAllLeads(search, page, limit, status, callStatus, assignedHr);
+const getAllLeads = async (search, page = 1, limit = 10, status, callStatus, assignedStaff) => {
+    return await workerleadRepo.getAllLeads(search, page, limit, status, callStatus, assignedStaff);
 };
 
 const getLeadById = async (id) => {
@@ -113,19 +132,38 @@ const updateLead = async (id, leadData) => {
     return updatedLead;
 };
 
-const updateWorkerStatus = async (id, data = {}) => {
+const updateWorkerStatus = async (id, data = {}, user = null) => {
     // 1. Check ID exists
     if (!id) {
         throw new Error("Lead ID is required");
     }
-
+    //console.log("id", id, "data", data, "user", user);
     // 2. Check if the lead exists
     const isleadExist = await workerleadRepo.getLeadById(id);
     if (!isleadExist) {
         throw new Error("No record found for this ID");
     }
+    console.log("isleadExist", isleadExist);
+    // Role-based permission check if user context is provided
+    if (user && user.role) {
+        const normalizedRole = typeof user.role === "string" ? user.role.toLowerCase().trim() : "";
+        if (normalizedRole !== "admin" && data.status !== undefined) {
+            const allowed = UPDATE_ROLE_PERMISSIONS[normalizedRole];
+            if (allowed && !allowed.includes(data.status)) {
+                throw new Error(`You are not allowed to update status to ${data.status} as a ${normalizedRole}`);
+            }
 
-    const validStatuses = ["APPLIED", "call_attempt", "SCHEDULED", "READY_TO_WORK", "verified", "NOT_RELEVANT"];
+            // Ownership check: Non-admins can only update leads assigned to them
+            const controlRole = workerLeadControlByRole[normalizedRole];
+            const callerIdStr = (user.id || user._id)?.toString();
+            console.log("callerIdStr ", callerIdStr, "isleadExist ", isleadExist[controlRole]?.toString(), "controlRole", controlRole);
+            if (controlRole && callerIdStr && isleadExist[controlRole]?.toString() !== callerIdStr) {
+                throw new Error("You are not authorized to update this lead as it is not assigned to you");
+            }
+        }
+    }
+
+    const validStatuses = ["APPLIED", "call_attempt", "SCHEDULED", "READY_TO_WORK", "verified", "NOT_RELEVANT", "jrLabel", "stafflabel"];
     const validCallStatuses = ["PENDING", "NOT_CONNECT", "WRONG_NUMBER", "NOT_ANSWER", "CONNECT"];
 
     // 3. Validate individual status and callStatus if provided
@@ -188,11 +226,63 @@ const updateWorkerStatus = async (id, data = {}) => {
     if (data.remark !== undefined) {
         updatePayload.remark = data.remark;
     }
-    if (data.assignedHr) {
-        updatePayload.assignedHr = data.assignedHr;
-    }
     if (data.applink) {
         updatePayload.applink = data.applink;
+    }
+
+    // Role-specific workflow status transitions
+    if (data.status === "jrLabel") {
+        const supervisingStaffId = isleadExist.assignedStaff || (user?.role === "staff" ? (user.id || user._id) : null);
+        if (!supervisingStaffId) {
+            throw new Error("This lead must have an assigned staff member before assigning to junior staff");
+        }
+
+        const jrstaffId = await findNextAvailableJrStaff(supervisingStaffId);
+        if (!jrstaffId || jrstaffId === "NO STAFF AVAILABLE" || !Types.ObjectId.isValid(jrstaffId)) {
+            throw new Error("No junior staff available");
+        }
+        updatePayload.assignedJrStaff = new Types.ObjectId(jrstaffId);
+        updatePayload.assignedJrStaffAt = new Date();
+
+        await leadcounterRepo.incrementCounter("jrstaff");
+    }
+
+    if (data.status === "stafflabel") {
+        const staffId = isleadExist?.assignedStaff;
+        if (!staffId) {
+            throw new Error("This lead does not have any assigned staff");
+        }
+        updatePayload.assignedStaff = staffId;
+        updatePayload.assignedStaffAt = new Date();
+    }
+
+    if (data.status === "READY_TO_WORK") {
+        if (isleadExist.assignedStaff) {
+            const hrInfo = await adminRepo.findHridbyStaffId(isleadExist.assignedStaff);
+            if (hrInfo && hrInfo._id) {
+                updatePayload.assignedHr = hrInfo._id;
+                updatePayload.assignedHrAt = new Date();
+            }
+        } else if (data.assignedHr) {
+            updatePayload.assignedHr = data.assignedHr;
+        }
+    } else if (data.assignedHr) {
+        updatePayload.assignedHr = data.assignedHr;
+    }
+
+    // Audit trail (statusHistory)
+    if (data.status !== undefined && data.status !== isleadExist.status) {
+        const statusHistory = Array.isArray(isleadExist.statusHistory) ? isleadExist.statusHistory : [];
+        updatePayload.statusHistory = [
+            ...statusHistory,
+            {
+                fromStatus: isleadExist.status || "UNKNOWN",
+                toStatus: data.status,
+                changedBy: user ? (user.id || user._id) : null,
+                changedRole: user?.role || "admin",
+                timestamp: new Date()
+            }
+        ];
     }
 
     // Lead profile updates if provided
@@ -208,6 +298,13 @@ const updateWorkerStatus = async (id, data = {}) => {
     const scheduleTime = data.scheduledCallDateAndTime || data.scheduleTime || data.scheduletime;
     if (scheduleTime) {
         updatePayload.scheduledCallDateAndTime = validateScheduleTime(scheduleTime);
+        if (user && (user.id || user._id)) {
+            updatePayload.scheduledBy = user.id || user._id;
+        }
+    } else if (effectiveStatus === "SCHEDULED" || data.status === "SCHEDULED") {
+        if (user && (user.id || user._id)) {
+            updatePayload.scheduledBy = user.id || user._id;
+        }
     }
 
     const updatedLead = await workerleadRepo.updateLead(id, updatePayload);
@@ -233,6 +330,11 @@ const updateWorkerStatus = async (id, data = {}) => {
         effectiveCallStatus === "CONNECT" &&
         effectiveScheduleTime
     ) {
+        console.log('updatepayload', updatePayload.status);
+        console.log("callStatus", effectiveCallStatus);
+        console.log("effectiveScheduleTime", effectiveScheduleTime);
+        console.log("effectiveStatus", effectiveStatus);
+
         triggerScheduleCallNotification(updatedLead || isleadExist, effectiveScheduleTime).catch((err) => {
             console.error("[WhatsApp] Error sending Call Scheduled notification on status update:", err.message);
         });
@@ -252,12 +354,18 @@ const emitScheduledLeadDueAlert = (lead) => {
         const io = getIo();
         if (!io || !lead) return;
 
-        const hrId = lead?.assignedHr?._id?.toString() || (typeof lead?.assignedHr === "string" ? lead?.assignedHr : null);
+        const targetAdminId = lead?.scheduledBy?._id?.toString()
+            || (typeof lead?.scheduledBy === "string" ? lead?.scheduledBy : null);
+
+        if (!targetAdminId) return;
+
+        const targetAdminName = lead?.scheduledBy?.name || "Admin";
+
         const alertData = [{
             message: "Scheduled lead call is due now!",
             leadId: lead._id,
-            hrId: hrId,
-            hrName: lead?.assignedHr?.name || "HR Team",
+            hrId: targetAdminId,
+            hrName: targetAdminName,
             status: lead?.status,
             callStatus: lead?.callStatus,
             workername: lead?.name,
@@ -265,11 +373,9 @@ const emitScheduledLeadDueAlert = (lead) => {
             scheduleDateTime: lead?.scheduledCallDateAndTime
         }];
 
-        if (hrId) {
-            io.to(hrId).emit('find_Sceduled_Leads', alertData);
+        if (targetAdminId) {
+            io.to(targetAdminId).emit('find_Sceduled_Leads', alertData);
         }
-        io.to("admin_room").emit('find_Sceduled_Leads', alertData);
-        io.emit('find_Sceduled_Leads', alertData);
     } catch (err) {
         // Socket may not be initialized or silent
     }
@@ -283,11 +389,11 @@ const deleteLead = async (id) => {
     return await workerleadRepo.deleteLead(id);
 };
 
-const findScheduledLeads = async () => {
-    return await workerleadRepo.findScheduledLeads();
+const findScheduledLeads = async (adminId) => {
+    return await workerleadRepo.findScheduledLeads(adminId);
 };
 
-const schedulecall = async (id, scheduletime, assignedHr, remark) => {
+const schedulecall = async (id, scheduletime, assignedHr, remark, scheduledBy) => {
     if (!id) {
         throw new Error("Lead ID is required");
     }
@@ -307,6 +413,9 @@ const schedulecall = async (id, scheduletime, assignedHr, remark) => {
         callStatus: "CONNECT"
     };
 
+    if (scheduledBy) {
+        updatePayload.scheduledBy = scheduledBy;
+    }
     if (assignedHr) {
         updatePayload.assignedHr = assignedHr;
     }
@@ -333,8 +442,236 @@ const schedulecall = async (id, scheduletime, assignedHr, remark) => {
     }
 };
 
-const findworkerwithStutusCallSchedule = async () => {
-    return await workerleadRepo.findScheduledLeads();
+const getleadbyAdminRole = async (data) => {
+    const { role, id, page = 1, limit = 10, filterstatus, search, callStatus, dateRange } = data;
+    let { dateFrom, dateTo, today, month, week } = dateRange || {};
+
+    if (!role) {
+        throw new Error("Role is required");
+    }
+    const normalizedRole = typeof role === "string" ? role.toLowerCase() : "";
+    if (!typeOfAdmin.includes(normalizedRole)) {
+        throw new Error("Invalid role");
+    }
+    if (dateFrom && dateTo) {
+        dateFrom = new Date(dateFrom);
+        dateTo = new Date(dateTo);
+        if (dateFrom > dateTo) {
+            throw new Error("Date From should be less than Date To");
+        }
+    }
+    if (today) {
+        dateFrom = new Date();
+        dateTo = new Date();
+    }
+    if (month) {
+        dateFrom = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+        dateTo = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0);
+    }
+    if (week) {
+        dateFrom = new Date(new Date().setDate(new Date().getDate() - 7));
+        dateTo = new Date();
+    }
+
+
+    const findallowStatus = SHOW_ROLE_PERMISSIONS[normalizedRole];
+
+    if (filterstatus && findallowStatus && !findallowStatus.includes(filterstatus) && normalizedRole !== "admin") {
+        throw new Error(`You are not allowed to access this API because you are ${normalizedRole}`);
+    }
+    const adminObjectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : null;
+    if (!adminObjectId) {
+        throw new Error(`Invalid admin ID: ${id}`);
+    }
+    const findallowLeads = await workerleadRepo.findLeadsByStatus(
+        findallowStatus,
+        workerLeadControlByRole[normalizedRole],
+        adminObjectId,
+        normalizedRole,
+        page,
+        limit,
+        filterstatus,
+        search,
+        callStatus,
+        dateFrom,
+        dateTo,
+    );
+
+    const allStatuses = ["APPLIED", "call_attempt", "SCHEDULED", "READY_TO_WORK", "verified", "jrLabel", "stafflabel", "NOT_RELEVANT"];
+
+    const allowedShowStatuses = normalizedRole === "admin"
+        ? allStatuses
+        : (SHOW_ROLE_PERMISSIONS[normalizedRole] || []);
+
+    const allowedUpdateStatuses = normalizedRole === "admin"
+        ? allStatuses
+        : (UPDATE_ROLE_PERMISSIONS[normalizedRole] || []);
+
+    return {
+        ...findallowLeads,
+        allowedShowStatuses,
+        allowedUpdateStatuses
+    };
+
+};
+
+const updateleadStatusbyAdminRole = async (data) => {
+    const { role, id, statustoupdate, leadId, remarks } = data;
+    console.log("role", role, "id", id, "statustoupdate", statustoupdate, "leadId", leadId, "remarks", remarks);
+    if (!role) {
+        throw new Error("Role is required");
+    }
+    if (!id) {
+        throw new Error("Admin/Staff ID is required");
+    }
+    if (!leadId || !Types.ObjectId.isValid(leadId)) {
+        throw new Error("Lead ID is required or Invalid");
+    }
+    if (!statustoupdate) {
+        throw new Error("Status to update is required");
+    }
+    const adminObjectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : null;
+    if (!adminObjectId) {
+        throw new Error(`Invalid admin ID: ${id}`);
+    }
+    const normalizedRole = typeof role === "string" ? role.toLowerCase().trim() : "";
+    if (!typeOfAdmin.includes(normalizedRole)) {
+        throw new Error("Invalid role");
+    }
+
+    const findallowStatus = UPDATE_ROLE_PERMISSIONS[normalizedRole];
+    console.log("findallowStatus", findallowStatus);
+    if (findallowStatus === undefined && normalizedRole !== "admin") {
+        throw new Error(`You are not allowed to access this API because you are ${normalizedRole}`);
+    }
+    if (statustoupdate && findallowStatus && !findallowStatus.includes(statustoupdate) && normalizedRole !== "admin") {
+        throw new Error(`You are not allowed to access this API because you are ${normalizedRole}`);
+    }
+
+    let isleadExist = await workerleadRepo.getLeadById(leadId);
+    if (!isleadExist) {
+        throw new Error("Lead not found");
+    }
+
+    // Ownership check: Non-admins can only update leads assigned to them
+    if (normalizedRole !== "admin") {
+        const controlRole = workerLeadControlByRole[normalizedRole];
+        if (controlRole && isleadExist[controlRole]?._id?.toString() !== adminObjectId.toString()) {
+            console.log("controlRole", controlRole, "isleadExist", isleadExist[controlRole]?._id?.toString(), "adminObjectId", adminObjectId.toString());
+            throw new Error("You are not authorized to update this lead as it is not assigned to you");
+        }
+    }
+
+    const updatePayload = {
+        status: statustoupdate,
+    };
+
+    if (data.callStatus !== undefined) {
+        updatePayload.callStatus = data.callStatus;
+    }
+
+    if (data.applink !== undefined) {
+        updatePayload.applink = data.applink;
+    }
+
+    const scheduleTime = data.scheduledCallDateAndTime || data.scheduleTime || data.scheduletime;
+    if (scheduleTime) {
+        updatePayload.scheduledCallDateAndTime = validateScheduleTime(scheduleTime);
+        updatePayload.scheduledBy = adminObjectId;
+    } else if (statustoupdate === "SCHEDULED") {
+        updatePayload.scheduledBy = adminObjectId;
+    }
+
+    if (statustoupdate === "jrLabel") {
+        const supervisingStaffId = isleadExist.assignedStaff || (normalizedRole === "staff" ? adminObjectId : null);
+        if (!supervisingStaffId) {
+            throw new Error("This lead must have an assigned staff member before assigning to junior staff");
+        }
+
+        const jrstaffId = await findNextAvailableJrStaff(supervisingStaffId);
+        console.log(jrstaffId, "jjjjjjjjjjjj");
+        if (!jrstaffId || jrstaffId === "NO STAFF AVAILABLE" || !Types.ObjectId.isValid(jrstaffId)) {
+            throw new Error("No staff available");
+        }
+        updatePayload.assignedJrStaff = new Types.ObjectId(jrstaffId);
+        updatePayload.assignedJrStaffAt = new Date();
+
+        await leadcounterRepo.incrementCounter("jrstaff");
+    }
+
+    if (statustoupdate === "stafflabel") {
+        const staffId = isleadExist?.assignedStaff;
+        if (!staffId) {
+            throw new Error("This lead does not have any assigned staff");
+        }
+        updatePayload.assignedStaff = staffId;
+        updatePayload.assignedStaffAt = new Date();
+    }
+
+    if (statustoupdate === "READY_TO_WORK") {
+        if (!isleadExist.assignedStaff) {
+            throw new Error("This lead does not have any assigned staff to determine the HR");
+        }
+        const hrId = await adminRepo.findHridbyStaffId(isleadExist.assignedStaff);
+        if (!hrId || !hrId._id) {
+            throw new Error("No HR found for this staff");
+        }
+        updatePayload.assignedHr = hrId._id;
+        updatePayload.assignedHrAt = new Date();
+    }
+
+    if (remarks && typeof remarks === "string" && remarks.trim()) {
+        updatePayload.remark = remarks.trim();
+    }
+
+    const statusHistory = Array.isArray(isleadExist.statusHistory) ? isleadExist.statusHistory : [];
+    updatePayload.statusHistory = [
+        ...statusHistory,
+        {
+            fromStatus: isleadExist.status || "UNKNOWN",
+            toStatus: statustoupdate,
+            changedBy: adminObjectId,
+            changedRole: normalizedRole,
+            timestamp: new Date()
+        }
+    ];
+
+    const updateLead = await workerleadRepo.updateLead(leadId, updatePayload);
+
+    // If status is READY_TO_WORK, send app link to worker's WhatsApp
+    if (statustoupdate === "READY_TO_WORK") {
+        const targetPhone = updateLead?.phone || isleadExist.phone;
+        const targetName = updateLead?.name || isleadExist.name || "Partner";
+        const appLink = data.applink || updateLead?.applink || isleadExist.applink || "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner";
+
+        if (targetPhone) {
+            console.log(`[WhatsApp] Triggering Ready-To-Work app link for ${targetName} (${targetPhone}) with link: ${appLink}`);
+            sendWorkerAppLinkWhatsapp(targetPhone, targetName, appLink).catch((err) => {
+                console.error("[WhatsApp] Error sending Ready-to-Work app link:", err.message);
+            });
+        }
+    }
+
+    // If status is SCHEDULED and callStatus is CONNECT, trigger schedule call notification
+    const effectiveScheduleTime = updatePayload.scheduledCallDateAndTime || isleadExist.scheduledCallDateAndTime;
+    const effectiveCallStatus = updatePayload.callStatus || isleadExist.callStatus;
+    if (
+        (statustoupdate === "SCHEDULED") &&
+        effectiveCallStatus === "CONNECT" &&
+        effectiveScheduleTime
+    ) {
+
+
+        triggerScheduleCallNotification(updateLead || isleadExist, effectiveScheduleTime).catch((err) => {
+            console.error("[WhatsApp] Error sending Call Scheduled notification on status update:", err.message);
+        });
+
+        if (new Date(effectiveScheduleTime) <= new Date()) {
+            emitScheduledLeadDueAlert(updateLead || isleadExist);
+        }
+    }
+
+    return updateLead;
 };
 
 module.exports = {
@@ -347,5 +684,7 @@ module.exports = {
     updateWorkerStatus,
     deleteLead,
     findScheduledLeads,
-    schedulecall
+    schedulecall,
+    getleadbyAdminRole,
+    updateleadStatusbyAdminRole
 };

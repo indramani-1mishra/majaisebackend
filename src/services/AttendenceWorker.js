@@ -809,6 +809,16 @@ const getAllWorkersAttendanceService = async (page = 1, limit = 10) => {
     }
 };
 
+const getWorkerAssignedJobsService = async (workerId) => {
+    try {
+        if (!workerId) throw new Error("Worker ID is required");
+        const jobs = await attendenceWorkerRepository.getWorkerAssignedJobs(workerId);
+        return jobs;
+    } catch (error) {
+        throw new Error(error.message);
+    }
+};
+
 module.exports = {
     requestAttendanceOtpService,
     verifyAttendanceOtpService,
@@ -818,5 +828,6 @@ module.exports = {
     getAttendanceByDateService,
     updateAttendanceService,
     deleteAttendanceService,
-    getAllWorkersAttendanceService
+    getAllWorkersAttendanceService,
+    getWorkerAssignedJobsService
 };

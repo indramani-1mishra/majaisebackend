@@ -314,13 +314,13 @@ const workerSchema = new mongoose.Schema({
         type: String,
         default: ""
     },
-}, { 
+}, {
     timestamps: true,
     toJSON: { virtuals: true },
     toObject: { virtuals: true }
 });
 
-workerSchema.virtual('age').get(function() {
+workerSchema.virtual('age').get(function () {
     if (!this.dob) return undefined;
     const diff = Date.now() - this.dob.getTime();
     const ageDate = new Date(diff);

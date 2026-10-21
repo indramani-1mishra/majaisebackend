@@ -1,0 +1,784 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "SafeHand Location Tracking & Navigation API",
+    "description": "API documentation for the SafeHand Location Management system. Covers real-time location requesting via FCM silent push, device location reporting, latest location retrieval, route directions calculation, historical location tracking, and nearby places search.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Local Development Server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Location",
+      "description": "Real-time location tracking, reporting, directions, history, and nearby places APIs."
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT Bearer Token for Admin, Worker, or Client authentication."
+      }
+    },
+    "schemas": {
+      "TargetType": {
+        "type": "string",
+        "enum": ["Worker", "Client"],
+        "description": "Target entity type"
+      },
+      "RequestLocationBody": {
+        "type": "object",
+        "required": ["targetId", "targetType"],
+        "properties": {
+          "targetId": {
+            "type": "string",
+            "example": "65b9dbf8a7c23a0000000001",
+            "description": "MongoDB ID of the Worker or Client"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/TargetType",
+            "example": "Worker"
+          }
+        }
+      },
+      "ReportLocationBody": {
+        "type": "object",
+        "required": ["targetId", "targetType", "latitude", "longitude"],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "example": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+            "description": "Optional unique request ID. Auto-generated if omitted."
+          },
+          "targetId": {
+            "type": "string",
+            "example": "65b9dbf8a7c23a0000000001",
+            "description": "MongoDB ID of the Worker or Client"
+          },
+          "targetType": {
+            "$ref": "#/components/schemas/TargetType",
+            "example": "Worker"
+          },
+          "latitude": {
+            "type": "number",
+            "format": "double",
+            "example": 28.6139,
+            "description": "Current latitude coordinate"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double",
+            "example": 77.2090,
+            "description": "Current longitude coordinate"
+          }
+        }
+      },
+      "WorkerDirectionBody": {
+        "type": "object",
+        "required": ["locationdata"],
+        "properties": {
+          "locationdata": {
+            "type": "object",
+            "required": ["workerlat", "workerlng", "currentlat", "currentlng"],
+            "properties": {
+              "workerlat": {
+                "type": "number",
+                "example": 28.6139,
+                "description": "Worker destination latitude"
+              },
+              "workerlng": {
+                "type": "number",
+                "example": 77.2090,
+                "description": "Worker destination longitude"
+              },
+              "currentlat": {
+                "type": "number",
+                "example": 28.5355,
+                "description": "Current origin latitude"
+              },
+              "currentlng": {
+                "type": "number",
+                "example": 77.3910,
+                "description": "Current origin longitude"
+              }
+            }
+          }
+        }
+      },
+      "LatestLocationData": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "example": 28.6139
+          },
+          "longitude": {
+            "type": "number",
+            "example": 77.2090
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-09-26T05:43:21.000Z"
+          },
+          "address": {
+            "type": "string",
+            "example": "Connaught Place, New Delhi, Delhi, India"
+          }
+        }
+      },
+      "LocationHistoryItem": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "example": 28.6139
+          },
+          "longitude": {
+            "type": "number",
+            "example": 77.2090
+          },
+          "address": {
+            "type": "string",
+            "example": "Connaught Place, New Delhi, Delhi, India"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-09-26T05:43:21.000Z"
+          }
+        }
+      },
+      "NearbyPlaceItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "ChIJN1t_tDeuEmsRUsoyG83frY4"
+          },
+          "name": {
+            "type": "string",
+            "example": "City Hospital"
+          },
+          "lat": {
+            "type": "number",
+            "example": 28.6145
+          },
+          "lng": {
+            "type": "number",
+            "example": 77.2085
+          },
+          "category": {
+            "type": "string",
+            "enum": ["hospital", "pharmacy", "gas_station", "atm", "restaurant", "subway_station", "other"],
+            "example": "hospital"
+          },
+          "vicinity": {
+            "type": "string",
+            "example": "Sector 18, Main Road"
+          },
+          "rating": {
+            "type": "number",
+            "example": 4.5
+          },
+          "business_status": {
+            "type": "string",
+            "example": "OPERATIONAL"
+          },
+          "icon": {
+            "type": "string",
+            "example": "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/hospital-71.png"
+          }
+        }
+      },
+      "ApiResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Operation completed successfully"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/location/request": {
+      "post": {
+        "summary": "Request Real-Time Location (Push FCM)",
+        "description": "Admin or authorized staff dispatches a silent background FCM notification (`GET_LOCATION`) to the worker or client device to prompt them to report their current coordinates.",
+        "tags": ["Location"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestLocationBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Location request dispatched successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Location request dispatched successfully"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "requestId": {
+                          "type": "string",
+                          "example": "6b2f4f2c-5674-4b52-974a-2503632abde7"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - Missing fields, invalid targetType, or device FCM token offline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                },
+                "examples": {
+                  "missingFields": {
+                    "value": {
+                      "success": false,
+                      "message": "targetId and targetType are required"
+                    }
+                  },
+                  "invalidType": {
+                    "value": {
+                      "success": false,
+                      "message": "Invalid targetType. Must be 'Worker' or 'Client'"
+                    }
+                  },
+                  "deviceOffline": {
+                    "value": {
+                      "success": false,
+                      "message": "FCM Token not registered for this device. Device is offline."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Target Worker or Client not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                },
+                "example": {
+                  "success": false,
+                  "message": "Worker not found"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or invalid token"
+          },
+          "403": {
+            "description": "Forbidden - Insufficient permissions"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/location/latest": {
+      "get": {
+        "summary": "Get Latest Saved Location",
+        "description": "Retrieves the most recent recorded GPS location and reverse-geocoded address for a specified Worker or Client. Access permissions apply (Admin can view all, Worker views self, Client views self or assigned worker).",
+        "tags": ["Location"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "targetId",
+            "in": "query",
+            "required": true,
+            "description": "MongoDB ID of the target worker or client",
+            "schema": {
+              "type": "string",
+              "example": "65b9dbf8a7c23a0000000001"
+            }
+          },
+          {
+            "name": "targetType",
+            "in": "query",
+            "required": true,
+            "description": "Target type ('Worker' or 'Client')",
+            "schema": {
+              "$ref": "#/components/schemas/TargetType",
+              "example": "Worker"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest location retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/LatestLocationData"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - Missing or invalid query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Authentication required"
+          },
+          "403": {
+            "description": "Forbidden - Target not assigned or unauthorized access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                },
+                "example": {
+                  "success": false,
+                  "message": "Access Denied: This worker is not currently assigned to you"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/location/report": {
+      "post": {
+        "summary": "Report Device Location Coordinates",
+        "description": "Endpoint invoked by mobile app or background GPS service to report coordinates. Saves location if target moved >= 100m or no previous log exists, performs reverse-geocoding, and broadcasts real-time updates to admins via WebSocket (`location_received`).",
+        "tags": ["Location"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportLocationBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Location reported / processed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                },
+                "examples": {
+                  "reported": {
+                    "value": {
+                      "success": true,
+                      "message": "Location reported successfully"
+                    }
+                  },
+                  "unchanged": {
+                    "value": {
+                      "success": true,
+                      "message": "Location is same as previous",
+                      "data": {
+                        "latitude": 28.6139,
+                        "longitude": 77.2090
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - Missing required coordinate/target fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                },
+                "example": {
+                  "success": false,
+                  "message": "Missing required fields in request body"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/location/getworkerdirection": {
+      "post": {
+        "summary": "Get Direction & Route to Worker",
+        "description": "Computes driving route directions, duration, distance, and encoded polyline between the current location and worker destination coordinates using Google Routes API.",
+        "tags": ["Location"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerDirectionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Directions route computed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "description": "Google Routes API computeRoutes response object containing routes, duration, distanceMeters, legs, and polyline."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - Missing required latitude/longitude fields",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                },
+                "example": {
+                  "success": false,
+                  "message": "missing required fields"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or invalid token"
+          },
+          "403": {
+            "description": "Forbidden - Insufficient permissions"
+          },
+          "500": {
+            "description": "Internal Server Error / Google Maps API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/location/getworkerlocationhistory": {
+      "get": {
+        "summary": "Get Location Tracking History",
+        "description": "Retrieves the chronological GPS location log history for a worker or client with optional date and time window filters.",
+        "tags": ["Location"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "targetId",
+            "in": "query",
+            "required": true,
+            "description": "MongoDB ID of the target worker or client",
+            "schema": {
+              "type": "string",
+              "example": "65b9dbf8a7c23a0000000001"
+            }
+          },
+          {
+            "name": "targetType",
+            "in": "query",
+            "required": true,
+            "description": "Target type ('Worker' or 'Client')",
+            "schema": {
+              "$ref": "#/components/schemas/TargetType",
+              "example": "Worker"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "description": "Filter by date in YYYY-MM-DD format (IST timezone)",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-09-26"
+            }
+          },
+          {
+            "name": "startTime",
+            "in": "query",
+            "required": false,
+            "description": "Start time filter in HH:mm format (requires `date` and `endTime`)",
+            "schema": {
+              "type": "string",
+              "example": "09:00"
+            }
+          },
+          {
+            "name": "endTime",
+            "in": "query",
+            "required": false,
+            "description": "End time filter in HH:mm format (requires `date` and `startTime`)",
+            "schema": {
+              "type": "string",
+              "example": "18:00"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Location history logs retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "locations": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/LocationHistoryItem"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - Invalid date or time format, or missing target params",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Authentication required"
+          },
+          "403": {
+            "description": "Forbidden - Access denied"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/location/nearby-places": {
+      "get": {
+        "summary": "Search Nearby Places & Utilities",
+        "description": "Searches for nearby points of interest (hospitals, pharmacies, gas stations, ATMs, restaurants, transit stations) around given coordinates using Google Places Nearby Search API.",
+        "tags": ["Location"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "latitude",
+            "in": "query",
+            "required": true,
+            "description": "Center latitude coordinate",
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "example": 28.6139
+            }
+          },
+          {
+            "name": "longitude",
+            "in": "query",
+            "required": true,
+            "description": "Center longitude coordinate",
+            "schema": {
+              "type": "number",
+              "format": "double",
+              "example": 77.2090
+            }
+          },
+          {
+            "name": "radius",
+            "in": "query",
+            "required": false,
+            "description": "Search radius in meters (default: 500m)",
+            "schema": {
+              "type": "integer",
+              "default": 500,
+              "example": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of nearby places categorized by facility type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/NearbyPlaceItem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - Missing coordinates or Google Places API error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or invalid token"
+          },
+          "403": {
+            "description": "Forbidden - Insufficient permissions"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

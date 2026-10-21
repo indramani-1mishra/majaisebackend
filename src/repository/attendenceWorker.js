@@ -1,6 +1,6 @@
 const Attendance = require("../modals/attendanceModel");
-
-
+const JobCard = require("../modals/jobcartModel");
+const mongoose = require("mongoose");
 
 const createAttendance = async (data) => {
     try {
@@ -13,7 +13,16 @@ const createAttendance = async (data) => {
 
 const getAttendanceByWorkerId = async (workerId) => {
     try {
-        return await Attendance.find({ workerId }).populate('adminId', 'name');
+        return await Attendance.find({ workerId })
+            .populate('adminId', 'name')
+            .populate({
+                path: 'jobCardId',
+                populate: [
+                    { path: 'workers.assigned' },
+                    { path: 'workers.replaced' },
+                    { path: 'serviceDetails.service' }
+                ]
+            });
     } catch (error) {
         throw error;
     }
@@ -125,6 +134,34 @@ const getAttendanceById = async (id) => {
     }
 }
 
+const getWorkerAssignedJobs = async (workerId) => {
+    try {
+        const safeWorkerId = typeof workerId === 'string' ? workerId.trim() : workerId;
+        const objectId = mongoose.Types.ObjectId.isValid(safeWorkerId) ? new mongoose.Types.ObjectId(safeWorkerId) : null;
+        if (!objectId) return [];
+
+        // 1. Get all jobCardIds from attendance records for this worker
+        const attendanceRecords = await Attendance.find({ workerId: objectId }).select('jobCardId');
+        const jobCardIdsFromAttendance = attendanceRecords.map(a => a.jobCardId).filter(Boolean);
+
+        // 2. Find all job cards where worker is assigned, replaced, or has attendance
+        const jobs = await JobCard.find({
+            $or: [
+                { "workers.assigned": objectId },
+                { "workers.replaced": objectId },
+                { _id: { $in: jobCardIdsFromAttendance } }
+            ]
+        })
+        .populate("workers.assigned")
+        .populate("workers.replaced")
+        .populate("serviceDetails.service");
+
+        return jobs;
+    } catch (error) {
+        throw error;
+    }
+};
+
 module.exports = {
     createAttendance,
     getAttendanceByWorkerId,
@@ -140,5 +177,6 @@ module.exports = {
     getAllWorkersAttendance,
     updateAttendanceStatus,
     getAttendanceByJobCardIdAndWorkerIdAndDate,
-    getAttendanceById
+    getAttendanceById,
+    getWorkerAssignedJobs
 }

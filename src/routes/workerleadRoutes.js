@@ -19,7 +19,9 @@ router.post("/create", workerleadController.createLead);
 router.post("/apply", workerleadController.createLead);
 
 // Admin Protected Routes
-router.get("/scheduled", authMiddleware, isPermission("workerLead", "view"), workerleadController.getScheduledLeads);
+router.put("/update-status", authMiddleware, isPermission("workerLead", "update"), workerleadController.updateleadStatusbyAdminRole);
+router.get("/workerleadsbythierRole", authMiddleware, workerleadController.getWorkerLeadsbyRole);
+router.get("/scheduled", authMiddleware, workerleadController.getScheduledLeads);
 router.get("/getall", authMiddleware, isPermission("workerLead", "view"), workerleadController.getAllLeads);
 router.get("/", authMiddleware, isPermission("workerLead", "view"), workerleadController.getAllLeads);
 

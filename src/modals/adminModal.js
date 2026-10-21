@@ -29,7 +29,8 @@ const adminSchema = new mongoose.Schema({
         enum: [
             "admin",
             "hr",
-            "staff"
+            "staff",
+            "jrstaff"
         ],
         default: "staff"
     },
@@ -38,6 +39,20 @@ const adminSchema = new mongoose.Schema({
         ref: "Permissions",
         default: null
     },
+    underStaff: [
+        {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Admin",
+            default: null
+        }
+    ],
+    underJrStaff: [
+        {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Admin",
+            default: null
+        }
+    ],
     // Account Status
     isActive: {
         type: Boolean,
@@ -122,4 +137,9 @@ const adminSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 
-module.exports = mongoose.model("Admin", adminSchema);
+const Admin = mongoose.models.Admin || mongoose.model("Admin", adminSchema);
+if (!mongoose.models.admin) {
+    mongoose.model("admin", adminSchema);
+}
+
+module.exports = Admin;

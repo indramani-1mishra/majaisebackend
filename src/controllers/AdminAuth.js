@@ -85,7 +85,7 @@ const AdminLogin = async (req, res) => {
 
 const AdminRefreshToken = async (req, res) => {
     try {
-        const refreshToken = req.cookies.refreshToken;
+        const refreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
 
         //  Add logging to diagnose auto-logout
         console.log("[TOKEN REFRESH] Request received", {
@@ -96,7 +96,7 @@ const AdminRefreshToken = async (req, res) => {
         });
 
         if (!refreshToken) {
-            console.warn("[TOKEN REFRESH] No refreshToken in cookies", {
+            console.warn("[TOKEN REFRESH] No refreshToken in cookies or body", {
                 allCookies: req.cookies,
                 timestamp: new Date().toISOString()
             });
@@ -129,7 +129,9 @@ const AdminRefreshToken = async (req, res) => {
 
         res.status(200).json({
             success: true,
-            message: "Access token refreshed successfully"
+            message: "Access token refreshed successfully",
+            token: accessToken,
+            refreshToken: newRefreshToken
         });
 
     } catch (error) {

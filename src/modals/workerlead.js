@@ -95,6 +95,8 @@ const workerLeadSchema = new mongoose.Schema(
                 "SCHEDULED",
                 "READY_TO_WORK",
                 "verified",
+                "jrLabel",
+                "stafflabel",
                 "NOT_RELEVANT",
             ],
             default: "APPLIED",
@@ -115,12 +117,34 @@ const workerLeadSchema = new mongoose.Schema(
         scheduledCallDateAndTime: {
             type: Date,
         },
+        scheduledBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Admin",
+            default: null,
+            index: true,
+        },
         // HR who is handling this lead
+        assignedStaff: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Admin",
+            default: null,
+            index: true
+        },
         assignedHr: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Admin",
             default: null,
+            index: true
         },
+        assignedJrStaff: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Admin",
+            default: null,
+            index: true
+        },
+        assignedStaffAt: { type: Date, default: null },
+        assignedHrAt: { type: Date, default: null },
+        assignedJrStaffAt: { type: Date, default: null },
         // Latest remark from HR
         remark: {
             type: String,
@@ -132,6 +156,16 @@ const workerLeadSchema = new mongoose.Schema(
             default: "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner",
             trim: true,
         },
+
+        statusHistory: [
+            {
+                fromStatus: String,
+                toStatus: String,
+                changedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin" },
+                changedRole: String,
+                timestamp: { type: Date, default: Date.now }
+            }
+        ]
 
     },
     {

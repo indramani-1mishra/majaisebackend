@@ -13,21 +13,30 @@ const triggerpopupOpen = async () => {
             const leads = await workerleadRepo.findScheduledLeads();
             if (leads && leads.length > 0) {
                 for (let i = 0; i < leads.length; i++) {
-                    const hrId = leads[i]?.assignedHr?._id?.toString() || (typeof leads[i]?.assignedHr === "string" ? leads[i]?.assignedHr : null);
+                    const lead = leads[i];
+                    const targetAdminId = lead?.scheduledBy?._id?.toString()
+                        || (typeof lead?.scheduledBy === "string" ? lead?.scheduledBy : null);
+
+                    if (!targetAdminId) {
+                        continue;
+                    }
+
+                    const targetAdminName = lead?.scheduledBy?.name || "Admin";
+
                     const alertData = [{
                         message: "Scheduled lead call is due now!",
-                        leadId: leads[i]._id,
-                        hrId: hrId,
-                        hrName: leads[i]?.assignedHr?.name || "HR Team",
-                        status: leads[i]?.status,
-                        callStatus: leads[i]?.callStatus,
-                        workername: leads[i]?.name,
-                        phoneNumber: leads[i]?.phone,
-                        scheduleDateTime: leads[i]?.scheduledCallDateAndTime
+                        leadId: lead._id,
+                        hrId: targetAdminId,
+                        hrName: targetAdminName,
+                        status: lead?.status,
+                        callStatus: lead?.callStatus,
+                        workername: lead?.name,
+                        phoneNumber: lead?.phone,
+                        scheduleDateTime: lead?.scheduledCallDateAndTime
                     }];
 
-                    if (hrId) {
-                        io.to(hrId).emit('find_Sceduled_Leads', alertData);
+                    if (targetAdminId) {
+                        io.to(targetAdminId).emit('find_Sceduled_Leads', alertData);
                     }
                     // io.to("admin_room").emit('find_Sceduled_Leads', alertData);
                     // io.emit('find_Sceduled_Leads', alertData);

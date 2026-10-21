@@ -49,6 +49,8 @@ const ICICI_INITIATE_URL = cleanEnv(process.env.ICICI_INITIATE_URL, "https://pgp
 const ICICI_STATUS_URL = cleanEnv(process.env.ICICI_STATUS_URL, "https://pgpayuat.icicibank.com/tsp/pg/api/command");
 const ICICI_RETURN_URL = cleanEnv(process.env.ICICI_RETURN_URL, "https://safehandlifecare.com/api/payments/icici/callback");
 
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+
 
 module.exports = {
     PORT,
@@ -94,4 +96,5 @@ module.exports = {
     ICICI_RETURN_URL,
     FACEBOOK_VERIFY_TOKEN,
     FACEBOOK_ACCESS_TOKEN,
+    OPENAI_API_KEY
 }

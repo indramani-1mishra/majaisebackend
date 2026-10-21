@@ -200,6 +200,56 @@ const getPermissionConfigController = async (req, res) => {
     }
 };
 
+const addUnderStaffController = async (req, res) => {
+    try {
+        const { adminId, underStaffId } = req.body;
+        if (!adminId || !underStaffId) {
+            return res.status(400).json({
+                success: false,
+                error: "adminId and underStaffId are required"
+            });
+        }
+
+        const updatedAdmin = await adminService.addUnderStaffService(adminId, underStaffId);
+        return res.status(200).json({
+            success: true,
+            message: "Under staff added successfully",
+            data: updatedAdmin
+        });
+    } catch (error) {
+        console.error("Error adding under staff:", error);
+        return res.status(400).json({
+            success: false,
+            error: error.message || "Internal server error"
+        });
+    }
+};
+
+const removeUnderStaffController = async (req, res) => {
+    try {
+        const { adminId, underStaffId } = req.body;
+        if (!adminId || !underStaffId) {
+            return res.status(400).json({
+                success: false,
+                error: "adminId and underStaffId are required"
+            });
+        }
+
+        const updatedAdmin = await adminService.removeUnderStaffService(adminId, underStaffId);
+        return res.status(200).json({
+            success: true,
+            message: "Under staff removed successfully",
+            data: updatedAdmin
+        });
+    } catch (error) {
+        console.error("Error removing under staff:", error);
+        return res.status(400).json({
+            success: false,
+            error: error.message || "Internal server error"
+        });
+    }
+};
+
 module.exports = {
     createAdminController,
     updateAdminController,
@@ -212,4 +262,6 @@ module.exports = {
     deactivateAdminController,
     createDefaultAdmin,
     getPermissionConfigController,
+    addUnderStaffController,
+    removeUnderStaffController
 };
