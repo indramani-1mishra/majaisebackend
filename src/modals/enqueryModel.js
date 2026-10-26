@@ -20,6 +20,10 @@ const enquirySchema = new mongoose.Schema({
     phone: String,
     city: String,
     message: String,
+    motherName: {
+        type: String,
+        default: ""
+    },
 
     // Urgent ONLY fields
     patientName: {

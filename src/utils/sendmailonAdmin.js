@@ -87,6 +87,7 @@ const sendMailOnAdmin = async (enqueryData, to = EMAIL_USER_ID, subject = "New E
                   ${enqueryData.serviceName ? `<tr><td style="color: #64748b; font-weight: 600; width: 35%;">Service:</td><td style="font-weight: 700;">${enqueryData.serviceName}</td></tr>` : ""}
                   ${enqueryData.packageType ? `<tr><td style="color: #64748b; font-weight: 600;">Package:</td><td><strong style="text-transform: uppercase; background: #3b82f6; color: white; padding: 2px 8px; border-radius: 4px; font-size: 12px;">${enqueryData.packageType}</strong></td></tr>` : ""}
                   ${enqueryData.serviceDuration ? `<tr><td style="color: #64748b; font-weight: 600;">Duration:</td><td>${enqueryData.serviceDuration} Hours</td></tr>` : ""}
+                  ${enqueryData.motherName ? `<tr><td style="color: #64748b; font-weight: 600;">Mother Name:</td><td style="color: #0d9488; font-weight: 700;">${enqueryData.motherName}</td></tr>` : ""}
                   ${enqueryData.patientName ? `<tr><td style="color: #64748b; font-weight: 600;">Patient Name:</td><td style="font-weight: 700;">${enqueryData.patientName}</td></tr>` : ""}
                   ${enqueryData.age ? `<tr><td style="color: #64748b; font-weight: 600;">Patient Age:</td><td>${enqueryData.age} Years</td></tr>` : ""}
                   ${enqueryData.gender ? `<tr><td style="color: #64748b; font-weight: 600;">Gender:</td><td>${enqueryData.gender}</td></tr>` : ""}

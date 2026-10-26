@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const workerleadController = require("../controllers/workerleadController");
-const { authMiddleware, optionalAdminAuth, isPermission } = require("../middleware/authmiddleware");
+const { authMiddleware, optionalAdminAuth, isPermission, isAdmin } = require("../middleware/authmiddleware");
 // Facebook Lead Webhook
 router.get(
     "/webhooks/facebook",
@@ -21,6 +21,8 @@ router.post("/apply", workerleadController.createLead);
 // Admin Protected Routes
 router.put("/update-status", authMiddleware, isPermission("workerLead", "update"), workerleadController.updateleadStatusbyAdminRole);
 router.get("/workerleadsbythierRole", authMiddleware, workerleadController.getWorkerLeadsbyRole);
+router.get("/lead-count-by-role", authMiddleware, isAdmin, workerleadController.getleadCountByTheirRoleAndId);
+router.get("/lead-count-by-role/:id", authMiddleware, isAdmin, workerleadController.getleadCountByTheirRoleAndId);
 router.get("/scheduled", authMiddleware, workerleadController.getScheduledLeads);
 router.get("/getall", authMiddleware, isPermission("workerLead", "view"), workerleadController.getAllLeads);
 router.get("/", authMiddleware, isPermission("workerLead", "view"), workerleadController.getAllLeads);

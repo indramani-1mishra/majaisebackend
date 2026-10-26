@@ -1,3 +1,4 @@
+const { workerLeaControlDate, SHOW_LEAD_ROLE_PERMISSIONS } = require("../config/workerleadpermisson");
 const WorkerLead = require("../modals/workerlead");
 const mongoose = require("mongoose");
 require("../modals/adminModal");
@@ -222,6 +223,105 @@ const findLeadsByStatus = async (
     };
 };
 
+const getleadCountByTheirRoleAndId = async (data) => {
+    const { role, id, startDate, endDate, roleToControl, dateType } = data;
+
+    const userObjectId = mongoose.isValidObjectId(id) ? new mongoose.Types.ObjectId(id) : id;
+    const allowedStatuses = SHOW_LEAD_ROLE_PERMISSIONS?.[role] || [];
+
+    let matchStage = {};
+    let totalpendingStage = {
+        status: "APPLIED"
+    };
+
+    if (roleToControl) {
+        matchStage[roleToControl] = userObjectId;
+        totalpendingStage[roleToControl] = userObjectId;
+    }
+
+    let hishtoryStage = {
+        "statusHistory.toStatus": { $in: allowedStatuses },
+        "statusHistory.changedBy": userObjectId
+    };
+
+    let matchAttempStage = {
+        "statusHistory.changedBy": userObjectId
+    };
+
+    const dateFilter = (startDate && endDate) ? {
+        $gte: startDate instanceof Date ? startDate : new Date(startDate),
+        $lte: endDate instanceof Date ? endDate : new Date(endDate)
+    } : null;
+
+    if (dateFilter) {
+        if (dateType) {
+            matchStage[dateType] = dateFilter;
+            totalpendingStage[dateType] = dateFilter;
+        }
+        hishtoryStage["statusHistory.timestamp"] = dateFilter;
+        matchAttempStage["statusHistory.timestamp"] = dateFilter;
+    }
+
+    const result = await WorkerLead.aggregate([
+        {
+            $facet: {
+                totalLeads: [{
+                    $match: matchStage
+                },
+                {
+                    $count: "total"
+                }
+                ],
+                leadbyStatus: [
+                    { $unwind: "$statusHistory" },
+                    { $match: hishtoryStage },
+                    {
+                        $group: {
+                            _id: {
+                                leadId: "$_id",
+                                status: "$statusHistory.toStatus"
+                            }
+                        }
+                    },
+                    {
+                        $group: {
+                            _id: "$_id.status",
+                            totalLead: { $sum: 1 }
+                        }
+                    },
+
+                    { $sort: { _id: 1 } }
+                ],
+
+                totalAttemtlead: [
+                    { $unwind: "$statusHistory" },
+                    { $match: matchAttempStage },
+
+                    {
+                        $group: {
+                            _id: "$_id"
+                        }
+                    },
+
+                    { $count: "totalLeadHandled" }
+                ],
+                totalpending: [
+                    {
+                        $match: totalpendingStage
+                    },
+                    { $count: "totalPending" }
+                ]
+            }
+        }
+    ]);
+    const newResult = {
+        totalLeads: result[0]?.totalLeads?.[0]?.total || 0,
+        leadbyStatus: result[0]?.leadbyStatus || [],
+        totalAttemtlead: result[0]?.totalAttemtlead?.[0]?.totalLeadHandled || 0,
+        totalpending: result[0]?.totalpending?.[0]?.totalPending || 0,
+    };
+    return newResult;
+};
 
 module.exports = {
     createLead,
@@ -233,5 +333,6 @@ module.exports = {
     updateLeadByPhone,
     findScheduledLeads,
     getLeadByFacebookLeadId,
-    findLeadsByStatus
+    findLeadsByStatus,
+    getleadCountByTheirRoleAndId
 };

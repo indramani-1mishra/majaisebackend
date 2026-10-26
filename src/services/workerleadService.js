@@ -87,11 +87,12 @@ const createLead = async (leadData) => {
     } else {
         console.log("lead come to check the else part ");
         const assignedStaff = await findnextAvailableStaff();
+        const assignedStaffAt = new Date();
         console.log("assigne hr" + assignedStaff);
         if (assignedStaff === "NO STAFF AVAILABLE") {
             return await workerleadRepo.createLead(leadData);
         } else {
-            const updateLeadData = { ...leadData, assignedStaff };
+            const updateLeadData = { ...leadData, assignedStaff, assignedStaffAt };
             const res = await workerleadRepo.createLead(updateLeadData);
             await leadcounterRepo.incrementCounter('staff');
             return res;
@@ -674,6 +675,125 @@ const updateleadStatusbyAdminRole = async (data) => {
     return updateLead;
 };
 
+
+const getleadCountByTheirRoleAndId = async (data = {}) => {
+    const {
+        id,
+        startDate,
+        endDate,
+        today,
+        month,
+        week,
+        year
+    } = data;
+
+    if (!id) {
+        throw new Error("ID is required");
+    }
+
+    if (!Types.ObjectId.isValid(id)) {
+        throw new Error("Invalid ID");
+    }
+
+    const adminObjectId = new Types.ObjectId(id);
+
+    const adminObj = await adminRepo.getAdminById(id);
+    if (!adminObj) {
+        throw new Error("Admin not found");
+    }
+
+    if (!adminObj.role) {
+        throw new Error("Admin role not found");
+    }
+
+    const normalizedRole = String(adminObj.role).trim().toLowerCase();
+
+    const roleToControl = workerLeadControlByRole[normalizedRole];
+    if (roleToControl === undefined) {
+        throw new Error(`Invalid role ${normalizedRole}`);
+    }
+
+    const dateType = workerLeaControlDate[normalizedRole];
+    if (dateType === undefined) {
+        throw new Error(`Invalid role ${normalizedRole}`);
+    }
+
+    const now = new Date();
+    let computedStartDate = null;
+    let computedEndDate = null;
+
+    // 1. Presets
+    if (today) {
+        computedStartDate = new Date(now);
+        computedStartDate.setHours(0, 0, 0, 0);
+
+        computedEndDate = new Date(now);
+        computedEndDate.setHours(23, 59, 59, 999);
+    } else if (week) {
+        computedStartDate = new Date(now);
+        computedStartDate.setDate(computedStartDate.getDate() - 7);
+        computedStartDate.setHours(0, 0, 0, 0);
+
+        computedEndDate = new Date(now);
+        computedEndDate.setHours(23, 59, 59, 999);
+    } else if (month) {
+        computedStartDate = new Date(now);
+        computedStartDate.setDate(computedStartDate.getDate() - 30);
+        computedStartDate.setHours(0, 0, 0, 0);
+
+        computedEndDate = new Date(now);
+        computedEndDate.setHours(23, 59, 59, 999);
+    } else if (year) {
+        computedStartDate = new Date(now);
+        computedStartDate.setFullYear(computedStartDate.getFullYear() - 1);
+        computedStartDate.setHours(0, 0, 0, 0);
+
+        computedEndDate = new Date(now);
+        computedEndDate.setHours(23, 59, 59, 999);
+    }
+
+    // 2. Explicit date ranges override presets
+    if (startDate && endDate) {
+        computedStartDate = new Date(startDate);
+        computedEndDate = new Date(endDate);
+        if (typeof endDate === "string" && endDate.length <= 10) {
+            computedEndDate.setHours(23, 59, 59, 999);
+        }
+    } else if (startDate) {
+        computedStartDate = new Date(startDate);
+        computedEndDate = new Date(now);
+    } else if (endDate) {
+        computedStartDate = new Date(0);
+        computedEndDate = new Date(endDate);
+        if (typeof endDate === "string" && endDate.length <= 10) {
+            computedEndDate.setHours(23, 59, 59, 999);
+        }
+    }
+
+    // 3. Validation
+    if (computedStartDate && Number.isNaN(computedStartDate.getTime())) {
+        throw new Error("Invalid start date");
+    }
+
+    if (computedEndDate && Number.isNaN(computedEndDate.getTime())) {
+        throw new Error("Invalid end date");
+    }
+
+    if (computedStartDate && computedEndDate && computedStartDate > computedEndDate) {
+        throw new Error("Start date cannot be after end date");
+    }
+
+    return workerleadRepo.getleadCountByTheirRoleAndId({
+        ...data,
+        id: adminObjectId,
+        role: normalizedRole,
+        roleToControl,
+        dateType,
+        startDate: computedStartDate,
+        endDate: computedEndDate
+    });
+};
+
 module.exports = {
     sendOtp,
     verifyOtp,
@@ -686,5 +806,6 @@ module.exports = {
     findScheduledLeads,
     schedulecall,
     getleadbyAdminRole,
-    updateleadStatusbyAdminRole
+    updateleadStatusbyAdminRole,
+    getleadCountByTheirRoleAndId
 };

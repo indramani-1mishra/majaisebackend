@@ -62,10 +62,36 @@ const UPDATE_ROLE_PERMISSIONS = {
         "stafflabel",
     ]
 };
+
+
+const SHOW_LEAD_ROLE_PERMISSIONS = {
+    hr: [
+        "verified",
+        "NOT_RELEVANT",
+        "SCHEDULED",
+        "stafflabel",
+    ],
+
+    staff: [
+        "call_attempt",
+        "NOT_RELEVANT",
+        "SCHEDULED",
+        "jrLabel",
+        "READY_TO_WORK",
+    ],
+
+    jrstaff: [
+        "call_attempt",
+        "SCHEDULED",
+        "NOT_RELEVANT",
+        "stafflabel",
+    ]
+};
 module.exports = {
     SHOW_ROLE_PERMISSIONS,
     typeOfAdmin,
     workerLeadControlByRole,
     UPDATE_ROLE_PERMISSIONS,
-    workerLeaControlDate
+    workerLeaControlDate,
+    SHOW_LEAD_ROLE_PERMISSIONS
 };

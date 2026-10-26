@@ -2546,6 +2546,465 @@
           }
         }
       }
+    },
+    "/api/worker-leads/status/{id}": {
+      "patch": {
+        "summary": "Update worker lead status (Admin)",
+        "tags": [
+          "Worker Leads - Admin"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "description": "Updates the worker lead status. If status is set to 'READY_TO_WORK', an automated WhatsApp message with the partner app download link is sent to the candidate.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Worker Lead MongoDB ObjectId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "APPLIED",
+                      "IN_PROGRESS",
+                      "READY_TO_WORK",
+                      "NOT_RELEVANT"
+                    ],
+                    "example": "READY_TO_WORK"
+                  },
+                  "callStatus": {
+                    "type": "string",
+                    "enum": [
+                      "PENDING",
+                      "NOT_CONNECT",
+                      "NOT_ANSWER",
+                      "CONNECT",
+                      "SCHEDULED"
+                    ],
+                    "example": "CONNECT"
+                  },
+                  "remark": {
+                    "type": "string",
+                    "example": "Interview cleared, documents verified."
+                  },
+                  "assignedHr": {
+                    "type": "string",
+                    "description": "Admin ObjectId handling this update"
+                  },
+                  "applink": {
+                    "type": "string",
+                    "example": "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status updated successfully (WhatsApp triggered if READY_TO_WORK)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Worker lead status updated successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/WorkerLead"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid status or error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": false
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Invalid lead status: UNKNOWN. Must be one of: APPLIED, IN_PROGRESS, READY_TO_WORK, NOT_RELEVANT"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update worker lead status (Admin)",
+        "tags": [
+          "Worker Leads - Admin"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "description": "Alias for PATCH /api/worker-leads/status/{id}",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "APPLIED",
+                      "IN_PROGRESS",
+                      "READY_TO_WORK",
+                      "NOT_RELEVANT"
+                    ]
+                  },
+                  "callStatus": {
+                    "type": "string",
+                    "enum": [
+                      "PENDING",
+                      "NOT_CONNECT",
+                      "NOT_ANSWER",
+                      "CONNECT",
+                      "SCHEDULED"
+                    ]
+                  },
+                  "remark": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Worker lead status updated successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/WorkerLead"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worker-leads/call-status/{id}": {
+      "patch": {
+        "summary": "Update worker lead call status (Admin)",
+        "tags": [
+          "Worker Leads - Admin"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "description": "Updates the worker lead callStatus (PENDING, NOT_CONNECT, NOT_ANSWER, CONNECT, SCHEDULED).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Worker Lead MongoDB ObjectId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "callStatus": {
+                    "type": "string",
+                    "enum": [
+                      "PENDING",
+                      "NOT_CONNECT",
+                      "NOT_ANSWER",
+                      "CONNECT",
+                      "SCHEDULED"
+                    ],
+                    "example": "CONNECT"
+                  },
+                  "remark": {
+                    "type": "string",
+                    "example": "Candidate answered, interested in working."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Call status updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Worker lead status updated successfully"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/WorkerLead"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/worker-leads/lead-count-by-role": {
+      "get": {
+        "summary": "Get worker lead counts grouped by role and status history",
+        "tags": [
+          "Worker Leads - Admin"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "description": "Calculates lead metrics (totalLeads, leadbyStatus, totalAttemtlead, totalpending) for a given HR, Staff, or Jr Staff member based on their assigned leads and status change history. Accepts preset filters (today, week, month, year) or custom date ranges.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "description": "Admin/Staff MongoDB ObjectId. If omitted, falls back to the logged-in user from token.",
+            "schema": {
+              "type": "string",
+              "example": "65e6d1f9b3b8c12a45678999"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "description": "Preset filter shortcut: 'today', 'week', 'month', 'year'",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "week",
+                "month",
+                "year"
+              ],
+              "example": "today"
+            }
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": false,
+            "description": "Filter for today (full calendar day)",
+            "schema": {
+              "type": "boolean",
+              "example": false
+            }
+          },
+          {
+            "name": "week",
+            "in": "query",
+            "required": false,
+            "description": "Filter for the past 7 days",
+            "schema": {
+              "type": "boolean",
+              "example": false
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "description": "Filter for the past 30 days",
+            "schema": {
+              "type": "boolean",
+              "example": false
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "description": "Filter for the past 1 year",
+            "schema": {
+              "type": "boolean",
+              "example": false
+            }
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "description": "Custom start date (ISO date string YYYY-MM-DD or full ISO)",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-10-01"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "description": "Custom end date (ISO date string YYYY-MM-DD or full ISO)",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "2026-10-26"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lead counts retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Lead count fetched successfully"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "totalLeads": {
+                          "type": "number",
+                          "description": "Total leads assigned to this user within the date range",
+                          "example": 15
+                        },
+                        "leadbyStatus": {
+                          "type": "array",
+                          "description": "Count of leads grouped by terminal/target status updated by this user",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "_id": {
+                                "type": "string",
+                                "example": "SCHEDULED"
+                              },
+                              "totalLead": {
+                                "type": "number",
+                                "example": 5
+                              }
+                            }
+                          }
+                        },
+                        "totalAttemtlead": {
+                          "type": "number",
+                          "description": "Total distinct leads where call/status attempts were made by this user",
+                          "example": 12
+                        },
+                        "totalpending": {
+                          "type": "number",
+                          "description": "Total assigned leads still in APPLIED status",
+                          "example": 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request / Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "example": false
+                    },
+                    "error": {
+                      "type": "string",
+                      "example": "Invalid role admin"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Missing or invalid token"
+          }
+        }
+      }
     }
   }
 }

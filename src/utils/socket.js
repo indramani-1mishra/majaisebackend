@@ -107,7 +107,7 @@ module.exports = {
 
                 // Check if this worker is in an active call
                 if (activeCalls[workerId]) {
-                    console.log(`🔄 Worker ${name || workerId} reconnected. Resuming active call with admin.`);
+                    console.log(` Worker ${name || workerId} reconnected. Resuming active call with admin.`);
 
                     const call = activeCalls[workerId];
                     // Clear worker cleanup timeout since they returned

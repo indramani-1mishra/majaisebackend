@@ -266,6 +266,52 @@ const updateleadStatusbyAdminRole = async (req, res) => {
     }
 };
 
+const getleadCountByTheirRoleAndId = async (req, res) => {
+    try {
+        const targetId = req.query.id || req.params.id;
+        if (!targetId) {
+            return res.status(400).json({ success: false, error: "User ID is required" });
+        }
+
+        const {
+            startDate,
+            startdate,
+            endDate,
+            enddate,
+            filter
+        } = req.query;
+
+        const effectiveStartDate = startDate || startdate;
+        const effectiveEndDate = endDate || enddate;
+
+        const isToday = filter === "today";
+        const isWeek = filter === "week";
+        const isMonth = filter === "month";
+        const isYear = filter === "year";
+
+        const result = await workerleadService.getleadCountByTheirRoleAndId({
+            id: targetId,
+            startDate: effectiveStartDate,
+            endDate: effectiveEndDate,
+            today: isToday,
+            week: isWeek,
+            month: isMonth,
+            year: isYear
+        });
+
+        return res.status(200).json({
+            success: true,
+            data: result,
+            message: "Lead count fetched successfully"
+        });
+    } catch (error) {
+        return res.status(400).json({
+            success: false,
+            error: error.message
+        });
+    }
+};
+
 module.exports = {
     sendOtp,
     verifyOtp,
@@ -280,5 +326,6 @@ module.exports = {
     facebookWebhookVerification,
     facebookLeadWebhook,
     getWorkerLeadsbyRole,
-    updateleadStatusbyAdminRole
+    updateleadStatusbyAdminRole,
+    getleadCountByTheirRoleAndId
 };

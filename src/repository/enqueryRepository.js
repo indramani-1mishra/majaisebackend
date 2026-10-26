@@ -31,7 +31,8 @@ const getAllEnquiries = async (query = {}) => {
                 { "name": { $regex: search, $options: "i" } },
                 { "phone": { $regex: search, $options: "i" } },
                 { "email": { $regex: search, $options: "i" } },
-                { "patientName": { $regex: search, $options: "i" } }
+                { "patientName": { $regex: search, $options: "i" } },
+                { "motherName": { $regex: search, $options: "i" } }
             ]
         };
     }
@@ -74,7 +75,8 @@ const getEnquiries = async ({ type, status, page = 1, limit = 50, search }) => {
             { "name": { $regex: search, $options: "i" } },
             { "phone": { $regex: search, $options: "i" } },
             { "email": { $regex: search, $options: "i" } },
-            { "patientName": { $regex: search, $options: "i" } }
+            { "patientName": { $regex: search, $options: "i" } },
+            { "motherName": { $regex: search, $options: "i" } }
         ];
     }
 

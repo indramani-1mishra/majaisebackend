@@ -45,9 +45,29 @@ const normalizeDateOnly = (value) => {
 
 const createEnquiryService = async (data, user) => {
     // Validations
-    console.log(data);
-    if (data.phone && !/^\d{10}$/.test(data.phone)) {
-        throw new Error("Phone must be 10 digits");
+    // Phone sanitization (strip +91, spaces, dashes, leading 0s)
+    if (data.phone) {
+        let clean = String(data.phone).trim().replace(/[\s\-\(\)]/g, "");
+        if (clean.startsWith("+91")) clean = clean.slice(3);
+        else if (clean.startsWith("91") && clean.length === 12) clean = clean.slice(2);
+        clean = clean.replace(/^0+/, "");
+        data.phone = clean;
+    }
+
+    if (data.alternateNumber) {
+        let cleanAlt = String(data.alternateNumber).trim().replace(/[\s\-\(\)]/g, "");
+        if (cleanAlt.startsWith("+91")) cleanAlt = cleanAlt.slice(3);
+        else if (cleanAlt.startsWith("91") && cleanAlt.length === 12) cleanAlt = cleanAlt.slice(2);
+        cleanAlt = cleanAlt.replace(/^0+/, "");
+        data.alternateNumber = cleanAlt;
+    }
+
+    if (!data.phone) {
+        throw new Error("Phone number is required");
+    }
+
+    if (!/^\d{10}$/.test(data.phone)) {
+        throw new Error("Phone number must be a valid 10-digit number");
     }
 
     if (data.email && !/^\S+@\S+\.\S+$/.test(data.email)) {
@@ -56,21 +76,21 @@ const createEnquiryService = async (data, user) => {
 
     // Specific validation based on enquiry type
     if (data.enquiryType === "urgentEnquery") {
-        if (!data.patientName || !data.address || !data.startDate) {
-            throw new Error("Missing required fields for urgent enquiry");
-        }
+        if (!data.patientName) throw new Error("Patient name is required for urgent enquiry");
+        if (!data.address) throw new Error("Address is required for urgent enquiry");
+        if (!data.startDate) throw new Error("Start date is required for urgent enquiry");
     } else if (data.enquiryType === "serviceEnquery") {
         if (!data.service) {
-            throw new Error("Missing required fields for service enquiry");
+            throw new Error("Service selection is required");
         }
-    }
-
-    if (!data.phone) {
-        throw new Error("Missing required fields for service enquiry");
     }
 
     if (!data.name) {
-        data.name = data.patientName || "Customer";
+        data.name = data.motherName || data.patientName || "Customer";
+    }
+
+    if (!data.patientName && data.motherName) {
+        data.patientName = data.motherName;
     }
 
     // Auto-geocode address if location coordinates are not provided

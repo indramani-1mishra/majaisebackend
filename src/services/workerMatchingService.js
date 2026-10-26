@@ -207,7 +207,7 @@ const findMatchedWorkersForBooking = async (options = {}) => {
                     is12Hour = serviceType.toLowerCase().includes("12 hour");
                 }
 
-                patientName = patientName || enquiry.patientName || enquiry.name || "";
+                patientName = patientName || enquiry.motherName || enquiry.patientName || enquiry.name || "";
                 patientAddress = patientAddress || enquiry.address || "";
                 patientCity = patientCity || enquiry.city || "";
                 patientPincode = patientPincode || enquiry.pincode || "";
