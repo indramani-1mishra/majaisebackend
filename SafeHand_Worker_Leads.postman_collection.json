@@ -1,0 +1,369 @@
+{
+  "info": {
+    "name": "SafeHand - Worker Lead APIs",
+    "_postman_id": "safehand-worker-leads-v1",
+    "description": "Complete Postman collection for SafeHand Worker Leads, including onboarding, OTP verification, status transitions, role-based queries, and the new lead count metrics.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "staffId",
+      "value": "65e6d1f9b3b8c12a45678999",
+      "type": "string"
+    },
+    {
+      "key": "leadId",
+      "value": "65e6d1f9b3b8c12a45678901",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Lead Metrics & Counts",
+      "item": [
+        {
+          "name": "1. Get Lead Count (Today)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/worker-leads/lead-count-by-role?filter=today",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "worker-leads",
+                "lead-count-by-role"
+              ],
+              "query": [
+                {
+                  "key": "filter",
+                  "value": "today",
+                  "description": "Options: today, week, month, year"
+                }
+              ]
+            },
+            "description": "Calculates lead count metrics for the logged-in staff/HR user for today."
+          }
+        },
+        {
+          "name": "2. Get Lead Count (Past Week)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/worker-leads/lead-count-by-role?filter=week",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "worker-leads",
+                "lead-count-by-role"
+              ],
+              "query": [
+                {
+                  "key": "filter",
+                  "value": "week"
+                }
+              ]
+            },
+            "description": "Calculates lead count metrics for the past 7 days."
+          }
+        },
+        {
+          "name": "3. Get Lead Count (Past Month)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/worker-leads/lead-count-by-role?filter=month",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "worker-leads",
+                "lead-count-by-role"
+              ],
+              "query": [
+                {
+                  "key": "filter",
+                  "value": "month"
+                }
+              ]
+            },
+            "description": "Calculates lead count metrics for the past 30 days."
+          }
+        },
+        {
+          "name": "4. Get Lead Count (Custom Date Range)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/worker-leads/lead-count-by-role?startDate=2026-10-01&endDate=2026-10-26",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "worker-leads",
+                "lead-count-by-role"
+              ],
+              "query": [
+                {
+                  "key": "startDate",
+                  "value": "2026-10-01"
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-10-26"
+                }
+              ]
+            },
+            "description": "Calculates lead count metrics within custom start and end dates."
+          }
+        },
+        {
+          "name": "5. Get Lead Count (By Specific Staff ID)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/worker-leads/lead-count-by-role?id={{staffId}}&filter=today",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "worker-leads",
+                "lead-count-by-role"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "{{staffId}}",
+                  "description": "Target Staff/HR MongoDB ObjectId"
+                },
+                {
+                  "key": "filter",
+                  "value": "today"
+                }
+              ]
+            },
+            "description": "Allows an admin or supervisor to view metrics for a specific staff member by their ID."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin Lead Operations",
+      "item": [
+        {
+          "name": "Get Worker Leads By Role (List)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/worker-leads/workerleadsbythierRole?page=1&limit=10&filter=today",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "worker-leads",
+                "workerleadsbythierRole"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "filter",
+                  "value": "today"
+                },
+                {
+                  "key": "filterstatus",
+                  "value": "APPLIED",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Lead Status",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"leadId\": \"{{leadId}}\",\n  \"statustoupdate\": \"SCHEDULED\",\n  \"callStatus\": \"CONNECT\",\n  \"scheduledCallDateAndTime\": \"2026-10-27T10:00:00.000Z\",\n  \"remarks\": \"Applicant requested interview tomorrow.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/worker-leads/update-status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "worker-leads",
+                "update-status"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Scheduled Leads",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/worker-leads/scheduled",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "worker-leads",
+                "scheduled"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Public Applicant Onboarding",
+      "item": [
+        {
+          "name": "Send WhatsApp OTP",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"9876543210\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/worker-leads/send-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "worker-leads",
+                "send-otp"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"9876543210\",\n  \"otp\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/worker-leads/verify-otp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "worker-leads",
+                "verify-otp"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Apply for Job",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ramesh Kumar\",\n  \"phone\": \"9876543210\",\n  \"applyForPosition\": \"GDA\",\n  \"experienceType\": \"EXPERIENCED\",\n  \"experienceYears\": 2,\n  \"currentCity\": \"Delhi\",\n  \"workingCity\": \"Noida\",\n  \"source\": \"Website\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/worker-leads/apply",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "worker-leads",
+                "apply"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
