@@ -312,6 +312,48 @@ const getleadCountByTheirRoleAndId = async (req, res) => {
     }
 };
 
+const getLeadsByStatusAndAdmin = async (req, res) => {
+    try {
+        const {
+            status,
+            id,
+            adminId,
+            filter,
+            page,
+            limit,
+            startDate,
+            startdate,
+            endDate,
+            enddate,
+            search
+        } = req.query;
+
+        const targetId = id || adminId || req.params?.id;
+
+        const result = await workerleadService.getLeadsByStatusAndAdmin({
+            status,
+            id: targetId,
+            filter,
+            startDate: startDate || startdate,
+            endDate: endDate || enddate,
+            page,
+            limit,
+            search
+        });
+
+        return res.status(200).json({
+            success: true,
+            data: result,
+            message: "Leads fetched successfully"
+        });
+    } catch (error) {
+        return res.status(400).json({
+            success: false,
+            error: error.message
+        });
+    }
+};
+
 module.exports = {
     sendOtp,
     verifyOtp,
@@ -327,5 +369,6 @@ module.exports = {
     facebookLeadWebhook,
     getWorkerLeadsbyRole,
     updateleadStatusbyAdminRole,
-    getleadCountByTheirRoleAndId
+    getleadCountByTheirRoleAndId,
+    getLeadsByStatusAndAdmin
 };

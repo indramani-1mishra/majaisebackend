@@ -10,7 +10,7 @@ const SHOW_ROLE_PERMISSIONS = {
         "APPLIED",
         "call_attempt",
         "stafflabel",
-        "NOT_RELEVANT",
+
         "SCHEDULED"
     ],
 

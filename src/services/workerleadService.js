@@ -92,7 +92,7 @@ const createLead = async (leadData) => {
         if (assignedStaff === "NO STAFF AVAILABLE") {
             return await workerleadRepo.createLead(leadData);
         } else {
-            const updateLeadData = { ...leadData, assignedStaff, assignedStaffAt };
+            const updateLeadData = { ...leadData, assignedStaff, assignedStaffAt, activeRole: "staff" };
             const res = await workerleadRepo.createLead(updateLeadData);
             await leadcounterRepo.incrementCounter('staff');
             return res;
@@ -244,6 +244,7 @@ const updateWorkerStatus = async (id, data = {}, user = null) => {
         }
         updatePayload.assignedJrStaff = new Types.ObjectId(jrstaffId);
         updatePayload.assignedJrStaffAt = new Date();
+        updatePayload.activeRole = "jrstaff";
 
         await leadcounterRepo.incrementCounter("jrstaff");
     }
@@ -255,6 +256,7 @@ const updateWorkerStatus = async (id, data = {}, user = null) => {
         }
         updatePayload.assignedStaff = staffId;
         updatePayload.assignedStaffAt = new Date();
+        updatePayload.activeRole = "staff";
     }
 
     if (data.status === "READY_TO_WORK") {
@@ -263,6 +265,7 @@ const updateWorkerStatus = async (id, data = {}, user = null) => {
             if (hrInfo && hrInfo._id) {
                 updatePayload.assignedHr = hrInfo._id;
                 updatePayload.assignedHrAt = new Date();
+        updatePayload.activeRole = "hr";
             }
         } else if (data.assignedHr) {
             updatePayload.assignedHr = data.assignedHr;
@@ -462,8 +465,8 @@ const getleadbyAdminRole = async (data) => {
         }
     }
     if (today) {
-        dateFrom = new Date();
-        dateTo = new Date();
+        dateFrom = new Date().setHours(0, 0, 0, 0);
+        dateTo = new Date().setHours(23, 59, 59, 999);
     }
     if (month) {
         dateFrom = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -590,12 +593,13 @@ const updateleadStatusbyAdminRole = async (data) => {
         }
 
         const jrstaffId = await findNextAvailableJrStaff(supervisingStaffId);
-        console.log(jrstaffId, "jjjjjjjjjjjj");
+
         if (!jrstaffId || jrstaffId === "NO STAFF AVAILABLE" || !Types.ObjectId.isValid(jrstaffId)) {
             throw new Error("No staff available");
         }
         updatePayload.assignedJrStaff = new Types.ObjectId(jrstaffId);
         updatePayload.assignedJrStaffAt = new Date();
+        updatePayload.activeRole = "jrstaff";
 
         await leadcounterRepo.incrementCounter("jrstaff");
     }
@@ -607,6 +611,7 @@ const updateleadStatusbyAdminRole = async (data) => {
         }
         updatePayload.assignedStaff = staffId;
         updatePayload.assignedStaffAt = new Date();
+        updatePayload.activeRole = "staff";
     }
 
     if (statustoupdate === "READY_TO_WORK") {
@@ -619,6 +624,7 @@ const updateleadStatusbyAdminRole = async (data) => {
         }
         updatePayload.assignedHr = hrId._id;
         updatePayload.assignedHrAt = new Date();
+        updatePayload.activeRole = "hr";
     }
 
     if (remarks && typeof remarks === "string" && remarks.trim()) {
@@ -794,6 +800,139 @@ const getleadCountByTheirRoleAndId = async (data = {}) => {
     });
 };
 
+const getLeadsByStatusAndAdmin = async (data = {}) => {
+    const {
+        status,
+        id,
+        filter,
+        startDate,
+        endDate,
+        page = 1,
+        limit = 50,
+        search
+    } = data;
+
+    // 1. Validate Admin ID
+    if (!id) {
+        throw new Error("Admin ID is required");
+    }
+
+    if (!Types.ObjectId.isValid(id)) {
+        throw new Error("Invalid Admin ID");
+    }
+
+    const adminObjectId = new Types.ObjectId(id);
+
+    // 2. Find Admin by ID
+    const adminObj = await adminRepo.getAdminById(id);
+    if (!adminObj) {
+        throw new Error("Admin not found");
+    }
+
+    if (!adminObj.role) {
+        throw new Error("Admin role not found");
+    }
+
+    const adminRole = String(adminObj.role).trim().toLowerCase();
+
+    // 3. Access workerLeadControlByRole to get assigned staff field (e.g. assignedHr, assignedStaff, assignedJrStaff)
+    const assignStaff = workerLeadControlByRole[adminRole];
+    if (!assignStaff) {
+        throw new Error(`Role ${adminRole} is not configured for worker lead control`);
+    }
+
+    // 4. Access workerLeaControlDate to get assigned staff date field (e.g. assignedHrAt, assignedStaffAt, assignedJrStaffAt)
+    const assignStaffAt = workerLeaControlDate[adminRole];
+    if (!assignStaffAt) {
+        throw new Error(`Role ${adminRole} does not have a configured lead date field`);
+    }
+
+    // 5. Date filter calculation (day/today, week, month, year, or explicit startDate/endDate)
+    const now = new Date();
+    let computedStartDate = null;
+    let computedEndDate = null;
+
+    const normalizedFilter = filter ? String(filter).trim().toLowerCase() : "";
+
+    if (normalizedFilter === "day" || normalizedFilter === "today") {
+        computedStartDate = new Date(now);
+        computedStartDate.setHours(0, 0, 0, 0);
+
+        computedEndDate = new Date(now);
+        computedEndDate.setHours(23, 59, 59, 999);
+    } else if (normalizedFilter === "week") {
+        computedStartDate = new Date(now);
+        computedStartDate.setDate(computedStartDate.getDate() - 7);
+        computedStartDate.setHours(0, 0, 0, 0);
+
+        computedEndDate = new Date(now);
+        computedEndDate.setHours(23, 59, 59, 999);
+    } else if (normalizedFilter === "month") {
+        computedStartDate = new Date(now);
+        computedStartDate.setDate(computedStartDate.getDate() - 30);
+        computedStartDate.setHours(0, 0, 0, 0);
+
+        computedEndDate = new Date(now);
+        computedEndDate.setHours(23, 59, 59, 999);
+    } else if (normalizedFilter === "year") {
+        computedStartDate = new Date(now);
+        computedStartDate.setFullYear(computedStartDate.getFullYear() - 1);
+        computedStartDate.setHours(0, 0, 0, 0);
+
+        computedEndDate = new Date(now);
+        computedEndDate.setHours(23, 59, 59, 999);
+    }
+
+    // Explicit custom date range overrides presets
+    if (startDate && endDate) {
+        computedStartDate = new Date(startDate);
+        computedEndDate = new Date(endDate);
+        if (typeof endDate === "string" && endDate.length <= 10) {
+            computedEndDate.setHours(23, 59, 59, 999);
+        }
+    } else if (startDate) {
+        computedStartDate = new Date(startDate);
+        computedEndDate = new Date(now);
+    } else if (endDate) {
+        computedStartDate = new Date(0);
+        computedEndDate = new Date(endDate);
+        if (typeof endDate === "string" && endDate.length <= 10) {
+            computedEndDate.setHours(23, 59, 59, 999);
+        }
+    }
+
+    // Validate dates
+    if (computedStartDate && Number.isNaN(computedStartDate.getTime())) {
+        throw new Error("Invalid start date");
+    }
+
+    if (computedEndDate && Number.isNaN(computedEndDate.getTime())) {
+        throw new Error("Invalid end date");
+    }
+
+    if (computedStartDate && computedEndDate && computedStartDate > computedEndDate) {
+        throw new Error("Start date cannot be after end date");
+    }
+
+    // 6. Pagination parsing
+    const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+    const parsedLimit = Math.max(1, Math.min(100, parseInt(limit, 10) || 50));
+
+    // 7. Call Repository Layer
+    return await workerleadRepo.getLeadsByStatusAndAdmin({
+        adminId: adminObjectId,
+        adminRole,
+        assignStaffField: assignStaff,
+        assignStaffDateField: assignStaffAt,
+        status,
+        startDate: computedStartDate,
+        endDate: computedEndDate,
+        page: parsedPage,
+        limit: parsedLimit,
+        search
+    });
+};
+
 module.exports = {
     sendOtp,
     verifyOtp,
@@ -807,5 +946,6 @@ module.exports = {
     schedulecall,
     getleadbyAdminRole,
     updateleadStatusbyAdminRole,
-    getleadCountByTheirRoleAndId
+    getleadCountByTheirRoleAndId,
+    getLeadsByStatusAndAdmin
 };

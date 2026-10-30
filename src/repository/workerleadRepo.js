@@ -132,6 +132,7 @@ const findLeadsByStatus = async (
 
     if (role !== "admin") {
         permissionQuery[controlRole] = new mongoose.Types.ObjectId(adminId);
+        permissionQuery.activeRole = role;
         permissionQuery.status = { $in: status };
 
     }
@@ -320,7 +321,113 @@ const getleadCountByTheirRoleAndId = async (data) => {
         totalAttemtlead: result[0]?.totalAttemtlead?.[0]?.totalLeadHandled || 0,
         totalpending: result[0]?.totalpending?.[0]?.totalPending || 0,
     };
-    return newResult;
+
+    const leadStatus = [{ _id: "totalLeads", totalLead: newResult.totalLeads }, { _id: "AttemptedLeads", totalLead: newResult.totalAttemtlead }, { _id: "PendingLeads", totalLead: newResult.totalpending },]
+
+    return [...leadStatus, ...newResult.leadbyStatus]
+
+
+};
+
+const getLeadsByStatusAndAdmin = async ({
+    adminId,
+    assignStaffField,
+    assignStaffDateField,
+    status,
+    startDate,
+    endDate,
+    page = 1,
+    limit = 50,
+    search
+}) => {
+    const userObjectId = mongoose.isValidObjectId(adminId) ? new mongoose.Types.ObjectId(adminId) : adminId;
+    const query = {};
+
+    const dateFilter = (startDate && endDate) ? {
+        $gte: startDate instanceof Date ? startDate : new Date(startDate),
+        $lte: endDate instanceof Date ? endDate : new Date(endDate)
+    } : (startDate ? {
+        $gte: startDate instanceof Date ? startDate : new Date(startDate)
+    } : (endDate ? {
+        $lte: endDate instanceof Date ? endDate : new Date(endDate)
+    } : null));
+
+    // Determine query filter based on the status category
+    if (!status || status === "ALL" || status === "totalLeads") {
+        // 1. Total Leads: matched by assignment to this admin
+        if (assignStaffField && userObjectId) {
+            query[assignStaffField] = userObjectId;
+        }
+        if (dateFilter && assignStaffDateField) {
+            query[assignStaffDateField] = dateFilter;
+        }
+    } else if (status === "PendingLeads") {
+        // 2. Pending Leads: assigned leads still in APPLIED status
+        query.status = "APPLIED";
+        if (assignStaffField && userObjectId) {
+            query[assignStaffField] = userObjectId;
+        }
+        if (dateFilter && assignStaffDateField) {
+            query[assignStaffDateField] = dateFilter;
+        }
+    } else if (status === "AttemptedLeads") {
+        // 3. Attempted Leads: leads where this admin performed an action within the date range
+        const elemMatch = {
+            changedBy: userObjectId
+        };
+        if (dateFilter) {
+            elemMatch.timestamp = dateFilter;
+        }
+        query.statusHistory = { $elemMatch: elemMatch };
+    } else {
+        // 4. Specific Action Statuses (e.g. NOT_RELEVANT, READY_TO_WORK, jrLabel, SCHEDULED, verified, call_attempt, stafflabel)
+        // Matches leads where this admin updated the lead to this status within the date range (aligns with leadbyStatus count)
+        const elemMatch = {
+            changedBy: userObjectId,
+            toStatus: status
+        };
+        if (dateFilter) {
+            elemMatch.timestamp = dateFilter;
+        }
+        query.statusHistory = { $elemMatch: elemMatch };
+    }
+
+    // 5. Search query
+    if (search) {
+        const cleanSearch = typeof search === 'string' ? search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : search;
+        const searchRegex = new RegExp(cleanSearch, 'i');
+        query.$or = [
+            { name: searchRegex },
+            { phone: searchRegex },
+            { currentCity: searchRegex },
+            { workingCity: searchRegex }
+        ];
+    }
+
+    const currentPage = Math.max(1, parseInt(page, 10) || 1);
+    const pageLimit = Math.max(1, Math.min(100, parseInt(limit, 10) || 50));
+    const skip = (currentPage - 1) * pageLimit;
+
+    const [leads, total] = await Promise.all([
+        WorkerLead.find(query)
+            .sort({ updatedAt: -1, createdAt: -1 })
+            .skip(skip)
+            .limit(pageLimit)
+            .populate("assignedHr", "name phone email role")
+            .populate("assignedStaff", "name phone email role")
+            .populate("assignedJrStaff", "name phone email role")
+            .populate("scheduledBy", "name phone email role")
+            .populate("statusHistory.changedBy", "name phone email role"),
+        WorkerLead.countDocuments(query)
+    ]);
+
+    return {
+        leads,
+        total,
+        page: currentPage,
+        limit: pageLimit,
+        totalPages: Math.ceil(total / pageLimit)
+    };
 };
 
 module.exports = {
@@ -334,5 +441,6 @@ module.exports = {
     findScheduledLeads,
     getLeadByFacebookLeadId,
     findLeadsByStatus,
-    getleadCountByTheirRoleAndId
+    getleadCountByTheirRoleAndId,
+    getLeadsByStatusAndAdmin
 };

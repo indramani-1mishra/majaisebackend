@@ -31,6 +31,25 @@ const connectToDatabase = async () => {
         } catch (idxErr) {
             console.error("Index sync check for workerId:", idxErr.message);
         }
+
+        // Backfill activeRole for existing worker leads if missing
+        try {
+            const workerLeadsCol = mongoose.connection.db.collection('workerleads');
+            await workerLeadsCol.updateMany(
+                { activeRole: { $exists: false }, assignedHr: { $ne: null }, status: { $in: ["READY_TO_WORK", "verified"] } },
+                { $set: { activeRole: "hr" } }
+            );
+            await workerLeadsCol.updateMany(
+                { activeRole: { $exists: false }, assignedJrStaff: { $ne: null }, status: { $in: ["jrLabel", "call_attempt", "SCHEDULED", "NOT_RELEVANT"] } },
+                { $set: { activeRole: "jrstaff" } }
+            );
+            await workerLeadsCol.updateMany(
+                { activeRole: { $exists: false } },
+                { $set: { activeRole: "staff" } }
+            );
+        } catch (leadMigrateErr) {
+            console.error("WorkerLeads activeRole migration check:", leadMigrateErr.message);
+        }
     } catch (error) {
         console.log("Error connecting to database", error);
     }

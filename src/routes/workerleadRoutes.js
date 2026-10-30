@@ -23,6 +23,9 @@ router.put("/update-status", authMiddleware, isPermission("workerLead", "update"
 router.get("/workerleadsbythierRole", authMiddleware, workerleadController.getWorkerLeadsbyRole);
 router.get("/lead-count-by-role", authMiddleware, isAdmin, workerleadController.getleadCountByTheirRoleAndId);
 router.get("/lead-count-by-role/:id", authMiddleware, isAdmin, workerleadController.getleadCountByTheirRoleAndId);
+router.get("/status-leads", authMiddleware, isAdmin, workerleadController.getLeadsByStatusAndAdmin);
+router.get("/status-leads/:id", authMiddleware, isAdmin, workerleadController.getLeadsByStatusAndAdmin);
+router.get("/leads-by-status", authMiddleware, isAdmin, workerleadController.getLeadsByStatusAndAdmin);
 router.get("/scheduled", authMiddleware, workerleadController.getScheduledLeads);
 router.get("/getall", authMiddleware, isPermission("workerLead", "view"), workerleadController.getAllLeads);
 router.get("/", authMiddleware, isPermission("workerLead", "view"), workerleadController.getAllLeads);

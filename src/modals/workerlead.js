@@ -145,6 +145,12 @@ const workerLeadSchema = new mongoose.Schema(
         assignedStaffAt: { type: Date, default: null },
         assignedHrAt: { type: Date, default: null },
         assignedJrStaffAt: { type: Date, default: null },
+        activeRole: {
+            type: String,
+            enum: ["staff", "jrstaff", "hr"],
+            default: "staff",
+            index: true,
+        },
         // Latest remark from HR
         remark: {
             type: String,
@@ -172,6 +178,13 @@ const workerLeadSchema = new mongoose.Schema(
         timestamps: true,
     }
 );
+
+// Compound indexes for optimal production querying and role-based custody
+workerLeadSchema.index({ assignedStaff: 1, activeRole: 1, status: 1 });
+workerLeadSchema.index({ assignedJrStaff: 1, activeRole: 1, status: 1 });
+workerLeadSchema.index({ assignedHr: 1, activeRole: 1, status: 1 });
+workerLeadSchema.index({ "statusHistory.changedBy": 1, "statusHistory.timestamp": 1 });
+workerLeadSchema.index({ "statusHistory.changedBy": 1, "statusHistory.toStatus": 1, "statusHistory.timestamp": 1 });
 
 const workerLeadModel = mongoose.model(
     "WorkerLead",
