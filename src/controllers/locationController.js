@@ -1,14 +1,17 @@
 const crypto = require("crypto");
+const mongoose = require("mongoose");
 const Worker = require("../modals/workerModel");
 const Client = require("../modals/clientModel");
 const LocationLog = require("../modals/locationLogModel");
 const JobCard = require("../modals/jobcartModel");
-const { sendSilentFcmMessage } = require("../utils/fcmService");
+const { sendSilentFcmMessage, sendFcmNotification } = require("../utils/fcmService");
 const socketUtils = require("../utils/socket");
 const axios = require("axios");
 const { GOOGLE_MAPS_API_KEY } = require('../config/serverConfig');
 const { convertCordinateToAddress } = require("../utils/convertAdresstoCordinate");
 const getDistance = require("../utils/getDistanse");
+const WorkerLocationEvent = require("../modals/workerLocationEventModel");
+const WorkerTransactionHistoryRepository = require("../repository/WorkerTransactionHistoryRepo");
 
 const requestLocation = async (req, res) => {
     try {
@@ -437,11 +440,364 @@ const getNearbyPlaces = async (req, res) => {
     }
 };
 
+const recordLocationEvent = async (req, res) => {
+    try {
+        const { targetId, targetType, jobId, eventType, latitude, longitude } = req.body;
+
+        if (!targetId || !eventType || !jobId) {
+            return res.status(400).json({ 
+                success: false, 
+                message: "targetId, jobId, and eventType are required" 
+            });
+        }
+
+        if (!mongoose.Types.ObjectId.isValid(targetId) || !mongoose.Types.ObjectId.isValid(jobId)) {
+            return res.status(400).json({ 
+                success: false, 
+                message: "Valid targetId and jobId are required" 
+            });
+        }
+
+        const worker = await Worker.findById(targetId);
+        if (!worker) {
+            return res.status(404).json({ success: false, message: "Worker not found" });
+        }
+
+        const jobCard = await JobCard.findById(jobId);
+        if (!jobCard) {
+            return res.status(404).json({ success: false, message: "JobCard not found" });
+        }
+
+        let address = "";
+        let finalLat = latitude ? Number(latitude) : undefined;
+        let finalLng = longitude ? Number(longitude) : undefined;
+
+        // If coordinates were not passed with the event, fetch the latest recorded location
+        if (finalLat === undefined || finalLng === undefined) {
+            const latestLog = await LocationLog.findOne({ targetId, targetType: targetType || "Worker" })
+                .sort({ createdAt: -1 });
+            if (latestLog) {
+                finalLat = latestLog.latitude;
+                finalLng = latestLog.longitude;
+                address = latestLog.address || "";
+            }
+        } else {
+            try {
+                address = await convertCordinateToAddress(finalLat, finalLng);
+            } catch (err) {
+                address = "";
+            }
+        }
+
+        if (eventType === "LOCATION_DISABLED" || eventType === "PERMISSION_REVOKED") {
+            // Check if there is already an active unresolved event for this worker & job
+            let existingEvent = await WorkerLocationEvent.findOne({
+                workerId: targetId,
+                jobId: jobId,
+                status: "UNRESOLVED"
+            }).sort({ createdAt: -1 });
+
+            let eventToBroadcast;
+            if (!existingEvent) {
+                existingEvent = await WorkerLocationEvent.create({
+                    workerId: targetId,
+                    jobId: jobId,
+                    eventType,
+                    status: "UNRESOLVED",
+                    detectedAt: new Date(),
+                    lastKnownLocation: {
+                        latitude: finalLat,
+                        longitude: finalLng,
+                        address
+                    }
+                });
+                eventToBroadcast = existingEvent;
+            } else {
+                eventToBroadcast = existingEvent;
+            }
+
+            // Real-time broadcast to Admin Room via Socket.IO
+            try {
+                const io = socketUtils.getIo();
+                io.to("admin_room").emit("location_violation_alert", {
+                    alertId: eventToBroadcast._id,
+                    workerId: worker._id,
+                    workerName: worker.name,
+                    workerPhone: worker.phone,
+                    jobId: jobCard._id,
+                    patientName: jobCard.patientDetails?.name || "Patient",
+                    eventType: eventType,
+                    status: "UNRESOLVED",
+                    detectedAt: eventToBroadcast.detectedAt,
+                    lastKnownLocation: eventToBroadcast.lastKnownLocation
+                });
+            } catch (sockErr) {
+                console.error("Socket emission failed for location_violation_alert:", sockErr.message);
+            }
+
+            return res.status(200).json({
+                success: true,
+                message: "Location violation event recorded",
+                data: eventToBroadcast
+            });
+        } 
+        else if (eventType === "LOCATION_RESTORED") {
+            // Find open unresolved event to close it
+            const openEvent = await WorkerLocationEvent.findOne({
+                workerId: targetId,
+                jobId: jobId,
+                status: "UNRESOLVED"
+            }).sort({ createdAt: -1 });
+
+            if (openEvent) {
+                const restoredAt = new Date();
+                const durationSeconds = Math.round((restoredAt - new Date(openEvent.detectedAt)) / 1000);
+
+                openEvent.status = "RESTORED";
+                openEvent.restoredAt = restoredAt;
+                openEvent.durationSeconds = durationSeconds;
+                if (finalLat !== undefined && finalLng !== undefined) {
+                    openEvent.lastKnownLocation = {
+                        latitude: finalLat,
+                        longitude: finalLng,
+                        address: address || openEvent.lastKnownLocation?.address || ""
+                    };
+                }
+                await openEvent.save();
+
+                // Real-time broadcast to Admin Room
+                try {
+                    const io = socketUtils.getIo();
+                    io.to("admin_room").emit("location_violation_restored", {
+                        alertId: openEvent._id,
+                        workerId: worker._id,
+                        workerName: worker.name,
+                        jobId: jobCard._id,
+                        detectedAt: openEvent.detectedAt,
+                        restoredAt: openEvent.restoredAt,
+                        durationSeconds: durationSeconds,
+                        status: "RESTORED"
+                    });
+                } catch (sockErr) {
+                    console.error("Socket emission failed for location_violation_restored:", sockErr.message);
+                }
+
+                return res.status(200).json({
+                    success: true,
+                    message: "Location restored event recorded",
+                    data: openEvent
+                });
+            } else {
+                return res.status(200).json({
+                    success: true,
+                    message: "No open unresolved event found to restore"
+                });
+            }
+        }
+
+        return res.status(400).json({ success: false, message: `Unknown eventType: ${eventType}` });
+    } catch (error) {
+        console.error("Error in recordLocationEvent:", error);
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+const getLocationAlerts = async (req, res) => {
+    try {
+        const { status, workerId, jobId, page = 1, limit = 20 } = req.query;
+        const filter = {};
+
+        if (status && status !== "ALL") {
+            filter.status = status;
+        }
+        if (workerId) {
+            filter.workerId = workerId;
+        }
+        if (jobId) {
+            filter.jobId = jobId;
+        }
+
+        const skip = (Number(page) - 1) * Number(limit);
+
+        const [alerts, totalCount] = await Promise.all([
+            WorkerLocationEvent.find(filter)
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(Number(limit))
+                .populate("workerId", "name phone profileImage availableBalance")
+                .populate("jobId", "patientDetails serviceDetails status timing")
+                .populate("penalty.approvedBy", "name email role"),
+            WorkerLocationEvent.countDocuments(filter)
+        ]);
+
+        return res.status(200).json({
+            success: true,
+            data: alerts,
+            pagination: {
+                total: totalCount,
+                page: Number(page),
+                limit: Number(limit),
+                pages: Math.ceil(totalCount / Number(limit))
+            }
+        });
+    } catch (error) {
+        console.error("Error in getLocationAlerts:", error);
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+const resolveLocationAlert = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { action = "RESOLVE", remarks = "" } = req.body;
+
+        if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ success: false, message: "Valid alert ID is required" });
+        }
+
+        const alert = await WorkerLocationEvent.findById(id);
+        if (!alert) {
+            return res.status(404).json({ success: false, message: "Location alert not found" });
+        }
+
+        alert.status = "RESOLVED";
+        alert.penalty.status = action === "WAIVE" ? "WAIVED" : "NONE";
+        alert.penalty.remarks = remarks;
+        alert.penalty.approvedBy = req.user ? req.user.id : null;
+        alert.penalty.approvedAt = new Date();
+        await alert.save();
+
+        try {
+            const io = socketUtils.getIo();
+            io.to("admin_room").emit("location_violation_resolved", {
+                alertId: alert._id,
+                status: "RESOLVED",
+                action,
+                remarks
+            });
+        } catch (_) {}
+
+        return res.status(200).json({
+            success: true,
+            message: `Alert marked as resolved (${action})`,
+            data: alert
+        });
+    } catch (error) {
+        console.error("Error in resolveLocationAlert:", error);
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+const approveLocationPenalty = async (req, res) => {
+    try {
+        const { alertId, amount, remarks } = req.body;
+
+        if (!alertId || !mongoose.Types.ObjectId.isValid(alertId) || !amount || Number(amount) <= 0) {
+            return res.status(400).json({ success: false, message: "Valid alertId and positive penalty amount are required" });
+        }
+
+        const alert = await WorkerLocationEvent.findById(alertId);
+        if (!alert) {
+            return res.status(404).json({ success: false, message: "Location alert not found" });
+        }
+
+        if (alert.status === "PENALIZED") {
+            return res.status(400).json({ success: false, message: "Penalty has already been approved for this alert" });
+        }
+
+        const worker = await Worker.findById(alert.workerId);
+        if (!worker) {
+            return res.status(404).json({ success: false, message: "Worker not found" });
+        }
+
+        const penaltyAmount = Number(amount);
+        const currentBalance = worker.availableBalance || 0;
+        const newBalance = currentBalance - penaltyAmount;
+
+        // 1. Create transaction in WorkerTransactionHistory
+        const transaction = await WorkerTransactionHistoryRepository.createTransaction({
+            workerId: worker._id,
+            jobCardId: alert.jobId,
+            amount: penaltyAmount,
+            transactionType: "deduction",
+            status: "debited",
+            balanceAfterTransaction: newBalance,
+            remarks: remarks || `Location compliance penalty for Job #${alert.jobId}`
+        });
+
+        // 2. Update Worker availableBalance
+        worker.availableBalance = newBalance;
+        await worker.save();
+
+        // 3. Update alert record
+        alert.status = "PENALIZED";
+        alert.penalty.amount = penaltyAmount;
+        alert.penalty.status = "APPROVED";
+        alert.penalty.approvedBy = req.user ? req.user.id : null;
+        alert.penalty.transactionId = transaction._id;
+        alert.penalty.remarks = remarks || "Penalty approved by Admin for location services non-compliance.";
+        alert.penalty.approvedAt = new Date();
+        await alert.save();
+
+        // 4. Send FCM Push Notification to Worker
+        if (worker.fcmToken) {
+            try {
+                await sendFcmNotification(
+                    worker.fcmToken,
+                    {
+                        title: "SafeHand Notice: Penalty Deducted",
+                        body: `₹${penaltyAmount} penalty was deducted from your wallet due to location non-compliance during shift.`
+                    },
+                    {
+                        type: "PENALTY_DEDUCTION",
+                        alertId: alert._id.toString(),
+                        jobId: alert.jobId.toString(),
+                        amount: penaltyAmount.toString()
+                    }
+                );
+            } catch (fcmErr) {
+                console.error("Failed to send FCM penalty notification:", fcmErr.message);
+            }
+        }
+
+        // 5. Emit real-time Socket update to Admin room
+        try {
+            const io = socketUtils.getIo();
+            io.to("admin_room").emit("location_penalty_approved", {
+                alertId: alert._id,
+                workerId: worker._id,
+                workerName: worker.name,
+                jobId: alert.jobId,
+                amount: penaltyAmount,
+                newBalance: newBalance,
+                status: "PENALIZED"
+            });
+        } catch (_) {}
+
+        return res.status(200).json({
+            success: true,
+            message: "Penalty approved and deducted from worker wallet successfully",
+            data: {
+                alert,
+                transaction,
+                newBalance
+            }
+        });
+    } catch (error) {
+        console.error("Error in approveLocationPenalty:", error);
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
 module.exports = {
     requestLocation,
     reportLocation,
     getLatestLocation,
     getWorkerDirection,
     getWorkerLocationHistory,
-    getNearbyPlaces
+    getNearbyPlaces,
+    recordLocationEvent,
+    getLocationAlerts,
+    resolveLocationAlert,
+    approveLocationPenalty
 };
