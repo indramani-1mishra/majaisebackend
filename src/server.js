@@ -89,6 +89,7 @@ const adminPermissionRoutes = require('./routes/adminPermissionRoutes');
 const clientRefundRoutes = require('./routes/clientRefundAmout');
 const workerleadRoutes = require('./routes/workerleadRoutes');
 const cityRoutes = require('./routes/cityRoutes');
+const dutyConfirmationRoutes = require('./routes/dutyConfirmationRoutes');
 
 
 // API Routing setup
@@ -132,6 +133,7 @@ app.use('/api/worker-leads', workerleadRoutes);
 app.use('/api/worker-lead', workerleadRoutes);
 app.use('/api/workerleads', workerleadRoutes);
 app.use('/api/workerlead', workerleadRoutes);
+app.use('/api/duty-confirmations', dutyConfirmationRoutes);
 
 
 
@@ -163,7 +165,7 @@ socketUtils.init(server);
 createDefaultAdmin();
 
 const { startPaymentReminderCron } = require('./services/paymentReminderService');
-const { startCheckInReminderCron } = require('./services/checkInReminderService');
+const { startDutyConfirmationScheduler } = require('./services/checkInReminderService');
 //const { startGKQuestionCron } = require('./services/gkQuestionCronService');
 const TESTINGPORT = 5001;
 // Change to "production" for production environment
@@ -186,9 +188,8 @@ server.listen(CURRENT_PORT, async () => {
         console.error("Skill migration warning:", migErr.message);
     }
 
-    // Start background jobs
-    //startPaymentReminderCron();
-    // startCheckInReminderCron();
+    // Start background duty confirmation scheduler (12-hour shifts)
+    startDutyConfirmationScheduler();
     const { triggerpopupOpen } = require('./utils/triggerpopupOpen');
     triggerpopupOpen()
 
