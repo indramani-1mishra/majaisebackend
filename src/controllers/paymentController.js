@@ -200,6 +200,43 @@ const executePostPaymentSuccessActions = async (updatedTxn, trackingId, paymentM
                 });
                 await orderDoc.save();
             }
+        } else if (updatedTxn.referenceType === "RentalOrder" || updatedTxn.referenceType === "RentalOrdar") {
+            try {
+                const RentalOrder = require("../modals/rentalOrder");
+                const RentalRepoClass = require("../repository/rentalRepo");
+                const rentalRepo = new RentalRepoClass(RentalOrder);
+                const { createRentalInvoiceService } = require("../services/invoiceService");
+
+                const rentalOrderDoc = await RentalOrder.findById(updatedTxn.referenceId);
+                if (rentalOrderDoc) {
+                    const paymentAmount = Number(updatedTxn.amount || 0);
+                    const currentPaid = Number(rentalOrderDoc.paidAmount || 0);
+                    const grandTotal = Number(rentalOrderDoc.grandTotal || 0);
+                    const newPaid = currentPaid + paymentAmount;
+                    const newRemaining = Math.max(0, grandTotal - newPaid);
+
+                    await rentalRepo.addPaymentToOrder(rentalOrderDoc._id, {
+                        paymentId: updatedTxn._id,
+                        paidAmount: paymentAmount,
+                        remainingAmount: newRemaining,
+                        paymentMethod: normalizedMode,
+                        paymentDate: new Date()
+                    });
+
+                    // Trigger Invoice generation & WhatsApp dispatch
+                    createRentalInvoiceService({
+                        rentalOrder: rentalOrderDoc._id,
+                        paymentTransaction: updatedTxn._id,
+                        rentalInvoiceType: newRemaining <= 0 ? "balance" : "advance",
+                        amountPaid: paymentAmount,
+                        remainingBalance: newRemaining
+                    }).catch(invErr => {
+                        console.error("[Rental Online Payment] Invoice generation failed:", invErr.message);
+                    });
+                }
+            } catch (rentalErr) {
+                console.error("Error auto-posting online payment to RentalOrder:", rentalErr.message);
+            }
         }
 
         // Sync status change to JobCard

@@ -32,6 +32,50 @@ const connectToDatabase = async () => {
             console.error("Index sync check for workerId:", idxErr.message);
         }
 
+        // Ensure invoice indexes use partialFilterExpression so non-jobcard invoices (rental, product) do not collide
+        try {
+            const invoicesCol = mongoose.connection.db.collection('invoices');
+            const invIndexes = await invoicesCol.indexes();
+            const jobcardIdx = invIndexes.find(i => i.name === 'jobcard_1_clientPayment_1');
+            if (jobcardIdx && !jobcardIdx.partialFilterExpression) {
+                await invoicesCol.dropIndex('jobcard_1_clientPayment_1');
+                console.log("Dropped legacy jobcard_1_clientPayment_1 index from invoices");
+            }
+            if (!jobcardIdx || !jobcardIdx.partialFilterExpression) {
+                await invoicesCol.createIndex(
+                    { jobcard: 1, clientPayment: 1 },
+                    {
+                        unique: true,
+                        partialFilterExpression: {
+                            jobcard: { $type: "objectId" },
+                            clientPayment: { $type: "objectId" }
+                        }
+                    }
+                );
+                console.log("Invoice jobcard_1_clientPayment_1 index synced with partialFilterExpression");
+            }
+
+            const rentalIdx = invIndexes.find(i => i.name === 'rentalOrder_1_paymentTransaction_1');
+            if (rentalIdx && !rentalIdx.partialFilterExpression) {
+                await invoicesCol.dropIndex('rentalOrder_1_paymentTransaction_1');
+            }
+            if (!rentalIdx || !rentalIdx.partialFilterExpression) {
+                await invoicesCol.createIndex(
+                    { rentalOrder: 1, paymentTransaction: 1 },
+                    {
+                        unique: true,
+                        partialFilterExpression: {
+                            rentalOrder: { $type: "objectId" },
+                            paymentTransaction: { $type: "objectId" }
+                        }
+                    }
+                );
+                console.log("Invoice rentalOrder_1_paymentTransaction_1 index synced with partialFilterExpression");
+            }
+        } catch (invIdxErr) {
+            console.error("Index sync check for invoices:", invIdxErr.message);
+        }
+
         // Backfill activeRole for existing worker leads if missing
         try {
             const workerLeadsCol = mongoose.connection.db.collection('workerleads');

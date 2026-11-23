@@ -156,9 +156,10 @@ const getEquipmentsByCategoryController = async (req, res) => {
 const findEquipmentByTheirModeController = async (req, res) => {
     try {
         const mode = req.params.mode || req.query.mode;
+        minimalFields = req?.query?.forRent;
         const id = req.query.categoryId || req.params.categoryId;
-        console.log("mode", mode, id);
-        const equipments = await equipmentService.findEquipmentByTheirMode(mode, id);
+        console.log("mode", mode, id, minimalFields);
+        const equipments = await equipmentService.findEquipmentByTheirMode(mode, id, minimalFields);
         return res.status(200).json({
             success: true,
             data: equipments

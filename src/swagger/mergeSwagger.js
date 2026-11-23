@@ -12,7 +12,8 @@ const filesToMerge = [
   'worker_payout_swagger.json',
   'jobPostSwagger.json',
   'refund_swagger.json',
-  'worker_lead_swagger.json'
+  'worker_lead_swagger.json',
+  'rental_swagger.json'
 ];
 
 const master = {

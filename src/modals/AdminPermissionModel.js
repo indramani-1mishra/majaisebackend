@@ -28,6 +28,8 @@ const permissionSchema = new mongoose.Schema({
                "cart",
                "dashboard",
                "equipment",
+               "rentalOrder",
+               "rental",
                "product",
                "order",
                "checkout",

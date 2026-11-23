@@ -90,6 +90,7 @@ const clientRefundRoutes = require('./routes/clientRefundAmout');
 const workerleadRoutes = require('./routes/workerleadRoutes');
 const cityRoutes = require('./routes/cityRoutes');
 const dutyConfirmationRoutes = require('./routes/dutyConfirmationRoutes');
+const rentalRoutes = require('./routes/rentalRoutes');
 
 
 // API Routing setup
@@ -134,11 +135,13 @@ app.use('/api/worker-lead', workerleadRoutes);
 app.use('/api/workerleads', workerleadRoutes);
 app.use('/api/workerlead', workerleadRoutes);
 app.use('/api/duty-confirmations', dutyConfirmationRoutes);
+app.use('/api/rentals', rentalRoutes);
+app.use('/api/rental-orders', rentalRoutes);
 
 
 
 // Swagger Documentation
-//app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
 // Test Route for Socket.io
 app.get("/test", (req, res) => {

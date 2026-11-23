@@ -2,11 +2,12 @@ const { PutObjectCommand } = require("@aws-sdk/client-s3");
 const s3 = require("../config/awsconfig");
 const { AWS_BUCKET_NAME, AWS_REGION } = require("../config/serverConfig");
 
-const uploadPdfToS3 = async (pdfBuffer, fileName) => {
+const uploadPdfToS3 = async (pdfBuffer, fileName, folder = "jobcards") => {
     try {
+        const cleanFolder = folder.replace(/^\/+|\/+$/g, "");
         const params = {
             Bucket: AWS_BUCKET_NAME,
-            Key: `jobcards/${Date.now()}_${fileName}`,
+            Key: `${cleanFolder}/${Date.now()}_${fileName}`,
             Body: pdfBuffer,
             ContentType: "application/pdf"
         };

@@ -194,6 +194,21 @@ const PERMISSIONS = [
    },
 
    {
+      module: "rentalOrder",
+      label: "Rental Orders",
+      icon: "FiRepeat",
+
+      actions: [
+         { action: "create", label: "Create", icon: "FiPlus" },
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" },
+         { action: "delete", label: "Delete", icon: "FiTrash2" },
+         { action: "approve", label: "Approve", icon: "FiCheckSquare" },
+         { action: "export", label: "Export", icon: "FiDownload" }
+      ]
+   },
+
+   {
       module: "product",
       label: "Products",
       icon: "FiPackage",
@@ -396,4 +411,4 @@ module.exports = {
    PERMISSIONS,
    MODULES,
    ACTIONS
-};
+};
