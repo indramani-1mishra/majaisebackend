@@ -33,7 +33,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "node ./src/utils/serviceInvocetemplate.test.js"
+    "test": "node ./src/utils/serviceInvocetemplate.test.js && node ./test_location_monitoring.js"
   },
   "repository": {
     "type": "git",
