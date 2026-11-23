@@ -245,6 +245,7 @@ const autoCreateClientAccountService = async (data) => {
         if (cleanedEmail) {
             // Check if email is already in use by another client
             const existingEmailClient = await ClientRepository.findClientByEmailRepository(cleanedEmail);
+
             if (existingEmailClient && existingEmailClient._id.toString() !== client._id.toString()) {
                 throw new Error("A client already exists with this email address");
             }

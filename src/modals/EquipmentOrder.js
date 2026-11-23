@@ -16,10 +16,6 @@ const equipmentOrderSchema = new mongoose.Schema({
         enum: ["rent", "buy"],
         required: true
     },
-    bookingAmountPaid: {
-        type: Number,
-        default: 500
-    },
     status: {
         type: String,
         enum: ["pending", "confirmed", "shipped", "delivered", "returned", "cancelled"],

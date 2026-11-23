@@ -8,9 +8,9 @@ const isProduction = NODE_ENV === "production";
 const getCookieOptions = () => ({
     httpOnly: true,
     secure: isProduction,
-    sameSite: isProduction ? "none" : "lax",
+    sameSite: "lax",
     path: "/",
-    maxHttpOnly: false,  // Allow access in non-secure contexts during development
+    // Allow access in non-secure contexts during development
 });
 
 const AdminLogin = async (req, res) => {

@@ -18,6 +18,9 @@ const getAllEquipmentsService = async () => {
 };
 
 const getEquipmentByIdService = async (id) => {
+    if (!id || !Types.ObjectId.isValid(id)) {
+        throw new Error(`Invalid equipment ID format: "${id}". Must be a valid 24-character hexadecimal ObjectId.`);
+    }
     const equipment = await Equipment.findById(id).populate("categoryId");
     if (!equipment) {
         throw new Error("Equipment not found");
@@ -31,38 +34,49 @@ const getEquipmentsByCategoryService = async (categoryId) => {
 
 
 
-const findEquipmentByTheirMode = async (mode, id) => {
-
+const findEquipmentByTheirMode = async (
+    mode,
+    id,
+    minimalFields = false
+) => {
     const match = {};
 
     if (mode === "rent") {
         match.isRentable = true;
-    }
-
-    if (mode === "buy") {
+    } else if (mode === "buy") {
         match.isPurchasable = true;
+    } else {
+        throw new Error("Invalid equipment mode");
     }
 
     if (id) {
+        if (!Types.ObjectId.isValid(id)) {
+            throw new Error("Invalid category ID");
+        }
+
         match.categoryId = new Types.ObjectId(id);
     }
 
     const pipeline = [
-        {
-            $match: match
-        }
+        { $match: match }
     ];
 
-    if (mode === "rent") {
+    if (mode === "rent" && minimalFields) {
+        pipeline.push({
+            $project: {
+                name: 1,
+                pic: 1,
+                rentPricePerMonth: 1
+            }
+        });
+    } else if (mode === "rent") {
         pipeline.push({
             $project: {
                 purchasePrice: 0,
                 isPurchasable: 0
             }
         });
-    }
-
-    if (mode === "buy") {
+    } else if (mode === "buy") {
         pipeline.push({
             $project: {
                 rentPricePerMonth: 0,

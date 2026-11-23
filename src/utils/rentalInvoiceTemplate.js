@@ -1,0 +1,506 @@
+/**
+ * Rental Equipment Tax Invoice Template
+ * Executive print-ready HTML invoice for Safehand Lifecare
+ */
+
+const formatCurrency = (amount) => {
+    const num = Number(amount) || 0;
+    return "₹" + num.toLocaleString("en-IN");
+};
+
+const formatDate = (dateValue) => {
+    if (!dateValue) return "N/A";
+    const d = new Date(dateValue);
+    if (isNaN(d.getTime())) return "N/A";
+    return d.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+    });
+};
+
+const generateRentalInvoiceTemplate = (invoiceData = {}) => {
+    const {
+        invoiceNumber = "101",
+        invoiceDate = new Date(),
+        rentalOrderNumber = "SH-RNT-0000",
+        rentalInvoiceType = "advance", // 'advance', 'balance', 'renewal'
+        rentstartDate,
+        rentEndDate,
+        duration = {},
+        clientdetails = {},
+        deliveryAddress = {},
+        items = [],
+        grandTotal = 0,
+        securityDepositAmount = 0,
+        amountPaid = 0,
+        remainingBalance = 0,
+        paymentMethod = "cash",
+        transactionId = ""
+    } = invoiceData;
+
+    const formattedInvoiceNo = `SHL-INV-${invoiceNumber}`;
+    const formattedInvoiceDate = formatDate(invoiceDate);
+    const startDateFormatted = formatDate(rentstartDate);
+    const endDateFormatted = formatDate(rentEndDate);
+    const durationText = `${duration.durationCount || 1} ${duration.durationType === "day" ? "Day(s)" : "Month(s)"}`;
+
+    // Precise Rental Calculation (Excluding any Security Deposit)
+    const totalRent = (items || []).reduce((acc, item) => {
+        const itemRent = Number(item.rentPrice || 0);
+        const qty = Number(item.quantity || 1);
+        const tenureCount = Number(item.duration?.durationCount || duration.durationCount || 1);
+        return acc + (itemRent * tenureCount * qty);
+    }, 0) || Math.max(0, Number(grandTotal) - Number(securityDepositAmount || 0));
+
+    const invoiceTotal = totalRent;
+    const invoicePaid = Math.min(Number(amountPaid || 0), invoiceTotal);
+    const invoiceDue = Math.max(0, invoiceTotal - invoicePaid);
+
+    const isFullyPaid = invoiceDue <= 0;
+    const paymentStatusBadge = isFullyPaid ? "PAID IN FULL" : (invoicePaid > 0 ? "PARTIAL PAID" : "UNPAID");
+
+    // Full address formatting
+    const fullAddress = [
+        deliveryAddress.flatnumber ? `Flat/House: ${deliveryAddress.flatnumber}` : null,
+        deliveryAddress.societyname,
+        deliveryAddress.billingAddress,
+        deliveryAddress.landmark ? `Landmark: ${deliveryAddress.landmark}` : null,
+        deliveryAddress.city,
+        deliveryAddress.pincode
+    ].filter(Boolean).join(", ");
+
+    // Items table rows (Strictly Rental Charges, No Deposit)
+    const itemsHtml = (items || []).map((item, index) => {
+        const itemRent = Number(item.rentPrice || 0);
+        const qty = Number(item.quantity || 1);
+        const tenureCount = Number(item.duration?.durationCount || duration.durationCount || 1);
+        const tenureUnit = (item.duration?.durationType || duration.durationType || "month") === "day" ? "Day(s)" : "Month(s)";
+        const lineRentTotal = itemRent * tenureCount * qty;
+
+        return `
+            <tr>
+                <td style="text-align: center; font-weight: 600; color: #64748b;">${index + 1}</td>
+                <td>
+                    <div style="font-weight: 700; color: #0f172a; font-size: 12px;">${item.equipmentName || "Medical Equipment"}</div>
+                    <div style="font-size: 10px; color: #0f766e; margin-top: 2px;">SAC: 997312 &middot; Leasing / Rental of Medical &amp; Healthcare Equipment</div>
+                </td>
+                <td style="text-align: center; color: #475569; font-size: 11px;">${tenureCount} ${tenureUnit}</td>
+                <td style="text-align: center; font-weight: 700; color: #0f172a;">${qty}</td>
+                <td style="text-align: right; color: #334155;">${formatCurrency(itemRent)} / mo</td>
+                <td style="text-align: right; font-weight: 700; color: #0f766e; font-size: 12px;">${formatCurrency(lineRentTotal)}</td>
+            </tr>
+        `;
+    }).join("");
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Tax Invoice - ${formattedInvoiceNo}</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 12mm 15mm 15mm 15mm;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+            font-size: 11.5px;
+            line-height: 1.5;
+            color: #1e293b;
+            background: #ffffff;
+        }
+        .invoice-container {
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #0f766e;
+            padding-bottom: 14px;
+            margin-bottom: 16px;
+        }
+        .company-logo {
+            font-size: 26px;
+            font-weight: 800;
+            color: #0f766e;
+            letter-spacing: -0.5px;
+        }
+        .company-tagline {
+            font-size: 10px;
+            font-weight: 600;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-top: 2px;
+        }
+        .company-meta {
+            font-size: 10px;
+            color: #64748b;
+            line-height: 1.45;
+            margin-top: 5px;
+        }
+        .invoice-badge-block {
+            text-align: right;
+        }
+        .invoice-title {
+            font-size: 24px;
+            font-weight: 900;
+            color: #0f766e;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+        .invoice-meta-row {
+            font-size: 11px;
+            color: #475569;
+            margin-top: 3px;
+        }
+        .invoice-meta-row strong {
+            color: #0f172a;
+        }
+        .status-pill {
+            display: inline-block;
+            padding: 3px 12px;
+            border-radius: 14px;
+            font-size: 9.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            margin-top: 6px;
+        }
+        .status-paid { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+        .status-partial { background: #fef9c3; color: #a16207; border: 1px solid #fde047; }
+        .status-unpaid { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+
+        .billed-grid {
+            display: grid;
+            grid-template-columns: 1.25fr 1fr;
+            gap: 14px;
+            margin-bottom: 16px;
+        }
+        .info-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px 14px;
+            background: #f8fafc;
+        }
+        .info-card.accent {
+            border-left: 4px solid #0f766e;
+        }
+        .info-card-title {
+            font-size: 10px;
+            font-weight: 800;
+            color: #0f766e;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+            border-bottom: 1px dashed #cbd5e1;
+            padding-bottom: 4px;
+        }
+        .info-card-name {
+            font-size: 13.5px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .info-card-line {
+            font-size: 11px;
+            color: #475569;
+            margin-top: 3px;
+        }
+        .info-card-line strong {
+            color: #1e293b;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 16px;
+            font-size: 11.5px;
+        }
+        table th {
+            background: #f1f5f9;
+            color: #0f766e;
+            font-weight: 800;
+            text-transform: uppercase;
+            font-size: 9.5px;
+            letter-spacing: 0.8px;
+            border: 1px solid #cbd5e1;
+            padding: 9px 10px;
+        }
+        table td {
+            border: 1px solid #e2e8f0;
+            padding: 9px 10px;
+            vertical-align: middle;
+        }
+        tbody tr:nth-child(even) {
+            background: #fafafa;
+        }
+
+        .calculation-section {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        .bank-details-box {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #f8fafc;
+            padding: 12px 14px;
+            font-size: 11px;
+        }
+        .bank-title {
+            font-size: 10px;
+            font-weight: 800;
+            color: #0f766e;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            margin-bottom: 8px;
+            border-bottom: 1px dashed #cbd5e1;
+            padding-bottom: 4px;
+        }
+        .bank-row {
+            margin-bottom: 4px;
+            color: #475569;
+        }
+        .bank-row strong {
+            color: #1e293b;
+            display: inline-block;
+            width: 95px;
+        }
+        .upi-badge {
+            display: inline-block;
+            background: #e6fffa;
+            border: 1px solid #99f6e4;
+            color: #0f766e;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 10.5px;
+            margin-top: 4px;
+        }
+
+        .summary-box {
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+            padding: 12px 14px;
+            font-size: 11.5px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            color: #475569;
+        }
+        .summary-row.total {
+            border-top: 1.5px solid #0f766e;
+            border-bottom: 1.5px solid #0f766e;
+            padding: 8px 0;
+            margin: 8px 0;
+            font-size: 13.5px;
+            font-weight: 800;
+            color: #0f766e;
+        }
+        .summary-row.paid {
+            color: #15803d;
+            font-weight: 700;
+        }
+        .summary-row.due {
+            font-size: 12px;
+            font-weight: 800;
+            color: ${isFullyPaid ? "#15803d" : "#dc2626"};
+        }
+
+        .notes-section {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 14px;
+            background: #fafafa;
+            margin-bottom: 16px;
+            font-size: 10px;
+            color: #64748b;
+            line-height: 1.55;
+        }
+        .notes-title {
+            font-weight: 800;
+            color: #0f766e;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+            font-size: 10.5px;
+        }
+
+        .footer-signatures {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-top: 20px;
+            padding-top: 8px;
+        }
+        .sig-block {
+            text-align: center;
+            width: 220px;
+        }
+        .sig-line {
+            border-top: 1px solid #475569;
+            padding-top: 6px;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #1e293b;
+        }
+        .digital-seal-box {
+            height: 38px;
+            color: #0f766e;
+            font-weight: 800;
+            font-size: 10px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="invoice-container">
+        <!-- HEADER -->
+        <div class="header">
+            <div>
+                <div class="company-logo">SafeHand Lifecare</div>
+                <div class="company-tagline">Services at your doorstep</div>
+                <div class="company-meta">
+                    <strong>Safehand Lifecare Private Limited</strong><br>
+                    A-1609 Tower 4, NX One, Greater Noida West, UP 201318<br>
+                    Phone: 0120-6580106 &nbsp;|&nbsp; Email: Account@safehandlifecare.com<br>
+                    GSTIN: 09ABTCS3294F1ZP &nbsp;|&nbsp; Web: www.safehandlifecare.com
+                </div>
+            </div>
+            <div class="invoice-badge-block">
+                <div class="invoice-title">Tax Invoice</div>
+                <div class="invoice-meta-row">Invoice No: <strong>#${formattedInvoiceNo}</strong></div>
+                <div class="invoice-meta-row">Invoice Date: <strong>${formattedInvoiceDate}</strong></div>
+                <div class="invoice-meta-row">Order No: <strong>${rentalOrderNumber}</strong></div>
+                <div class="invoice-meta-row">Type: <strong>${rentalInvoiceType === 'advance' ? 'Advance Payment Invoice' : rentalInvoiceType === 'balance' ? 'Balance Clearance Invoice' : 'Rental Renewal Invoice'}</strong></div>
+                <div>
+                    <span class="status-pill ${isFullyPaid ? 'status-paid' : invoicePaid > 0 ? 'status-partial' : 'status-unpaid'}">
+                        ${paymentStatusBadge}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- BILLED TO & BOOKING DETAILS -->
+        <div class="billed-grid">
+            <div class="info-card accent">
+                <div class="info-card-title">Billed To (Client / Hirer)</div>
+                <div class="info-card-name">${clientdetails.name || "Valued Client"}</div>
+                <div class="info-card-line">&#128241; ${clientdetails.phone || "N/A"} &nbsp;|&nbsp; &#9993; ${clientdetails.email || "N/A"}</div>
+                <div class="info-card-line">&#128205; ${fullAddress || "N/A"}</div>
+                ${clientdetails.documents?.documentType ? `<div class="info-card-line">KYC ID: <strong>${clientdetails.documents.documentType.toUpperCase()}</strong> (${clientdetails.documents.documentNumber || "Verified"})</div>` : ""}
+            </div>
+            <div class="info-card">
+                <div class="info-card-title">Rental Period &amp; Booking Details</div>
+                <div class="info-card-line"><strong>Rental Period:</strong> ${startDateFormatted} &ndash; ${endDateFormatted}</div>
+                <div class="info-card-line"><strong>Tenure Duration:</strong> ${durationText}</div>
+                <div class="info-card-line"><strong>Payment Mode:</strong> ${paymentMethod ? paymentMethod.toUpperCase() : "CASH"}</div>
+                ${transactionId ? `<div class="info-card-line"><strong>Transaction Ref:</strong> ${transactionId}</div>` : ""}
+                <div class="info-card-line" style="color: #0f766e; font-weight: 600; margin-top: 4px;">Service at your doorstep delivery</div>
+            </div>
+        </div>
+
+        <!-- ITEMS TABLE (STRICTLY RENTAL CHARGES, NO DEPOSIT) -->
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 35px;">#</th>
+                    <th>Equipment Description &amp; Services</th>
+                    <th style="width: 75px; text-align: center;">Duration</th>
+                    <th style="width: 45px; text-align: center;">Qty</th>
+                    <th style="width: 105px; text-align: right;">Rental Rate</th>
+                    <th style="width: 110px; text-align: right;">Total Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${itemsHtml || `<tr><td colspan="6" style="text-align: center; color: #64748b;">No equipment items found</td></tr>`}
+            </tbody>
+        </table>
+
+        <!-- CALCULATION & BANK DETAILS -->
+        <div class="calculation-section">
+            <div class="bank-details-box">
+                <div class="bank-title">Bank Transfer Details (For Online / Balance Payment)</div>
+                <div class="bank-row"><strong>Account Name:</strong> Safehand Lifecare Private Limited</div>
+                <div class="bank-row"><strong>Bank Name:</strong> Kotak Mahindra Bank</div>
+                <div class="bank-row"><strong>Account No:</strong> 4054784947</div>
+                <div class="bank-row"><strong>IFSC Code:</strong> KKBK0005032</div>
+                <div class="bank-row"><strong>Branch:</strong> Noida Sector 6</div>
+                <div class="bank-row" style="margin-top: 6px;">
+                    <span class="upi-badge">UPI: safehandlifecare@kotak</span>
+                </div>
+            </div>
+
+            <div class="summary-box">
+                <div class="summary-row">
+                    <span>Rental Services Subtotal:</span>
+                    <span style="font-weight: 600; color: #0f172a;">${formatCurrency(invoiceTotal)}</span>
+                </div>
+                <div class="summary-row">
+                    <span>Taxable Value (SAC 997312):</span>
+                    <span>${formatCurrency(invoiceTotal)}</span>
+                </div>
+                <div class="summary-row total">
+                    <span>Total Invoice Amount:</span>
+                    <span>${formatCurrency(invoiceTotal)}</span>
+                </div>
+                <div class="summary-row paid">
+                    <span>Amount Paid on Invoice:</span>
+                    <span>- ${formatCurrency(invoicePaid)}</span>
+                </div>
+                <div class="summary-row due">
+                    <span>Balance Outstanding Due:</span>
+                    <span>${formatCurrency(invoiceDue)}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- NOTES -->
+        <div class="notes-section">
+            <div class="notes-title">Important Terms &amp; Declarations:</div>
+            1. This document serves as an official Tax Invoice &amp; Payment Receipt issued under the GST Act for Medical Equipment Rental Services (SAC 997312).<br>
+            2. Outstanding rental dues (if any) must be cleared prior to handover or on the scheduled billing dates.<br>
+            3. Safehand Lifecare delivers prompt healthcare equipment and services directly at your doorstep.<br>
+            4. This is a computer-generated tax document and does not require a physical signature for digital transactions.
+        </div>
+
+        <!-- FOOTER SIGNATURES -->
+        <div class="footer-signatures">
+            <div class="sig-block">
+                <div style="height: 38px;"></div>
+                <div class="sig-line">Hirer / Client Signature</div>
+            </div>
+            <div class="sig-block">
+                <div class="digital-seal-box">
+                    [ Digitally Verified &amp; Sealed ]
+                </div>
+                <div class="sig-line">Safehand Lifecare Pvt. Ltd.</div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>`;
+};
+
+module.exports = {
+    generateRentalInvoiceTemplate
+};

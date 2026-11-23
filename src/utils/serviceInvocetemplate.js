@@ -39,7 +39,7 @@ const generateServiceInvoiceTemplate = (paymentdetails) => {
     const comPanyAccountNumber = '4054784947';
     const comPanyIfsc = 'KKBK0005032';
     const comPanyBankName = 'Kotak Mahindra Bank';
-    const comPanyBranch = 'Noida Sector 62';
+    const comPanyBranch = 'Noida Sector 6';
 
     const proofBlock = proofUrl
         ? `<div class="proof-section">&#128206; <strong>Payment Proof:</strong> <a href="${proofUrl}" target="_blank">${proofUrl}</a></div>`

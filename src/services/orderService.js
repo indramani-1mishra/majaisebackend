@@ -4,22 +4,26 @@ const Product = require("../modals/Product");
 const Equipment = require("../modals/Equipment");
 
 const createDirectOrder = async (userId, data) => {
-    const { 
-        productId, 
-        equipmentId, 
+    const {
+        productId,
+        equipmentId,
         orderType, // "product", "buy" (equipment), "rent" (equipment)
-        quantity = 1, 
+        quantity = 1,
         durationDays = 30,
-        shippingAddress, 
-        city, 
-        contactNumber, 
-        pincode, 
-        paymentId 
+        shippingAddress,
+        city,
+        contactNumber,
+        pincode,
+        paymentId,
+        orderByAdmin,
+
     } = data;
 
-    if (!shippingAddress || !city || !contactNumber || !paymentId) {
+    if ((!shippingAddress || !city || !contactNumber || !paymentId) && !orderByAdmin) {
         throw new Error("Missing required delivery or payment fields");
     }
+
+
 
     const orderItems = [];
     let totalAmount = 0;
@@ -77,7 +81,7 @@ const createDirectOrder = async (userId, data) => {
         }
 
         let unitPrice = 0;
-        let depositAmount = orderType === "rent" ? (equipment.bookingAmount || 500) : 0;
+        // let depositAmount = orderType === "rent" ? (equipment.bookingAmount || 500) : 0;
 
         if (orderType === "buy") {
             unitPrice = equipment.purchasePrice || 0;
@@ -85,7 +89,7 @@ const createDirectOrder = async (userId, data) => {
             unitPrice = equipment.rentPricePerMonth || 0;
         }
 
-        const totalPrice = (unitPrice * quantity) + depositAmount;
+        const totalPrice = (unitPrice * quantity);
         totalAmount = totalPrice;
 
         orderItems.push({
@@ -99,7 +103,6 @@ const createDirectOrder = async (userId, data) => {
                 startDate: new Date(),
                 endDate: new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000),
                 durationDays,
-                depositAmount,
                 renewalHistory: []
             } : undefined
         });

@@ -31,6 +31,10 @@
     {
       "name": "Refunds",
       "description": "Refund management endpoints for clients and job cards."
+    },
+    {
+      "name": "Rental Orders",
+      "description": "Endpoints to create, track, and manage equipment rentals, advance payments, and legal agreements."
     }
   ],
   "components": {
@@ -3002,6 +3006,437 @@
           },
           "401": {
             "description": "Unauthorized - Missing or invalid token"
+          }
+        }
+      }
+    },
+    "/api/rentals/create": {
+      "post": {
+        "tags": [
+          "Rental Orders"
+        ],
+        "summary": "Create Rental Equipment Order (Admin or Client)",
+        "description": "Creates an equipment rental order. If booked by Admin, floor staff can collect an initial Advance Payment (e.g. ₹10,000 cash). Automatically generates the Rental Agreement PDF and Advance Tax Invoice PDF, uploads to S3, and dispatches via WhatsApp to Client and Admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "clientdetails",
+                  "equipmentItems"
+                ],
+                "properties": {
+                  "orderedByRole": {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "user"
+                    ],
+                    "example": "admin"
+                  },
+                  "adminId": {
+                    "type": "string",
+                    "example": "600000000000000000000001"
+                  },
+                  "userid": {
+                    "type": "string",
+                    "description": "Optional for admin. If not provided, client account will be auto-created.",
+                    "example": "6548a73b4c9e8d0012f5a6b7"
+                  },
+                  "durationType": {
+                    "type": "string",
+                    "enum": [
+                      "month",
+                      "day"
+                    ],
+                    "example": "month"
+                  },
+                  "durationCount": {
+                    "type": "number",
+                    "example": 1
+                  },
+                  "rentstartDate": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-11-09"
+                  },
+                  "rentEndDate": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-12-09"
+                  },
+                  "securityDepositAmount": {
+                    "type": "number",
+                    "example": 5000
+                  },
+                  "isAdvanceAmountPaid": {
+                    "type": "boolean",
+                    "example": true
+                  },
+                  "advanceAmount": {
+                    "type": "number",
+                    "example": 3000
+                  },
+                  "paymentMethod": {
+                    "type": "string",
+                    "enum": [
+                      "cash",
+                      "upi",
+                      "card",
+                      "cheque",
+                      "netbanking"
+                    ],
+                    "example": "cash"
+                  },
+                  "note": {
+                    "type": "string",
+                    "example": "Delivered to patient room on ground floor"
+                  },
+                  "clientdetails": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "phone",
+                      "billingAddress",
+                      "city",
+                      "pincode"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "example": "Rajesh Sharma"
+                      },
+                      "phone": {
+                        "type": "string",
+                        "example": "9876543210"
+                      },
+                      "email": {
+                        "type": "string",
+                        "example": "rajesh@gmail.com"
+                      },
+                      "flatnumber": {
+                        "type": "string",
+                        "example": "102"
+                      },
+                      "societyname": {
+                        "type": "string",
+                        "example": "Green View Apts"
+                      },
+                      "billingAddress": {
+                        "type": "string",
+                        "example": "Sector 62"
+                      },
+                      "landmark": {
+                        "type": "string",
+                        "example": "Near City Hospital"
+                      },
+                      "city": {
+                        "type": "string",
+                        "example": "Noida"
+                      },
+                      "pincode": {
+                        "type": "string",
+                        "example": "201301"
+                      },
+                      "documentType": {
+                        "type": "string",
+                        "enum": [
+                          "aadhaar",
+                          "pan",
+                          "other"
+                        ],
+                        "example": "aadhaar"
+                      },
+                      "documentNumber": {
+                        "type": "string",
+                        "example": "1234-5678-9012"
+                      },
+                      "documentImages": {
+                        "type": "string",
+                        "example": "https://s3.amazonaws.com/safehand/doc.jpg"
+                      }
+                    }
+                  },
+                  "equipmentItems": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "equipmentId"
+                      ],
+                      "properties": {
+                        "equipmentId": {
+                          "type": "string",
+                          "example": "651a2f1b4c9e8d0012a4b3c1"
+                        },
+                        "quantity": {
+                          "type": "number",
+                          "example": 1
+                        }
+                      }
+                    }
+                  },
+                  "installedPhotos": {
+                    "type": "array",
+                    "description": "Optional real photos of equipment installed at client's home",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "photo"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "example": "Oxygen Concentrator Bedside Setup"
+                        },
+                        "photo": {
+                          "type": "string",
+                          "example": "https://s3.amazonaws.com/safehand/installed_oxygen.jpg"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Rental Order created successfully, Agreement and Advance Tax Invoice generated."
+          },
+          "400": {
+            "description": "Validation or calculation error"
+          }
+        }
+      }
+    },
+    "/api/rentals/all": {
+      "get": {
+        "tags": [
+          "Rental Orders"
+        ],
+        "summary": "Admin: Get all rental orders with filters and pagination",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          },
+          {
+            "name": "orderStatus",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "booked",
+                "confirmed",
+                "ongoing",
+                "completed",
+                "returned",
+                "cancelled"
+              ]
+            }
+          },
+          {
+            "name": "paymentStatus",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "paid",
+                "unpaid",
+                "partialpaid"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Search by order number, client name, phone, or city"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of rental orders"
+          }
+        }
+      }
+    },
+    "/api/rentals/my-rentals": {
+      "get": {
+        "tags": [
+          "Rental Orders"
+        ],
+        "summary": "Client Portal: Get my active rented equipment",
+        "responses": {
+          "200": {
+            "description": "List of active rental equipment for the logged-in client"
+          }
+        }
+      }
+    },
+    "/api/rentals/{id}": {
+      "get": {
+        "tags": [
+          "Rental Orders"
+        ],
+        "summary": "Get rental order details by ID or Order Number",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "SH-RNT-718293-4102"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rental order details with items, payments, agreement PDF and invoices"
+          },
+          "404": {
+            "description": "Order not found"
+          }
+        }
+      }
+    },
+    "/api/rentals/{id}/payment": {
+      "post": {
+        "tags": [
+          "Rental Orders"
+        ],
+        "summary": "Record Balance or Manual Payment",
+        "description": "Records a payment against the outstanding balance. Automatically generates the Final Settlement Tax Invoice when remaining balance reaches 0.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "670000000000000000000010"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "amount"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "number",
+                    "example": 5000
+                  },
+                  "paymentMethod": {
+                    "type": "string",
+                    "enum": [
+                      "cash",
+                      "upi",
+                      "card",
+                      "cheque",
+                      "netbanking"
+                    ],
+                    "example": "upi"
+                  },
+                  "gateway": {
+                    "type": "string",
+                    "enum": [
+                      "MANUAL",
+                      "ICICI",
+                      "KOTAK"
+                    ],
+                    "example": "MANUAL"
+                  },
+                  "transactionRef": {
+                    "type": "string",
+                    "example": "UPI-REF-998877"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment recorded and settlement invoice generated successfully"
+          },
+          "400": {
+            "description": "Invalid payment amount"
+          }
+        }
+      }
+    },
+    "/api/rentals/{id}/status": {
+      "patch": {
+        "tags": [
+          "Rental Orders"
+        ],
+        "summary": "Admin: Update rental order status",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderStatus": {
+                    "type": "string",
+                    "enum": [
+                      "confirmed",
+                      "ongoing",
+                      "completed",
+                      "returned",
+                      "cancelled"
+                    ],
+                    "example": "ongoing"
+                  },
+                  "note": {
+                    "type": "string",
+                    "example": "Equipment delivered and installed successfully"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status updated successfully"
           }
         }
       }
