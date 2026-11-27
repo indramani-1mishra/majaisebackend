@@ -73,7 +73,7 @@ const createLead = async (leadData) => {
     if (!leadData.phone) {
         throw new Error("Phone number is required");
     }
-    if (leadData.facebookLeadId) {
+    if (leadData?.facebookLeadId) {
         const isfacebookLeadExist = await workerleadRepo.getLeadByFacebookLeadId(leadData.facebookLeadId);
         if (isfacebookLeadExist) {
             throw new Error("Lead already exist with this facebook lead id");
@@ -265,7 +265,7 @@ const updateWorkerStatus = async (id, data = {}, user = null) => {
             if (hrInfo && hrInfo._id) {
                 updatePayload.assignedHr = hrInfo._id;
                 updatePayload.assignedHrAt = new Date();
-        updatePayload.activeRole = "hr";
+                updatePayload.activeRole = "hr";
             }
         } else if (data.assignedHr) {
             updatePayload.assignedHr = data.assignedHr;
@@ -933,10 +933,25 @@ const getLeadsByStatusAndAdmin = async (data = {}) => {
     });
 };
 
+/**
+ * Extracts and imports leads from an XLS spreadsheet using createLead
+ */
+const importLeadsFromXls = async (filePath, options = {}) => {
+    const { importWorkerLeadsFromXls } = require("../utils/importWorkerLeadsFromXls");
+    return await importWorkerLeadsFromXls(filePath, createLead, {
+        defaultRole: "GDA",
+        defaultStatus: "APPLIED",
+        defaultCallStatus: "PENDING",
+        source: "FACEBOOK",
+        ...options
+    });
+};
+
 module.exports = {
     sendOtp,
     verifyOtp,
     createLead,
+    importLeadsFromXls,
     getAllLeads,
     getLeadById,
     updateLead,

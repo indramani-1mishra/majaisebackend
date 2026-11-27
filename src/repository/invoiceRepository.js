@@ -129,27 +129,78 @@ const getInvoiceByDateRange = async (startDate, endDate) => {
 
 const getInvoiceByClientNameOrNumber = async (query) => {
     const { clientName, number } = query;
+    const term = (clientName || number || "").trim();
+
+    if (!term) {
+        return await Invoice.find({})
+            .populate({
+                path: "jobcard",
+                populate: { path: "serviceDetails.service" }
+            })
+            .populate("clientPayment")
+            .populate("rentalOrder")
+            .populate("paymentTransaction")
+            .sort({ invoiceDate: -1 });
+    }
+
     const JobCard = require("../modals/jobcartModel");
-    
-    const matchingJobCards = await JobCard.find({
-        $or: [
-            { "patientDetails.name": { $regex: clientName || number || "", $options: "i" } },
-            { "patientDetails.phone": { $regex: clientName || number || "", $options: "i" } },
-            { "inquiryId.name": { $regex: clientName || number || "", $options: "i" } },
-            { "inquiryId.phone": { $regex: clientName || number || "", $options: "i" } },
-            { "inquiryId.patientName": { $regex: clientName || number || "", $options: "i" } },
-            { "inquiryId.patientPhone": { $regex: clientName || number || "", $options: "i" } }
-        ]
-    }).select("_id");
-    
+    const RentalOrder = require("../modals/rentalOrder");
+    const PaymentTransaction = require("../modals/PaymentTransaction");
+
+    const regex = { $regex: term, $options: "i" };
+
+    const [matchingJobCards, matchingRentalOrders, matchingTransactions] = await Promise.all([
+        JobCard.find({
+            $or: [
+                { "patientDetails.name": regex },
+                { "patientDetails.phone": regex },
+                { "inquiryId.name": regex },
+                { "inquiryId.phone": regex },
+                { "inquiryId.patientName": regex },
+                { "inquiryId.patientPhone": regex }
+            ]
+        }).select("_id"),
+        RentalOrder.find({
+            $or: [
+                { "clientdetails.name": regex },
+                { "clientdetails.phone": regex },
+                { "rentalOrderNumber": regex }
+            ]
+        }).select("_id"),
+        PaymentTransaction.find({
+            $or: [
+                { "orderId": regex },
+                { "customerName": regex },
+                { "customerPhone": regex }
+            ]
+        }).select("_id")
+    ]);
+
     const jobCardIds = matchingJobCards.map(jc => jc._id);
-    
-    return await Invoice.find({ jobcard: { $in: jobCardIds } })
+    const rentalOrderIds = matchingRentalOrders.map(ro => ro._id);
+    const transactionIds = matchingTransactions.map(tx => tx._id);
+
+    const orConditions = [];
+    if (jobCardIds.length > 0) orConditions.push({ jobcard: { $in: jobCardIds } });
+    if (rentalOrderIds.length > 0) orConditions.push({ rentalOrder: { $in: rentalOrderIds } });
+    if (transactionIds.length > 0) orConditions.push({ paymentTransaction: { $in: transactionIds } });
+
+    if (!isNaN(Number(term))) {
+        orConditions.push({ invoiceNumber: Number(term) });
+    }
+
+    if (orConditions.length === 0) {
+        return [];
+    }
+
+    return await Invoice.find({ $or: orConditions })
         .populate({
             path: "jobcard",
             populate: { path: "serviceDetails.service" }
         })
         .populate("clientPayment")
+        .populate("rentalOrder")
+        .populate("paymentTransaction")
         .sort({ invoiceDate: -1 });
 };
 

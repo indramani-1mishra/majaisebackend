@@ -9,10 +9,11 @@ const upload = require("../middleware/multer");
 const rentalRepo = new RentalRepoClass(RentalOrder);
 const rentalService = new RentalEquipmentService(rentalRepo);
 
-// Multer middleware for Rental Order images (Client KYC Document + Equipment Installation Photos)
+// Multer middleware for Rental Order images (Client KYC Document + Equipment Installation Photos + Patient/Family Photo)
 const uploadRentalImages = upload.fields([
     { name: "documentImages", maxCount: 1 },
-    { name: "installedPhotos", maxCount: 10 }
+    { name: "installedPhotos", maxCount: 10 },
+    { name: "patientOrFamilyPhoto", maxCount: 1 }
 ]);
 
 /**
@@ -101,6 +102,12 @@ const createRentalOrderController = async (req, res) => {
                 : [];
 
             payload.installedPhotos = [...existingUrlPhotos, ...uploadedS3Photos];
+        }
+
+        // 3b. Handle Photo with Patient or Family from AWS S3 (req.files.patientOrFamilyPhoto)
+        if (req.files && req.files.patientOrFamilyPhoto && req.files.patientOrFamilyPhoto.length > 0) {
+            const patientPhotoFile = req.files.patientOrFamilyPhoto[0];
+            payload.patientOrFamilyPhoto = patientPhotoFile.location || patientPhotoFile.path;
         }
 
         // 4. Resolve creator identity & role
@@ -253,7 +260,9 @@ const getMyRentalOrdersController = async (req, res) => {
 const recordRentalPaymentController = async (req, res) => {
     try {
         const { id } = req.params;
-        const { amount, paymentMethod = "cash", gateway = "MANUAL", transactionRef } = req.body;
+        const { paymentMethod = "cash", gateway = "MANUAL", transactionRef } = req.body;
+        const amount = req.body?.paymentAmount;
+        console.log(id, amount, paymentMethod, gateway, transactionRef);
 
         if (!mongoose.Types.ObjectId.isValid(id)) {
             return res.status(400).json({

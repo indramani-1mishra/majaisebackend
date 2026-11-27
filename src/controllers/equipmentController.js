@@ -17,12 +17,34 @@ const parseEquipmentFields = (data) => {
     });
 
     // Parse numeric fields
-    const numFields = ['rating', 'reviewCount', 'rentPricePerMonth', 'purchasePrice', 'bookingAmount'];
+    const numFields = [
+        'rating',
+        'reviewCount',
+        'rentPricePerMonth',
+        'purchasePrice',
+        'bookingAmount',
+        'gstpercentage',
+        'finalRentalPricePerMonth',
+        'finalpurchasePrice'
+    ];
     numFields.forEach(field => {
-        if (parsed[field] !== undefined && parsed[field] !== '') {
-            parsed[field] = Number(parsed[field]);
+        if (
+            parsed[field] !== undefined &&
+            parsed[field] !== null &&
+            parsed[field] !== '' &&
+            parsed[field] !== 'null' &&
+            parsed[field] !== 'undefined'
+        ) {
+            const num = Number(parsed[field]);
+            if (!Number.isNaN(num)) {
+                parsed[field] = num;
+            }
         }
     });
+
+    if (parsed.hsnnumber && typeof parsed.hsnnumber === 'string') {
+        parsed.hsnnumber = parsed.hsnnumber.trim();
+    }
 
     return parsed;
 };
@@ -155,8 +177,8 @@ const getEquipmentsByCategoryController = async (req, res) => {
 
 const findEquipmentByTheirModeController = async (req, res) => {
     try {
-        const mode = req.params.mode || req.query.mode;
-        minimalFields = req?.query?.forRent;
+        const mode = req.params.mode || req.query.mode || "rent";
+        const minimalFields = req?.query?.forRent === 'true' || req?.query?.forRent === true;
         const id = req.query.categoryId || req.params.categoryId;
         console.log("mode", mode, id, minimalFields);
         const equipments = await equipmentService.findEquipmentByTheirMode(mode, id, minimalFields);

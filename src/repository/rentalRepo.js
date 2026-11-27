@@ -17,7 +17,7 @@ class RentalRepo {
 
         const query = this.#rentalOrderModal.find(filter)
             .populate('userid', 'name phone email')
-            .populate('items.equipmentId', 'name rentPricePerMonth isRentable pic')
+            .populate('items.equipmentId', 'name rentPricePerMonth finalRentalPricePerMonth gstpercentage hsnnumber isRentable pic')
             .populate('paymentTransaction.paymentId')
             .sort(sort)
             .skip(skip)
@@ -52,7 +52,7 @@ class RentalRepo {
     // 5. Get orders by Client ID (For client dashboard "My Rentals")
     async getRentalOrdersByUserId(userid) {
         return await this.#rentalOrderModal.find({ userid })
-            .populate('items.equipmentId', 'name pic rentPricePerMonth isRentable')
+            .populate('items.equipmentId', 'name pic rentPricePerMonth finalRentalPricePerMonth gstpercentage hsnnumber isRentable')
             .sort({ createdAt: -1 })
             .lean();
     }

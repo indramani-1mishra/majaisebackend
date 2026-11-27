@@ -36,6 +36,7 @@ const generateRentalAgreementTemplate = (orderData = {}) => {
         deliveryAddress = {},
         items = [],
         installedPhotos = [],
+        patientOrFamilyPhoto = "",
         grandTotal = 0,
         securityDepositAmount = 0,
         paidAmount = 0,
@@ -50,12 +51,18 @@ const generateRentalAgreementTemplate = (orderData = {}) => {
     const endDateFormatted = formatDate(rentEndDate);
     const durationText = `${duration.durationCount || 1} ${duration.durationType === "day" ? "Day(s)" : "Month(s)"}`;
 
+    const round2 = (v) => Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
+
     // Financial calculations
     const totalRent = (items || []).reduce((acc, item) => {
         const itemRent = Number(item.rentPrice || 0);
         const qty = Number(item.quantity || 1);
+        const tenureUnitRaw = String(item.duration?.durationType || duration.durationType || "month").toLowerCase();
         const tenureCount = Number(item.duration?.durationCount || duration.durationCount || 1);
-        return acc + (itemRent * tenureCount * qty);
+        const lineRent = tenureUnitRaw === "day"
+            ? round2((itemRent / 30) * tenureCount * qty)
+            : round2(itemRent * tenureCount * qty);
+        return round2(acc + lineRent);
     }, 0);
 
     const depositTotal = Number(securityDepositAmount || 0);
@@ -78,10 +85,13 @@ const generateRentalAgreementTemplate = (orderData = {}) => {
         const itemRent = Number(item.rentPrice || 0);
         const itemDeposit = Number(item.depositAmount || 0);
         const qty = Number(item.quantity || 1);
+        const tenureUnitRaw = String(item.duration?.durationType || duration.durationType || "month").toLowerCase();
         const tenureCount = Number(item.duration?.durationCount || duration.durationCount || 1);
-        const tenureUnit = (item.duration?.durationType || duration.durationType || "month") === "day" ? "Day(s)" : "Month(s)";
-        const lineRentTotal = itemRent * tenureCount * qty;
-        const lineTotal = lineRentTotal + (itemDeposit * qty);
+        const tenureUnit = tenureUnitRaw === "day" ? "Day(s)" : "Month(s)";
+        const lineRentTotal = tenureUnitRaw === "day"
+            ? round2((itemRent / 30) * tenureCount * qty)
+            : round2(itemRent * tenureCount * qty);
+        const lineTotal = round2(lineRentTotal + (itemDeposit * qty));
 
         return `
             <tr>
@@ -109,6 +119,12 @@ const generateRentalAgreementTemplate = (orderData = {}) => {
             if (Array.isArray(item.installedPhotos)) {
                 allInstalledPhotos.push(...item.installedPhotos);
             }
+        });
+    }
+    if (patientOrFamilyPhoto && typeof patientOrFamilyPhoto === "string" && patientOrFamilyPhoto.trim()) {
+        allInstalledPhotos.push({
+            name: "Photo with Patient / Family",
+            photo: patientOrFamilyPhoto.trim()
         });
     }
     const validInstalledPhotos = allInstalledPhotos.filter(p => p && (p.photo || p.url));

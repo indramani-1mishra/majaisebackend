@@ -32,8 +32,12 @@
   "main": "server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js",
-    "test": "node ./src/utils/serviceInvocetemplate.test.js && node ./test_location_monitoring.js && node ./test_duty_confirmation.js"
+    "dev": "nodemon --exec tsx src/server.js",
+    "build": "tsc",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "test:legacy": "node ./src/utils/serviceInvocetemplate.test.js && node ./test_location_monitoring.js && node ./test_duty_confirmation.js"
   },
   "repository": {
     "type": "git",
@@ -46,5 +50,14 @@
   "bugs": {
     "url": "https://github.com/indramani-1mishra/safehandbackend/issues"
   },
-  "homepage": "https://github.com/indramani-1mishra/safehandbackend#readme"
+  "homepage": "https://github.com/indramani-1mishra/safehandbackend#readme",
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.6",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
 }

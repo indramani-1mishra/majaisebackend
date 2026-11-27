@@ -35,6 +35,34 @@ const rentalEquipmentItem = new mongoose.Schema({
         type: Number,
         required: true
     },
+    basePrice: {
+        type: Number,
+        default: 0
+    },
+    offerPrice: {
+        type: Number,
+        default: null
+    },
+    isOfferApplied: {
+        type: Boolean,
+        default: false
+    },
+    includeGst: {
+        type: Boolean,
+        default: false
+    },
+    gstPercentage: {
+        type: Number,
+        default: 0
+    },
+    gstAmount: {
+        type: Number,
+        default: 0
+    },
+    hsnnumber: {
+        type: String,
+        default: ""
+    },
     depositAmount: {
         type: Number,
         default: 0
@@ -73,6 +101,11 @@ const rentalEquipmentOrderSchema = new mongoose.Schema({
             default: Date.now
         }
     }],
+    patientOrFamilyPhoto: {
+        type: String,
+        default: "",
+        trim: true
+    },
     orderStatus: {
         type: String,
         enum: ['booked', 'confirmed', 'ongoing', 'completed', 'returned', 'cancelled'],

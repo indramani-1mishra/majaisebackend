@@ -83,10 +83,12 @@ const createDirectOrder = async (userId, data) => {
         let unitPrice = 0;
         // let depositAmount = orderType === "rent" ? (equipment.bookingAmount || 500) : 0;
 
+        const gst = Number(equipment.gstpercentage || 0);
+        const round2 = (v) => Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
         if (orderType === "buy") {
-            unitPrice = equipment.purchasePrice || 0;
+            unitPrice = equipment.finalpurchasePrice ?? round2((equipment.purchasePrice || 0) * (1 + gst / 100));
         } else {
-            unitPrice = equipment.rentPricePerMonth || 0;
+            unitPrice = equipment.finalRentalPricePerMonth ?? round2((equipment.rentPricePerMonth || 0) * (1 + gst / 100));
         }
 
         const totalPrice = (unitPrice * quantity);

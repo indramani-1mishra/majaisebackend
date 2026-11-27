@@ -45,17 +45,60 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
     const endDateFormatted = formatDate(rentEndDate);
     const durationText = `${duration.durationCount || 1} ${duration.durationType === "day" ? "Day(s)" : "Month(s)"}`;
 
+    const round2 = (v) => Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
+
     // Precise Rental Calculation (Excluding any Security Deposit)
-    const totalRent = (items || []).reduce((acc, item) => {
-        const itemRent = Number(item.rentPrice || 0);
+    let totalTaxableValue = 0;
+    let totalGstAmount = 0;
+    let calculatedTotalRent = 0;
+
+    const itemCalculations = (items || []).map((item) => {
+        const finalRate = Number(item.rentPrice || 0);
+        const gstPct = Number(item.gstPercentage || 0);
         const qty = Number(item.quantity || 1);
+        const tenureUnitRaw = String(item.duration?.durationType || duration.durationType || "month").toLowerCase();
         const tenureCount = Number(item.duration?.durationCount || duration.durationCount || 1);
-        return acc + (itemRent * tenureCount * qty);
-    }, 0) || Math.max(0, Number(grandTotal) - Number(securityDepositAmount || 0));
+        const tenureUnit = tenureUnitRaw === "day" ? "Day(s)" : "Month(s)";
+
+        const baseRate = item.basePrice && Number(item.basePrice) > 0
+            ? Number(item.basePrice)
+            : (gstPct > 0 ? round2(finalRate / (1 + gstPct / 100)) : finalRate);
+        const unitGstAmt = item.gstAmount !== undefined && item.gstAmount !== null && Number(item.gstAmount) >= 0
+            ? Number(item.gstAmount)
+            : round2(Math.max(0, finalRate - baseRate));
+
+        const multiplier = tenureUnitRaw === "day" ? (tenureCount / 30) * qty : tenureCount * qty;
+        const lineTaxable = round2(baseRate * multiplier);
+        const lineGst = round2(unitGstAmt * multiplier);
+        const lineRentTotal = round2(finalRate * multiplier);
+
+        totalTaxableValue = round2(totalTaxableValue + lineTaxable);
+        totalGstAmount = round2(totalGstAmount + lineGst);
+        calculatedTotalRent = round2(calculatedTotalRent + lineRentTotal);
+
+        return {
+            item,
+            finalRate,
+            baseRate,
+            gstPct,
+            unitGstAmt,
+            qty,
+            tenureCount,
+            tenureUnit,
+            lineTaxable,
+            lineGst,
+            lineRentTotal
+        };
+    });
+
+    const totalRent = calculatedTotalRent || Math.max(0, Number(grandTotal) - Number(securityDepositAmount || 0));
+    if (calculatedTotalRent === 0 && totalRent > 0) {
+        totalTaxableValue = totalRent;
+    }
 
     const invoiceTotal = totalRent;
     const invoicePaid = Math.min(Number(amountPaid || 0), invoiceTotal);
-    const invoiceDue = Math.max(0, invoiceTotal - invoicePaid);
+    const invoiceDue = Math.max(0, round2(invoiceTotal - invoicePaid));
 
     const isFullyPaid = invoiceDue <= 0;
     const paymentStatusBadge = isFullyPaid ? "PAID IN FULL" : (invoicePaid > 0 ? "PARTIAL PAID" : "UNPAID");
@@ -71,23 +114,37 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
     ].filter(Boolean).join(", ");
 
     // Items table rows (Strictly Rental Charges, No Deposit)
-    const itemsHtml = (items || []).map((item, index) => {
-        const itemRent = Number(item.rentPrice || 0);
-        const qty = Number(item.quantity || 1);
-        const tenureCount = Number(item.duration?.durationCount || duration.durationCount || 1);
-        const tenureUnit = (item.duration?.durationType || duration.durationType || "month") === "day" ? "Day(s)" : "Month(s)";
-        const lineRentTotal = itemRent * tenureCount * qty;
+    const itemsHtml = itemCalculations.map((calc, index) => {
+        const {
+            item,
+            finalRate,
+            baseRate,
+            gstPct,
+            qty,
+            tenureCount,
+            tenureUnit,
+            lineGst,
+            lineRentTotal
+        } = calc;
+        const hsnLabel = item.hsnnumber ? `HSN: ${item.hsnnumber} &middot; ` : "";
+        const offerBadge = item.isOfferApplied
+            ? `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:#e0f2fe;color:#0369a1;font-size:8.5px;font-weight:700;">OFFER PRICE</span>`
+            : "";
 
         return `
             <tr>
                 <td style="text-align: center; font-weight: 600; color: #64748b;">${index + 1}</td>
                 <td>
-                    <div style="font-weight: 700; color: #0f172a; font-size: 12px;">${item.equipmentName || "Medical Equipment"}</div>
-                    <div style="font-size: 10px; color: #0f766e; margin-top: 2px;">SAC: 997312 &middot; Leasing / Rental of Medical &amp; Healthcare Equipment</div>
+                    <div style="font-weight: 700; color: #0f172a; font-size: 12px;">${item.equipmentName || "Medical Equipment"}${offerBadge}</div>
+                    <div style="font-size: 9.5px; color: #0f766e; margin-top: 2px;">${hsnLabel}SAC: 997312 &middot; Medical Equipment Rental</div>
                 </td>
                 <td style="text-align: center; color: #475569; font-size: 11px;">${tenureCount} ${tenureUnit}</td>
                 <td style="text-align: center; font-weight: 700; color: #0f172a;">${qty}</td>
-                <td style="text-align: right; color: #334155;">${formatCurrency(itemRent)} / mo</td>
+                <td style="text-align: right; color: #334155;">${formatCurrency(baseRate)} / mo</td>
+                <td style="text-align: center; color: #0f766e; font-weight: 600; font-size: 10.5px;">
+                    ${gstPct}%<br><span style="color:#64748b;font-size:9.5px;">(${formatCurrency(lineGst)})</span>
+                </td>
+                <td style="text-align: right; color: #0f172a; font-weight: 600;">${formatCurrency(finalRate)} / mo</td>
                 <td style="text-align: right; font-weight: 700; color: #0f766e; font-size: 12px;">${formatCurrency(lineRentTotal)}</td>
             </tr>
         `;
@@ -423,16 +480,18 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
         <table>
             <thead>
                 <tr>
-                    <th style="width: 35px;">#</th>
-                    <th>Equipment Description &amp; Services</th>
-                    <th style="width: 75px; text-align: center;">Duration</th>
-                    <th style="width: 45px; text-align: center;">Qty</th>
-                    <th style="width: 105px; text-align: right;">Rental Rate</th>
-                    <th style="width: 110px; text-align: right;">Total Amount</th>
+                    <th style="width: 30px;">#</th>
+                    <th>Equipment Description &amp; HSN/SAC</th>
+                    <th style="width: 68px; text-align: center;">Duration</th>
+                    <th style="width: 38px; text-align: center;">Qty</th>
+                    <th style="width: 88px; text-align: right;">Offer / Base</th>
+                    <th style="width: 72px; text-align: center;">GST</th>
+                    <th style="width: 88px; text-align: right;">Final Rate</th>
+                    <th style="width: 96px; text-align: right;">Total Amount</th>
                 </tr>
             </thead>
             <tbody>
-                ${itemsHtml || `<tr><td colspan="6" style="text-align: center; color: #64748b;">No equipment items found</td></tr>`}
+                ${itemsHtml || `<tr><td colspan="8" style="text-align: center; color: #64748b;">No equipment items found</td></tr>`}
             </tbody>
         </table>
 
@@ -452,15 +511,15 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
 
             <div class="summary-box">
                 <div class="summary-row">
-                    <span>Rental Services Subtotal:</span>
-                    <span style="font-weight: 600; color: #0f172a;">${formatCurrency(invoiceTotal)}</span>
+                    <span>Taxable Base Value (SAC 997312):</span>
+                    <span style="font-weight: 600; color: #0f172a;">${formatCurrency(totalTaxableValue)}</span>
                 </div>
                 <div class="summary-row">
-                    <span>Taxable Value (SAC 997312):</span>
-                    <span>${formatCurrency(invoiceTotal)}</span>
+                    <span>Total GST Tax:</span>
+                    <span style="font-weight: 600; color: #0f766e;">+ ${formatCurrency(totalGstAmount)}</span>
                 </div>
                 <div class="summary-row total">
-                    <span>Total Invoice Amount:</span>
+                    <span>Total Invoice Amount (incl. GST):</span>
                     <span>${formatCurrency(invoiceTotal)}</span>
                 </div>
                 <div class="summary-row paid">

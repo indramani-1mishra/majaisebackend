@@ -195,10 +195,12 @@ const processCheckoutService = async (userId, checkoutData) => {
             let depositAmount = eqItem.orderType === "rent" ? (equipmentObj.bookingAmount || eqData.bookingAmountPaid || 500) : 0;
             let durationDays = eqItem.durationDays || 30; // default rental duration
 
+            const gst = Number(equipmentObj.gstpercentage || 0);
+            const round2 = (v) => Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
             if (eqItem.orderType === "buy") {
-                unitPrice = equipmentObj.purchasePrice || equipmentObj.price || 0;
+                unitPrice = equipmentObj.finalpurchasePrice ?? round2((equipmentObj.purchasePrice || equipmentObj.price || 0) * (1 + gst / 100));
             } else {
-                unitPrice = equipmentObj.rentPricePerMonth || 0;
+                unitPrice = equipmentObj.finalRentalPricePerMonth ?? round2((equipmentObj.rentPricePerMonth || 0) * (1 + gst / 100));
             }
 
             const itemTotalPrice = (unitPrice * eqItem.quantity) + depositAmount;

@@ -169,6 +169,8 @@ createDefaultAdmin();
 
 const { startPaymentReminderCron } = require('./services/paymentReminderService');
 const { startDutyConfirmationScheduler } = require('./services/checkInReminderService');
+
+const scheduleReminder = require('./utils/checkValidityofRenalOrder');
 //const { startGKQuestionCron } = require('./services/gkQuestionCronService');
 const TESTINGPORT = 5001;
 // Change to "production" for production environment
@@ -187,6 +189,7 @@ server.listen(CURRENT_PORT, async () => {
         await migrateSkills();
         const migrateServiceSkillCategories = require('./utils/migrateServiceSkillCategories');
         await migrateServiceSkillCategories();
+        await scheduleReminder();
     } catch (migErr) {
         console.error("Skill migration warning:", migErr.message);
     }

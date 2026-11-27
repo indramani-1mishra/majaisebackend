@@ -22,7 +22,11 @@ class RentanEquipmentService {
             rentstartDate, rentEndDate, durationType, durationCount, note } = data;
         // take the equipment details    
         const equipmentItems = data.equipmentItems;
-        const { isAdvanceAmountPaid, advanceAmount, paymentMethod, installedPhotos } = data;
+        const { isAdvanceAmountPaid, advanceAmount, paymentMethod, installedPhotos, patientOrFamilyPhoto } = data;
+
+        const round2 = (v) => Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
+        const normalizedDurationType = String(durationType || "month").toLowerCase() === "day" ? "day" : "month";
+        const normalizedDurationCount = Math.max(1, Number(durationCount || 1));
 
         // check who ordered the equipment: user or admin
         const role = (orderedByRole || "").toLowerCase();
@@ -85,7 +89,7 @@ class RentanEquipmentService {
 
         // loop through equipment items and validate
         for (const item of equipmentItems) {
-            let { equipmentId, quantity } = item;
+            let { equipmentId, quantity, offerPrice, offerprice, includeGst } = item;
             console.log("item", item);
 
             if (!equipmentId || !mongoose.Types.ObjectId.isValid(equipmentId)) {
@@ -110,18 +114,63 @@ class RentanEquipmentService {
                 throw new Error(`equipment ${equipment.name} is not rentable`);
             }
 
+            const gstPercentage = Number(equipment.gstpercentage || 0);
+            const rawOfferPrice = offerPrice !== undefined ? offerPrice : offerprice;
+            const parsedOffer = (rawOfferPrice !== undefined && rawOfferPrice !== null && rawOfferPrice !== '')
+                ? Number(rawOfferPrice)
+                : null;
+            const hasValidOffer = OrderByAdmin && parsedOffer !== null && Number.isFinite(parsedOffer) && parsedOffer > 0;
+            const isGstIncluded = Boolean(includeGst === true || includeGst === 'true');
+
+            let basePrice = 0;
+            let gstAmount = 0;
+            let finalPrice = 0;
+
+            if (hasValidOffer) {
+                if (isGstIncluded) {
+                    finalPrice = round2(parsedOffer);
+                    basePrice = gstPercentage > 0
+                        ? round2(finalPrice / (1 + gstPercentage / 100))
+                        : finalPrice;
+                    gstAmount = round2(Math.max(0, finalPrice - basePrice));
+                } else {
+                    basePrice = round2(parsedOffer);
+                    gstAmount = round2(basePrice * (gstPercentage / 100));
+                    finalPrice = round2(basePrice + gstAmount);
+                }
+            } else {
+                basePrice = round2(equipment.rentPricePerMonth || 0);
+                finalPrice = Number(
+                    equipment.finalRentalPricePerMonth ?? round2(basePrice * (1 + gstPercentage / 100))
+                );
+                gstAmount = round2(Math.max(0, finalPrice - basePrice));
+            }
+
             const rentalData = {
                 equipmentId: equipmentId,
                 equipmentName: equipment.name,
                 quantity: quantity,
                 status: "booked",
-                rentPrice: Number(equipment.rentPricePerMonth || 0),
+                rentPrice: finalPrice,
+                basePrice: basePrice,
+                offerPrice: hasValidOffer ? round2(parsedOffer) : null,
+                isOfferApplied: hasValidOffer,
+                includeGst: hasValidOffer ? isGstIncluded : true,
+                gstPercentage: gstPercentage,
+                gstAmount: gstAmount,
+                hsnnumber: equipment.hsnnumber || "",
+                duration: {
+                    durationType: normalizedDurationType,
+                    durationCount: normalizedDurationCount
+                }
             };
 
             items.push(rentalData);
 
-            const durationMonths = durationType === 'month' ? (durationCount || 1) : 1;
-            grandTotal += Number(equipment.rentPricePerMonth || 0) * Number(quantity || 1) * Number(durationMonths || 1);
+            const lineTotal = normalizedDurationType === 'day'
+                ? round2((finalPrice / 30) * normalizedDurationCount * Number(quantity || 1))
+                : round2(finalPrice * normalizedDurationCount * Number(quantity || 1));
+            grandTotal = round2(grandTotal + lineTotal);
         }
 
         const depositAmount = Number(securityDepositAmount || 0);
@@ -155,6 +204,7 @@ class RentanEquipmentService {
             userid: userid,
             items: items || [],
             installedPhotos: sanitizedInstalledPhotos,
+            patientOrFamilyPhoto: typeof patientOrFamilyPhoto === 'string' ? patientOrFamilyPhoto.trim() : "",
             orderStatus: userOrders ? "booked" : "confirmed",
             clientdetails: {
                 name: name || user?.name,
@@ -186,8 +236,8 @@ class RentanEquipmentService {
             rentstartDate: rentstartDate ? new Date(rentstartDate) : new Date(),
             rentEndDate: rentEndDate ? new Date(rentEndDate) : new Date(),
             duration: {
-                durationType: durationType || "month",
-                durationCount: durationCount || 1
+                durationType: normalizedDurationType,
+                durationCount: normalizedDurationCount
             },
             orderedBy: userOrders ? userid : adminId,
             orderedByRole: userOrders ? "user" : "admin",
