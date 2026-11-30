@@ -6,6 +6,7 @@ const { generateServiceInvoiceTemplate } = require("../utils/serviceInvocetempla
 const { generateRentalInvoiceTemplate } = require("../utils/rentalInvoiceTemplate");
 const { uploadPdfToS3 } = require("../utils/s3Upload");
 const { sendInvoiceOnWhatsapp } = require("../utils/sendInvoiceonwhatsapp");
+const { resolveOrderGstContext } = require("../utils/gstStateHelper");
 
 /**
  * Universal Invoice Creation Service
@@ -45,6 +46,8 @@ const createInvoiceService = async (data = {}) => {
             invoiceType: "jobcard",
             jobcard,
             clientPayment,
+            amountPaid: Number(paymentExists.amount || 0),
+            remainingBalance: Number(paymentExists.remainingAmount || 0),
             invoicepdf: ""
         });
     } catch (createErr) {
@@ -132,7 +135,9 @@ const createRentalInvoiceService = async (data = {}) => {
     const RentalOrder = require("../modals/rentalOrder");
     const PaymentTransaction = require("../modals/PaymentTransaction");
 
-    const order = await RentalOrder.findById(rentalOrderId).lean();
+    const order = await RentalOrder.findById(rentalOrderId)
+        .populate("items.equipmentId", "name gstpercentage hsnnumber rentPricePerMonth finalRentalPricePerMonth")
+        .lean();
     if (!order) {
         throw new Error(`Rental order not found with ID: ${rentalOrderId}`);
     }
@@ -177,6 +182,16 @@ const createRentalInvoiceService = async (data = {}) => {
         invoicepdf: ""
     });
 
+    const fallbackGstContext = resolveOrderGstContext({
+        deliveryPincode: order.deliveryAddress?.pincode,
+        deliveryState: order.deliveryAddress?.state,
+        deliveryCity: order.deliveryAddress?.city,
+        companyGstin: order.companyGstin,
+    });
+    const hasSavedTaxMode = typeof order.isSameState === "boolean" && Boolean(order.gstType);
+    const resolvedIsSameState = hasSavedTaxMode ? order.isSameState : fallbackGstContext.isSameState;
+    const resolvedGstType = hasSavedTaxMode ? order.gstType : fallbackGstContext.gstType;
+
     // Prepare template data
     const invoiceTemplateData = {
         invoiceNumber: invoiceRecord.invoiceNumber,
@@ -191,6 +206,12 @@ const createRentalInvoiceService = async (data = {}) => {
         items: order.items,
         grandTotal: order.grandTotal,
         securityDepositAmount: order.securityDepositAmount,
+        isSameState: resolvedIsSameState,
+        gstType: resolvedGstType,
+        companyGstin: order.companyGstin || fallbackGstContext.companyGstin,
+        companyStateCode: order.companyStateCode || fallbackGstContext.companyStateCode,
+        placeOfSupplyState: order.placeOfSupplyState || fallbackGstContext.placeOfSupplyState,
+        placeOfSupplyStateCode: order.placeOfSupplyStateCode || fallbackGstContext.placeOfSupplyStateCode,
         amountPaid,
         remainingBalance,
         paymentMethod: transaction?.paymentMethod || (order.paymentTransaction?.[0]?.paymentMethod) || "cash",

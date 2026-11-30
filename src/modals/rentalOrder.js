@@ -59,6 +59,30 @@ const rentalEquipmentItem = new mongoose.Schema({
         type: Number,
         default: 0
     },
+    cgstPercentage: {
+        type: Number,
+        default: 0
+    },
+    sgstPercentage: {
+        type: Number,
+        default: 0
+    },
+    igstPercentage: {
+        type: Number,
+        default: 0
+    },
+    cgstAmount: {
+        type: Number,
+        default: 0
+    },
+    sgstAmount: {
+        type: Number,
+        default: 0
+    },
+    igstAmount: {
+        type: Number,
+        default: 0
+    },
     hsnnumber: {
         type: String,
         default: ""
@@ -157,7 +181,8 @@ const rentalEquipmentOrderSchema = new mongoose.Schema({
         landmark: { type: String },
         flatnumber: { type: String },
         societyname: { type: String },
-        city: { type: String, required: true }
+        city: { type: String, required: true },
+        state: { type: String, trim: true, default: "" }
     },
     paymentStatus: {
         type: String,
@@ -203,6 +228,35 @@ const rentalEquipmentOrderSchema = new mongoose.Schema({
     securityDepositAmount: {
         type: Number,
         default: 0
+    },
+    isSameState: {
+        type: Boolean,
+        default: true
+    },
+    gstType: {
+        type: String,
+        enum: ['CGST_SGST', 'IGST'],
+        default: 'CGST_SGST'
+    },
+    companyGstin: {
+        type: String,
+        default: "09ABTCS3294F1ZP",
+        trim: true
+    },
+    companyStateCode: {
+        type: String,
+        default: "09",
+        trim: true
+    },
+    placeOfSupplyState: {
+        type: String,
+        default: "",
+        trim: true
+    },
+    placeOfSupplyStateCode: {
+        type: String,
+        default: "",
+        trim: true
     },
     paidAmount: {
         type: Number,

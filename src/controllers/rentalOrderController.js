@@ -80,6 +80,9 @@ const createRentalOrderController = async (req, res) => {
         if (payload.durationCount !== undefined) {
             payload.durationCount = Number(payload.durationCount) || 1;
         }
+        if (payload.isSameState !== undefined) {
+            payload.isSameState = String(payload.isSameState) === "true";
+        }
 
         // 2. Handle KYC Document Image from AWS S3 (req.files.documentImages)
         if (req.files && req.files.documentImages && req.files.documentImages.length > 0) {

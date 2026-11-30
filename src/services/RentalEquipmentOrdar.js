@@ -6,6 +6,7 @@ const { autoCreateClientAccountService } = require("./clientservice");
 const PaymentTransaction = require("../modals/PaymentTransaction");
 const { generateAndSendRentalAgreement } = require("./rentalAgreementService");
 const { createRentalInvoiceService } = require("./invoiceService");
+const { resolveOrderGstContext, splitGstAmount } = require("../utils/gstStateHelper");
 
 class RentanEquipmentService {
     #RentalRepo;
@@ -16,10 +17,11 @@ class RentanEquipmentService {
     async createRenatlOrdar(data) {
         console.log(data);
         // take the details of user to rent the equipment
-        const { name, phone, email, pincode, landmark, flatnumber, societyname, billingAddress, city, documentType, documentNumber, documentImages } = data.clientdetails;
+        const { name, phone, email, pincode, landmark, flatnumber, societyname, billingAddress, city, state, documentType, documentNumber, documentImages } = data.clientdetails;
         // take the order details 
         let { orderedByRole, userid, securityDepositAmount, adminId,
-            rentstartDate, rentEndDate, durationType, durationCount, note } = data;
+            rentstartDate, rentEndDate, durationType, durationCount, note,
+            branchCode, companyGstin, isSameState } = data;
         // take the equipment details    
         const equipmentItems = data.equipmentItems;
         const { isAdvanceAmountPaid, advanceAmount, paymentMethod, installedPhotos, patientOrFamilyPhoto } = data;
@@ -87,6 +89,15 @@ class RentanEquipmentService {
         }
         console.log("equipmentItems", equipmentItems);
 
+        const gstContext = resolveOrderGstContext({
+            deliveryPincode: pincode,
+            deliveryState: state,
+            deliveryCity: city,
+            branchCode,
+            companyGstin,
+            isSameStateOverride: isSameState,
+        });
+
         // loop through equipment items and validate
         for (const item of equipmentItems) {
             let { equipmentId, quantity, offerPrice, offerprice, includeGst } = item;
@@ -146,6 +157,8 @@ class RentanEquipmentService {
                 gstAmount = round2(Math.max(0, finalPrice - basePrice));
             }
 
+            const taxSplit = splitGstAmount(gstAmount, gstPercentage, gstContext.isSameState);
+
             const rentalData = {
                 equipmentId: equipmentId,
                 equipmentName: equipment.name,
@@ -158,6 +171,12 @@ class RentanEquipmentService {
                 includeGst: hasValidOffer ? isGstIncluded : true,
                 gstPercentage: gstPercentage,
                 gstAmount: gstAmount,
+                cgstPercentage: taxSplit.cgstPercentage,
+                sgstPercentage: taxSplit.sgstPercentage,
+                igstPercentage: taxSplit.igstPercentage,
+                cgstAmount: taxSplit.cgstAmount,
+                sgstAmount: taxSplit.sgstAmount,
+                igstAmount: taxSplit.igstAmount,
                 hsnnumber: equipment.hsnnumber || "",
                 duration: {
                     durationType: normalizedDurationType,
@@ -174,8 +193,8 @@ class RentanEquipmentService {
         }
 
         const depositAmount = Number(securityDepositAmount || 0);
-        // Order Grand Total is total rental charges + refundable security deposit
-        const orderGrandTotal = grandTotal + depositAmount;
+        // Order Grand Total is total rental charges (refundable security deposit is stored separately)
+        const orderGrandTotal = grandTotal;
 
         // Validate advance payment amount before creating the order
         if (isAdvanceAmountPaid && advanceAmount) {
@@ -222,12 +241,19 @@ class RentanEquipmentService {
                 landmark,
                 flatnumber,
                 city: city,
+                state: state || gstContext.placeOfSupplyState || "",
                 societyname
             },
             paymentStatus: 'unpaid',
             paymentTransaction: [],
             grandTotal: orderGrandTotal,
             securityDepositAmount: depositAmount,
+            isSameState: gstContext.isSameState,
+            gstType: gstContext.gstType,
+            companyGstin: gstContext.companyGstin,
+            companyStateCode: gstContext.companyStateCode,
+            placeOfSupplyState: gstContext.placeOfSupplyState,
+            placeOfSupplyStateCode: gstContext.placeOfSupplyStateCode,
             isAdvanceAmountPaid: Boolean(isAdvanceAmountPaid && advanceAmount > 0),
             advanceAmount: (isAdvanceAmountPaid && advanceAmount > 0) ? Number(advanceAmount) : 0,
             paidAmount: 0,

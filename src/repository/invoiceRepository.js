@@ -1,5 +1,13 @@
 const Invoice = require("../modals/invoiceModel");
 
+const RENTAL_ORDER_POPULATE = {
+    path: "rentalOrder",
+    populate: {
+        path: "items.equipmentId",
+        select: "name pic gstpercentage hsnnumber rentPricePerMonth finalRentalPricePerMonth"
+    }
+};
+
 const createInvoice = async (data) => {
     return await Invoice.create(data);
 };
@@ -11,7 +19,7 @@ const getInvoiceById = async (id) => {
             populate: { path: "serviceDetails.service" }
         })
         .populate("clientPayment")
-        .populate("rentalOrder")
+        .populate(RENTAL_ORDER_POPULATE)
         .populate("paymentTransaction")
         .sort({ createdAt: -1 });
 };
@@ -23,7 +31,7 @@ const getInvoiceByInvoiceNumber = async (invoiceNumber) => {
             populate: { path: "serviceDetails.service" }
         })
         .populate("clientPayment")
-        .populate("rentalOrder")
+        .populate(RENTAL_ORDER_POPULATE)
         .populate("paymentTransaction")
         .sort({ createdAt: -1 });
 };
@@ -44,7 +52,7 @@ const getInvoices = async (query = {}) => {
             populate: { path: "serviceDetails.service" }
         })
         .populate("clientPayment")
-        .populate("rentalOrder")
+        .populate(RENTAL_ORDER_POPULATE)
         .populate("paymentTransaction")
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
@@ -81,7 +89,7 @@ const getInvoiceByRentalOrderAndPayment = async (rentalOrderId, paymentTransacti
 
 const getInvoicesByRentalOrderId = async (rentalOrderId) => {
     return await Invoice.find({ rentalOrder: rentalOrderId })
-        .populate("rentalOrder")
+        .populate(RENTAL_ORDER_POPULATE)
         .populate("paymentTransaction")
         .sort({ createdAt: -1 });
 };
@@ -96,7 +104,7 @@ const updateInvoice = async (id, data) => {
             populate: { path: "serviceDetails.service" }
         })
         .populate("clientPayment")
-        .populate("rentalOrder")
+        .populate(RENTAL_ORDER_POPULATE)
         .populate("paymentTransaction");
 };
 

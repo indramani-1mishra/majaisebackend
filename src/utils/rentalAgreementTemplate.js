@@ -66,8 +66,8 @@ const generateRentalAgreementTemplate = (orderData = {}) => {
     }, 0);
 
     const depositTotal = Number(securityDepositAmount || 0);
-    // Grand Total is Total Rent + Refundable Security Deposit
-    const contractGrandTotal = Number(grandTotal) > totalRent ? Number(grandTotal) : (totalRent + depositTotal);
+    // Total Contract Value covers rental charges only; Refundable Security Deposit is displayed separately
+    const contractGrandTotal = Number(grandTotal) > totalRent ? Number(grandTotal) : totalRent;
     const contractRemaining = Math.max(0, contractGrandTotal - Number(paidAmount || 0));
 
     // Full address formatting

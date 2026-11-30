@@ -18,7 +18,9 @@ const generateAndSendRentalAgreement = async (orderId) => {
             throw new Error("Order ID is required to generate rental agreement");
         }
 
-        const order = await RentalOrder.findById(orderId).lean();
+        const order = await RentalOrder.findById(orderId)
+            .populate("items.equipmentId", "name gstpercentage hsnnumber rentPricePerMonth finalRentalPricePerMonth")
+            .lean();
         if (!order) {
             throw new Error(`Rental order not found with ID: ${orderId}`);
         }

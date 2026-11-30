@@ -3,6 +3,8 @@
  * Executive print-ready HTML invoice for Safehand Lifecare
  */
 
+const { resolveOrderGstContext, splitGstAmount } = require("./gstStateHelper");
+
 const formatCurrency = (amount) => {
     const num = Number(amount) || 0;
     return "₹" + num.toLocaleString("en-IN");
@@ -33,6 +35,12 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
         items = [],
         grandTotal = 0,
         securityDepositAmount = 0,
+        isSameState,
+        gstType,
+        companyGstin,
+        companyStateCode,
+        placeOfSupplyState,
+        placeOfSupplyStateCode,
         amountPaid = 0,
         remainingBalance = 0,
         paymentMethod = "cash",
@@ -47,23 +55,50 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
 
     const round2 = (v) => Math.round((Number(v || 0) + Number.EPSILON) * 100) / 100;
 
+    const resolvedGstCtx = resolveOrderGstContext({
+        deliveryPincode: deliveryAddress.pincode,
+        deliveryState: deliveryAddress.state,
+        deliveryCity: deliveryAddress.city,
+        companyGstin,
+        isSameStateOverride: typeof isSameState === "boolean"
+            ? isSameState
+            : (gstType ? gstType === "CGST_SGST" : undefined),
+    });
+    const effectiveIsSameState = resolvedGstCtx.isSameState;
+    const effectiveCompanyGstin = companyGstin || resolvedGstCtx.companyGstin || "09ABTCS3294F1ZP";
+    const effectivePlaceState = placeOfSupplyState || resolvedGstCtx.placeOfSupplyState;
+    const effectivePlaceCode = placeOfSupplyStateCode || resolvedGstCtx.placeOfSupplyStateCode;
+    const effectiveCompanyStateCode = companyStateCode || resolvedGstCtx.companyStateCode;
+    const placeOfSupplyLabel = effectivePlaceState
+        ? `${effectivePlaceState}${effectivePlaceCode ? ` (${effectivePlaceCode})` : ""}`
+        : (effectivePlaceCode ? `State Code ${effectivePlaceCode}` : "");
+
     // Precise Rental Calculation (Excluding any Security Deposit)
     let totalTaxableValue = 0;
     let totalGstAmount = 0;
     let calculatedTotalRent = 0;
+    const uniqueGstRates = new Set();
 
     const itemCalculations = (items || []).map((item) => {
+        const eqObj = item.equipmentId && typeof item.equipmentId === "object" ? item.equipmentId : null;
         const finalRate = Number(item.rentPrice || 0);
-        const gstPct = Number(item.gstPercentage || 0);
+        const gstPct = (item.gstPercentage !== undefined && item.gstPercentage !== null && Number(item.gstPercentage) > 0)
+            ? Number(item.gstPercentage)
+            : Number(eqObj?.gstpercentage || 0);
+        if (gstPct > 0) {
+            uniqueGstRates.add(gstPct);
+        }
+        const hsnCode = item.hsnnumber || eqObj?.hsnnumber || "";
         const qty = Number(item.quantity || 1);
         const tenureUnitRaw = String(item.duration?.durationType || duration.durationType || "month").toLowerCase();
         const tenureCount = Number(item.duration?.durationCount || duration.durationCount || 1);
         const tenureUnit = tenureUnitRaw === "day" ? "Day(s)" : "Month(s)";
 
-        const baseRate = item.basePrice && Number(item.basePrice) > 0
+        const hasStoredBreakdown = item.basePrice && Number(item.basePrice) > 0 && Number(item.gstPercentage || 0) > 0;
+        const baseRate = hasStoredBreakdown
             ? Number(item.basePrice)
             : (gstPct > 0 ? round2(finalRate / (1 + gstPct / 100)) : finalRate);
-        const unitGstAmt = item.gstAmount !== undefined && item.gstAmount !== null && Number(item.gstAmount) >= 0
+        const unitGstAmt = (hasStoredBreakdown && item.gstAmount !== undefined && item.gstAmount !== null && Number(item.gstAmount) >= 0)
             ? Number(item.gstAmount)
             : round2(Math.max(0, finalRate - baseRate));
 
@@ -71,6 +106,7 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
         const lineTaxable = round2(baseRate * multiplier);
         const lineGst = round2(unitGstAmt * multiplier);
         const lineRentTotal = round2(finalRate * multiplier);
+        const lineTaxSplit = splitGstAmount(lineGst, gstPct, effectiveIsSameState);
 
         totalTaxableValue = round2(totalTaxableValue + lineTaxable);
         totalGstAmount = round2(totalGstAmount + lineGst);
@@ -78,6 +114,7 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
 
         return {
             item,
+            hsnCode,
             finalRate,
             baseRate,
             gstPct,
@@ -87,9 +124,18 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
             tenureUnit,
             lineTaxable,
             lineGst,
-            lineRentTotal
+            lineRentTotal,
+            ...lineTaxSplit,
         };
     });
+
+    const totalTaxSplit = splitGstAmount(
+        totalGstAmount,
+        uniqueGstRates.size === 1 ? [...uniqueGstRates][0] : 0,
+        effectiveIsSameState
+    );
+    const singleGstRate = uniqueGstRates.size === 1 ? [...uniqueGstRates][0] : null;
+    const singleHalfRate = singleGstRate !== null ? round2(singleGstRate / 2) : null;
 
     const totalRent = calculatedTotalRent || Math.max(0, Number(grandTotal) - Number(securityDepositAmount || 0));
     if (calculatedTotalRent === 0 && totalRent > 0) {
@@ -117,6 +163,7 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
     const itemsHtml = itemCalculations.map((calc, index) => {
         const {
             item,
+            hsnCode,
             finalRate,
             baseRate,
             gstPct,
@@ -124,12 +171,21 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
             tenureCount,
             tenureUnit,
             lineGst,
+            cgstPercentage: itemCgstPct,
+            sgstPercentage: itemSgstPct,
+            igstPercentage: itemIgstPct,
+            cgstAmount: lineCgstAmt,
+            sgstAmount: lineSgstAmt,
+            igstAmount: lineIgstAmt,
             lineRentTotal
         } = calc;
-        const hsnLabel = item.hsnnumber ? `HSN: ${item.hsnnumber} &middot; ` : "";
+        const hsnLabel = hsnCode ? `HSN: ${hsnCode} &middot; ` : "";
         const offerBadge = item.isOfferApplied
             ? `<span style="display:inline-block;margin-left:4px;padding:1px 5px;border-radius:4px;background:#e0f2fe;color:#0369a1;font-size:8.5px;font-weight:700;">OFFER PRICE</span>`
             : "";
+        const gstColumnHtml = effectiveIsSameState
+            ? `CGST ${itemCgstPct}% + SGST ${itemSgstPct}%<br><span style="color:#64748b;font-size:9.5px;">(${formatCurrency(lineCgstAmt)} + ${formatCurrency(lineSgstAmt)})</span>`
+            : `IGST ${itemIgstPct}%<br><span style="color:#64748b;font-size:9.5px;">(${formatCurrency(lineIgstAmt)})</span>`;
 
         return `
             <tr>
@@ -141,8 +197,8 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
                 <td style="text-align: center; color: #475569; font-size: 11px;">${tenureCount} ${tenureUnit}</td>
                 <td style="text-align: center; font-weight: 700; color: #0f172a;">${qty}</td>
                 <td style="text-align: right; color: #334155;">${formatCurrency(baseRate)} / mo</td>
-                <td style="text-align: center; color: #0f766e; font-weight: 600; font-size: 10.5px;">
-                    ${gstPct}%<br><span style="color:#64748b;font-size:9.5px;">(${formatCurrency(lineGst)})</span>
+                <td style="text-align: center; color: #0f766e; font-weight: 600; font-size: 10px; line-height: 1.35;">
+                    ${gstColumnHtml}
                 </td>
                 <td style="text-align: right; color: #0f172a; font-weight: 600;">${formatCurrency(finalRate)} / mo</td>
                 <td style="text-align: right; font-weight: 700; color: #0f766e; font-size: 12px;">${formatCurrency(lineRentTotal)}</td>
@@ -440,7 +496,7 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
                     <strong>Safehand Lifecare Private Limited</strong><br>
                     A-1609 Tower 4, NX One, Greater Noida West, UP 201318<br>
                     Phone: 0120-6580106 &nbsp;|&nbsp; Email: Account@safehandlifecare.com<br>
-                    GSTIN: 09ABTCS3294F1ZP &nbsp;|&nbsp; Web: www.safehandlifecare.com
+                    GSTIN: ${effectiveCompanyGstin} (State: ${effectiveCompanyStateCode}) &nbsp;|&nbsp; Web: www.safehandlifecare.com
                 </div>
             </div>
             <div class="invoice-badge-block">
@@ -471,6 +527,7 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
                 <div class="info-card-line"><strong>Rental Period:</strong> ${startDateFormatted} &ndash; ${endDateFormatted}</div>
                 <div class="info-card-line"><strong>Tenure Duration:</strong> ${durationText}</div>
                 <div class="info-card-line"><strong>Payment Mode:</strong> ${paymentMethod ? paymentMethod.toUpperCase() : "CASH"}</div>
+                ${placeOfSupplyLabel ? `<div class="info-card-line"><strong>Place of Supply:</strong> ${placeOfSupplyLabel} (${effectiveIsSameState ? "Intra-State: CGST + SGST" : "Inter-State: IGST"})</div>` : ""}
                 ${transactionId ? `<div class="info-card-line"><strong>Transaction Ref:</strong> ${transactionId}</div>` : ""}
                 <div class="info-card-line" style="color: #0f766e; font-weight: 600; margin-top: 4px;">Service at your doorstep delivery</div>
             </div>
@@ -514,10 +571,21 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
                     <span>Taxable Base Value (SAC 997312):</span>
                     <span style="font-weight: 600; color: #0f172a;">${formatCurrency(totalTaxableValue)}</span>
                 </div>
+                ${effectiveIsSameState ? `
                 <div class="summary-row">
-                    <span>Total GST Tax:</span>
-                    <span style="font-weight: 600; color: #0f766e;">+ ${formatCurrency(totalGstAmount)}</span>
+                    <span>CGST${singleHalfRate !== null ? ` (${singleHalfRate}%)` : ""}:</span>
+                    <span style="font-weight: 600; color: #0f766e;">+ ${formatCurrency(totalTaxSplit.cgstAmount)}</span>
                 </div>
+                <div class="summary-row">
+                    <span>SGST${singleHalfRate !== null ? ` (${singleHalfRate}%)` : ""}:</span>
+                    <span style="font-weight: 600; color: #0f766e;">+ ${formatCurrency(totalTaxSplit.sgstAmount)}</span>
+                </div>
+                ` : `
+                <div class="summary-row">
+                    <span>IGST${singleGstRate !== null ? ` (${singleGstRate}%)` : ""}:</span>
+                    <span style="font-weight: 600; color: #0f766e;">+ ${formatCurrency(totalTaxSplit.igstAmount)}</span>
+                </div>
+                `}
                 <div class="summary-row total">
                     <span>Total Invoice Amount (incl. GST):</span>
                     <span>${formatCurrency(invoiceTotal)}</span>
