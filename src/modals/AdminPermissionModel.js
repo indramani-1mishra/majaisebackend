@@ -56,8 +56,10 @@ const permissionSchema = new mongoose.Schema({
                   "update",
                   "delete",
                   "approve",
-                  "assign"
-
+                  "assign",
+                  "export",
+                  "allLeads",
+                  "performance"
                ]
             }
          ]

@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const workerleadController = require("../controllers/workerleadController");
-const { authMiddleware, optionalAdminAuth, isPermission, isAdmin } = require("../middleware/authmiddleware");
+const { authMiddleware, optionalAdminAuth, isPermission, isAnyPermission, isAdmin } = require("../middleware/authmiddleware");
 // Facebook Lead Webhook
 router.get(
     "/webhooks/facebook",
@@ -19,13 +19,18 @@ router.post("/create", workerleadController.createLead);
 router.post("/apply", workerleadController.createLead);
 
 // Admin Protected Routes
+const canViewStaffPerformance = isAnyPermission([
+    { module: "admin", action: "view" },
+    { module: "workerLead", action: "performance" }
+]);
+
 router.put("/update-status", authMiddleware, isPermission("workerLead", "update"), workerleadController.updateleadStatusbyAdminRole);
 router.get("/workerleadsbythierRole", authMiddleware, workerleadController.getWorkerLeadsbyRole);
-router.get("/lead-count-by-role", authMiddleware, isAdmin, workerleadController.getleadCountByTheirRoleAndId);
-router.get("/lead-count-by-role/:id", authMiddleware, isAdmin, workerleadController.getleadCountByTheirRoleAndId);
-router.get("/status-leads", authMiddleware, isAdmin, workerleadController.getLeadsByStatusAndAdmin);
-router.get("/status-leads/:id", authMiddleware, isAdmin, workerleadController.getLeadsByStatusAndAdmin);
-router.get("/leads-by-status", authMiddleware, isAdmin, workerleadController.getLeadsByStatusAndAdmin);
+router.get("/lead-count-by-role", authMiddleware, canViewStaffPerformance, workerleadController.getleadCountByTheirRoleAndId);
+router.get("/lead-count-by-role/:id", authMiddleware, canViewStaffPerformance, workerleadController.getleadCountByTheirRoleAndId);
+router.get("/status-leads", authMiddleware, canViewStaffPerformance, workerleadController.getLeadsByStatusAndAdmin);
+router.get("/status-leads/:id", authMiddleware, canViewStaffPerformance, workerleadController.getLeadsByStatusAndAdmin);
+router.get("/leads-by-status", authMiddleware, canViewStaffPerformance, workerleadController.getLeadsByStatusAndAdmin);
 router.get("/scheduled", authMiddleware, workerleadController.getScheduledLeads);
 router.get("/getall", authMiddleware, isPermission("workerLead", "view"), workerleadController.getAllLeads);
 router.get("/", authMiddleware, isPermission("workerLead", "view"), workerleadController.getAllLeads);

@@ -164,6 +164,8 @@ const PERMISSIONS = [
       actions: [
          { action: "create", label: "Create", icon: "FiPlus" },
          { action: "view", label: "View", icon: "FiEye" },
+         { action: "allLeads", label: "Show All Leads", icon: "FiUsers" },
+         { action: "performance", label: "Staff Performance", icon: "FiTrendingUp" },
          { action: "update", label: "Update", icon: "FiEdit2" },
          { action: "delete", label: "Delete", icon: "FiTrash2" },
          { action: "assign", label: "Assign", icon: "FiUserCheck" }
@@ -398,6 +400,8 @@ const MODULES = PERMISSIONS.map(
 const ACTIONS = [
    { action: "create", label: "Create", icon: "FiPlus" },
    { action: "view", label: "View", icon: "FiEye" },
+   { action: "allLeads", label: "Show All Leads", icon: "FiUsers" },
+   { action: "performance", label: "Staff Performance", icon: "FiTrendingUp" },
    { action: "update", label: "Update", icon: "FiEdit2" },
    { action: "delete", label: "Delete", icon: "FiTrash2" },
    { action: "approve", label: "Approve", icon: "FiCheckSquare" },

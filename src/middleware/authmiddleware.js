@@ -166,9 +166,40 @@ const optionalClientAuthMiddleware = async (req, res, next) => {
     next();
 }
 
+const modulesMatch = (permModule, targetModule) => {
+    const pMod = String(permModule || "").toLowerCase();
+    const tMod = String(targetModule || "").toLowerCase();
+    return (
+        pMod === tMod ||
+        ((tMod === "attendance" || tMod === "attendence") && (pMod === "attendance" || pMod === "attendence")) ||
+        ((tMod === "client" || tMod === "users") && (pMod === "client" || pMod === "users")) ||
+        ((tMod === "payment" || tMod === "clientpayment") && (pMod === "payment" || pMod === "clientpayment"))
+    );
+};
+
+/**
+ * Check whether an authenticated user satisfies at least one { module, action } rule.
+ */
+const hasUserPermission = (user, checks = []) => {
+    if (!user) return false;
+    if (user.role === "admin") return true;
+    const perms = Array.isArray(user.permission) ? user.permission : [];
+    if (perms.length === 0) return false;
+
+    return checks.some(({ module, action }) => {
+        const targetModules = Array.isArray(module) ? module : [module];
+        const targetActions = Array.isArray(action) ? action : [action];
+        return perms.some((perm) => {
+            if (!perm || !perm.module || !Array.isArray(perm.actions)) return false;
+            const modMatches = targetModules.some((tm) => modulesMatch(perm.module, tm));
+            const actMatches = targetActions.some((ta) => perm.actions.includes(ta));
+            return modMatches && actMatches;
+        });
+    });
+};
+
 const isPermission = (module, action) => {
     return (req, res, next) => {
-
         if (!module || !action) {
             return res.status(400).json({
                 message: "Module and action are required"
@@ -180,29 +211,33 @@ const isPermission = (module, action) => {
             });
         }
 
-        if (req.user.role === "admin") {
-            return next();
+        if (!hasUserPermission(req.user, [{ module, action }])) {
+            return res.status(403).json({
+                message: "You don't have permission to perform this action"
+            });
         }
 
-        const targetModules = (Array.isArray(module) ? module : [module]).map(m => String(m).toLowerCase());
+        next();
+    };
+};
 
-        const hasPermission = req.user?.permission?.length > 0 && req.user?.permission?.some(
-            (permission) => {
-                if (!permission || !permission.module) return false;
-                const permModule = permission.module.toLowerCase();
+/**
+ * Allow access when the user holds any of the specified { module, action } pairs.
+ */
+const isAnyPermission = (checks = []) => {
+    return (req, res, next) => {
+        if (!Array.isArray(checks) || checks.length === 0) {
+            return res.status(400).json({
+                message: "Permission checks are required"
+            });
+        }
+        if (!req.user) {
+            return res.status(401).json({
+                message: "User not authenticated"
+            });
+        }
 
-                const isMatchingModule = targetModules.some(normTargetModule =>
-                    permModule === normTargetModule ||
-                    ((normTargetModule === "attendance" || normTargetModule === "attendence") && (permModule === "attendance" || permModule === "attendence")) ||
-                    ((normTargetModule === "client" || normTargetModule === "users") && (permModule === "client" || permModule === "users")) ||
-                    ((normTargetModule === "payment" || normTargetModule === "clientpayment") && (permModule === "payment" || permModule === "clientpayment"))
-                );
-
-                return isMatchingModule && Array.isArray(permission.actions) && permission.actions.includes(action);
-            }
-        );
-
-        if (!hasPermission) {
+        if (!hasUserPermission(req.user, checks)) {
             return res.status(403).json({
                 message: "You don't have permission to perform this action"
             });
@@ -220,5 +255,7 @@ module.exports = {
     allowAnyAuth,
     clientAuthMiddleware,
     optionalClientAuthMiddleware,
-    isPermission
+    isPermission,
+    isAnyPermission,
+    hasUserPermission
 };

@@ -122,7 +122,8 @@ const findLeadsByStatus = async (
     search,
     callStatus,
     dateFrom,
-    dateTo
+    dateTo,
+    viewAllLeads = false
 ) => {
     page = Math.max(1, parseInt(page, 10) || 1);
     limit = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
@@ -130,7 +131,7 @@ const findLeadsByStatus = async (
 
     const permissionQuery = {};
 
-    if (role !== "admin") {
+    if (role !== "admin" && !viewAllLeads) {
         permissionQuery[controlRole] = new mongoose.Types.ObjectId(adminId);
         permissionQuery.activeRole = role;
         permissionQuery.status = { $in: status };

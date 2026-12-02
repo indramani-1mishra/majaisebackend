@@ -447,7 +447,7 @@ const schedulecall = async (id, scheduletime, assignedHr, remark, scheduledBy) =
 };
 
 const getleadbyAdminRole = async (data) => {
-    const { role, id, page = 1, limit = 10, filterstatus, search, callStatus, dateRange } = data;
+    const { role, id, page = 1, limit = 10, filterstatus, search, callStatus, dateRange, hasAllLeadsAccess = false } = data;
     let { dateFrom, dateTo, today, month, week } = dateRange || {};
 
     if (!role) {
@@ -477,10 +477,10 @@ const getleadbyAdminRole = async (data) => {
         dateTo = new Date();
     }
 
+    const canViewAllLeads = normalizedRole === "admin" || Boolean(hasAllLeadsAccess);
+    const findallowStatus = canViewAllLeads ? null : SHOW_ROLE_PERMISSIONS[normalizedRole];
 
-    const findallowStatus = SHOW_ROLE_PERMISSIONS[normalizedRole];
-
-    if (filterstatus && findallowStatus && !findallowStatus.includes(filterstatus) && normalizedRole !== "admin") {
+    if (filterstatus && findallowStatus && !findallowStatus.includes(filterstatus) && !canViewAllLeads) {
         throw new Error(`You are not allowed to access this API because you are ${normalizedRole}`);
     }
     const adminObjectId = Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : null;
@@ -499,11 +499,12 @@ const getleadbyAdminRole = async (data) => {
         callStatus,
         dateFrom,
         dateTo,
+        canViewAllLeads
     );
 
     const allStatuses = ["APPLIED", "call_attempt", "SCHEDULED", "READY_TO_WORK", "verified", "jrLabel", "stafflabel", "NOT_RELEVANT"];
 
-    const allowedShowStatuses = normalizedRole === "admin"
+    const allowedShowStatuses = canViewAllLeads
         ? allStatuses
         : (SHOW_ROLE_PERMISSIONS[normalizedRole] || []);
 
@@ -514,7 +515,8 @@ const getleadbyAdminRole = async (data) => {
     return {
         ...findallowLeads,
         allowedShowStatuses,
-        allowedUpdateStatuses
+        allowedUpdateStatuses,
+        hasAllLeadsAccess: canViewAllLeads
     };
 
 };

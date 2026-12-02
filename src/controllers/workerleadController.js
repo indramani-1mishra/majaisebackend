@@ -1,5 +1,6 @@
 const workerleadService = require('../services/workerleadService');
 const { FACEBOOK_VERIFY_TOKEN, FACEBOOK_ACCESS_TOKEN } = require('../config/serverConfig');
+const { hasUserPermission } = require('../middleware/authmiddleware');
 const axios = require('axios');
 //const mongoose = require('mongoose');
 
@@ -152,9 +153,13 @@ const deleteLead = async (req, res) => {
     }
 };
 
+const hasAllLeadsAccessForUser = (user) =>
+    hasUserPermission(user, [{ module: "workerLead", action: "allLeads" }]);
+
 const getScheduledLeads = async (req, res) => {
     try {
-        const adminId = (req.user?.role !== "admin" || req.query.onlyMine === "true") ? (req.user?.id || req.user?._id) : null;
+        const canViewAllLeads = hasAllLeadsAccessForUser(req.user);
+        const adminId = (!canViewAllLeads || req.query.onlyMine === "true") ? (req.user?.id || req.user?._id) : null;
         const leads = await workerleadService.findScheduledLeads(adminId);
         res.status(200).json({ success: true, data: leads });
     } catch (error) {
@@ -217,6 +222,7 @@ const getWorkerLeadsbyRole = async (req, res) => {
             dateFrom: startdate || "",
             dateTo: enddate || ""
         }
+        const hasAllLeadsAccess = hasAllLeadsAccessForUser(req.user);
         const leads = await workerleadService.getleadbyAdminRole({
             id,
             role,
@@ -225,7 +231,8 @@ const getWorkerLeadsbyRole = async (req, res) => {
             filterstatus: effectiveStatus,
             search: effectiveSearch,
             callStatus,
-            dateRange
+            dateRange,
+            hasAllLeadsAccess
         });
         if (!leads) {
             return res.status(404).json({ success: false, data: {}, message: "No Leads found" });
