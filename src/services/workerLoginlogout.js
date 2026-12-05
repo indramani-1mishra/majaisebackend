@@ -159,7 +159,7 @@ const logoutService = async (id) => {
     }
 }
 
-const refreshTokenService = async (refreshToken) => {
+const refreshTokenService = async (refreshToken, fcmToken) => {
     try {
         if (!refreshToken) {
             throw new Error("Refresh token required");
@@ -176,7 +176,11 @@ const refreshTokenService = async (refreshToken) => {
         const { accessToken, refreshToken: newRefreshToken } = generateTokens(worker);
 
         await workerRepository.saveRefreshToken(worker._id, newRefreshToken);
-        await workerRepository.updateWorker(worker._id, { isOnline: true });
+        const updatePayload = { isOnline: true };
+        if (fcmToken && typeof fcmToken === "string" && fcmToken.trim() !== "") {
+            updatePayload.fcmToken = fcmToken.trim();
+        }
+        await workerRepository.updateWorker(worker._id, updatePayload);
 
         return {
             worker: {
@@ -210,4 +214,4 @@ module.exports = {
     logoutService,
     refreshTokenService
 
-}
+}

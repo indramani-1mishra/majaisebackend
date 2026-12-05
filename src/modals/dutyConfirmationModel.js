@@ -61,6 +61,22 @@ const dutyConfirmationSchema = new mongoose.Schema({
         default: false,
         index: true
     },
+    replacementAssigned: {
+        type: Boolean,
+        default: false
+    },
+    adminEscalated: {
+        type: Boolean,
+        default: false
+    },
+    adminEscalatedAt: {
+        type: Date
+    },
+    lastResponseSource: {
+        type: String,
+        enum: ["CALL_SCREEN", "HOME_CARD", "CALLKIT", "ADMIN", "SYSTEM"],
+        default: "CALL_SCREEN"
+    },
     penalty: {
         eligibleAmount: {
             type: Number,

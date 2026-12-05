@@ -65,21 +65,26 @@ const sendFcmNotification = async (tokens, notification, data = {}) => {
 
 const sendCallTypeFcmNotification = async (token, title, body, data = {}) => {
     try {
-        if (!token || token.trim() === "") return;
+        if (!token || token.trim() === "") return null;
+
+        const payloadData = {
+            title: String(title),
+            body: String(body),
+            click_action: "FLUTTER_NOTIFICATION_CLICK",
+            sentAtTimestamp: String(Date.now()),
+            ...Object.keys(data).reduce((acc, key) => {
+                acc[key] = String(data[key]);
+                return acc;
+            }, {})
+        };
 
         const message = {
             token: token.trim(),
-            data: {
-                title: String(title),
-                body: String(body),
-                click_action: "FLUTTER_NOTIFICATION_CLICK",
-                ...Object.keys(data).reduce((acc, key) => {
-                    acc[key] = String(data[key]);
-                    return acc;
-                }, {})
-            },
+            data: payloadData,
             android: {
                 priority: "high",
+                ttl: 10 * 60 * 1000, // 10 minutes TTL so stale offline reminders don't ring hours late
+                ...(data.jobId ? { collapseKey: `duty_${data.jobId}` } : {})
             },
             apns: {
                 headers: {
@@ -99,6 +104,7 @@ const sendCallTypeFcmNotification = async (token, title, body, data = {}) => {
         return response;
     } catch (error) {
         console.error("Error sending call-type FCM notification:", error);
+        return null;
     }
 };
 
