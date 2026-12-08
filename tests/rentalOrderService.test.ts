@@ -5,6 +5,8 @@ import { autoCreateClientAccountService } from '../src/services/clientservice';
 import PaymentTransaction from '../src/modals/PaymentTransaction';
 import { generateRentalInvoiceTemplate } from '../src/utils/rentalInvoiceTemplate';
 import { generateRentalAgreementTemplate } from '../src/utils/rentalAgreementTemplate';
+import { createRentalInvoiceService } from '../src/services/invoiceService';
+import { calculateEndDate } from '../src/utils/calculateendDate';
 
 jest.mock('../src/services/equipmentService', () => ({
   getEquipmentByIdService: jest.fn(),
@@ -20,6 +22,7 @@ jest.mock('../src/services/clientservice', () => ({
 
 jest.mock('../src/modals/PaymentTransaction', () => ({
   create: jest.fn(),
+  findById: jest.fn(),
 }));
 
 jest.mock('../src/services/rentalAgreementService', () => ({
@@ -72,6 +75,8 @@ describe('RentalEquipmentOrdar Service - Offer Price, GST, Pro-rated Day & Photo
       createRentalOrder: jest.fn().mockImplementation(async (doc) => ({ _id: '65f0a1b2c3d4e5f6a7b8c9ff', ...doc })),
       addPaymentToOrder: jest.fn(),
       getRentalOrderById: jest.fn(),
+      updateRentalOrder: jest.fn(),
+      recordRentalRenewal: jest.fn(),
     };
     service = new RentanEquipmentService(mockRepo);
   });
@@ -360,5 +365,259 @@ describe('RentalEquipmentOrdar Service - Offer Price, GST, Pro-rated Day & Photo
     expect(html).toContain('₹5,000');
     expect(html).toContain('₹10,500');
     expect(html).toContain('PAID IN FULL');
+  });
+
+  describe('Rental Order Renewal Service & Template', () => {
+    const rentalOrderId = '65f0a1b2c3d4e5f6a7b8d001';
+    const secondEquipmentId = '65f0a1b2c3d4e5f6a7b8d002';
+    const newEquipmentId = '65f0a1b2c3d4e5f6a7b8d003';
+    const txnId = '65f0a1b2c3d4e5f6a7b8d099';
+
+    const baseExistingOrder = {
+      _id: rentalOrderId,
+      rentalOrderNumber: 'SH-RNT-9001',
+      userid: validUserId,
+      orderedBy: validAdminId,
+      orderedByRole: 'admin',
+      orderStatus: 'ongoing',
+      paymentStatus: 'partialpaid',
+      isSameState: true,
+      gstType: 'CGST_SGST',
+      deliveryAddress: { pincode: '201301', city: 'Noida', billingAddress: 'Sector 6' },
+      grandTotal: 8250,
+      paidAmount: 6250,
+      remainingAmount: 2000, // overdue balance
+      securityDepositAmount: 5000,
+      rentstartDate: new Date('2026-10-01T00:00:00.000Z'),
+      rentEndDate: new Date('2026-11-01T00:00:00.000Z'),
+      duration: { durationType: 'month', durationCount: 1 },
+      paymentTransaction: [],
+      renewalHistory: [],
+      items: [
+        {
+          equipmentId: validEquipmentId,
+          equipmentName: 'Oxygen Concentrator 5L',
+          quantity: 1,
+          status: 'active',
+          rentPrice: 5250,
+          basePrice: 5000,
+          gstPercentage: 5,
+          gstAmount: 250,
+          hsnnumber: '901920',
+          duration: { durationType: 'month', durationCount: 1 },
+        },
+        {
+          equipmentId: secondEquipmentId,
+          equipmentName: 'Suction Machine',
+          quantity: 1,
+          status: 'active',
+          rentPrice: 3000,
+          basePrice: 2857.14,
+          gstPercentage: 5,
+          gstAmount: 142.86,
+          hsnnumber: '901910',
+          duration: { durationType: 'month', durationCount: 1 },
+        },
+      ],
+    };
+
+    beforeEach(() => {
+      mockRepo.recordRentalRenewal.mockImplementation(async (_id: string, { setFields, paymentEntry, renewalEntry }: any) => ({
+        ...baseExistingOrder,
+        ...setFields,
+        paymentTransaction: [...baseExistingOrder.paymentTransaction, paymentEntry],
+        renewalHistory: [...baseExistingOrder.renewalHistory, renewalEntry],
+      }));
+    });
+
+    it('settles overdue remainingAmount first, marks omitted items completed, adds new item, verifies PaymentTransaction, and extends rentEndDate', async () => {
+      mockRepo.getRentalOrderById.mockResolvedValue(baseExistingOrder);
+      (getEquipmentByIdService as jest.Mock).mockResolvedValueOnce({
+        _id: newEquipmentId,
+        name: 'Wheelchair Folding',
+        isRentable: true,
+        rentPricePerMonth: 1000,
+        gstpercentage: 5,
+        finalRentalPricePerMonth: 1050,
+        hsnnumber: '871310',
+      });
+      // Expected payable: Overdue ₹2,000 + Kept eq1 (₹5,250) + New eq3 (₹1,050) = ₹8,300 (eq2 omitted -> completed ₹0)
+      (PaymentTransaction.findById as jest.Mock).mockResolvedValue({
+        _id: txnId,
+        referenceId: rentalOrderId,
+        userId: validUserId,
+        status: 'success',
+        amount: 8300,
+        paymentMethod: 'upi',
+      });
+
+      const res = await service.renewRentalOrderService({
+        rentalOrderId,
+        paymentId: txnId,
+        durationType: 'month',
+        durationCount: 1,
+        renewedByRole: 'user',
+        userid: validUserId,
+        items: [
+          { equipmentId: validEquipmentId, quantity: 1 },
+          { equipmentId: newEquipmentId, quantity: 1 },
+        ],
+      });
+
+      expect(res.renewalSummary.overdueAmountCleared).toBe(2000);
+      expect(res.renewalSummary.renewalCharge).toBe(6300);
+      expect(res.renewalSummary.totalPaid).toBe(8300);
+      expect(res.order.grandTotal).toBe(8250 + 6300);
+      expect(res.order.paidAmount).toBe(6250 + 8300);
+      expect(res.order.remainingAmount).toBe(0);
+      expect(res.order.paymentStatus).toBe('paid');
+      expect(res.order.orderStatus).toBe('ongoing');
+      expect(new Date(res.order.rentEndDate).toISOString().slice(0, 10)).toBe('2026-12-01');
+
+      const completedEq2 = res.order.items.find((i: any) => i.equipmentId === secondEquipmentId);
+      const addedEq3 = res.order.items.find((i: any) => i.equipmentId === newEquipmentId);
+      expect(completedEq2.status).toBe('completed');
+      expect(addedEq3.status).toBe('active');
+      expect(addedEq3.addedDuringRenewal).toBe(true);
+
+      expect(createRentalInvoiceService).toHaveBeenCalledWith(
+        expect.objectContaining({
+          rentalOrder: rentalOrderId,
+          paymentTransaction: txnId,
+          rentalInvoiceType: 'renewal',
+          amountPaid: 8300,
+          remainingBalance: 0,
+          overdueAmountCleared: 2000,
+        })
+      );
+    });
+
+    it('rejects replay when paymentId is already recorded in renewalHistory or paymentTransaction', async () => {
+      mockRepo.getRentalOrderById.mockResolvedValue({
+        ...baseExistingOrder,
+        remainingAmount: 0,
+        renewalHistory: [{ transactionId: txnId }],
+      });
+      (PaymentTransaction.findById as jest.Mock).mockResolvedValue({
+        _id: txnId,
+        referenceId: rentalOrderId,
+        userId: validUserId,
+        status: 'success',
+        amount: 5250,
+      });
+
+      await expect(
+        service.renewRentalOrderService({
+          rentalOrderId,
+          paymentId: txnId,
+          durationType: 'month',
+          durationCount: 1,
+          renewedByRole: 'admin',
+          adminId: validAdminId,
+          items: [{ equipmentId: validEquipmentId, quantity: 1 }],
+        })
+      ).rejects.toThrow('already been applied');
+    });
+
+    it('rejects renewal when paid PaymentTransaction amount does not match overdue + renewal total', async () => {
+      mockRepo.getRentalOrderById.mockResolvedValue(baseExistingOrder);
+      (PaymentTransaction.findById as jest.Mock).mockResolvedValue({
+        _id: txnId,
+        referenceId: rentalOrderId,
+        userId: validUserId,
+        status: 'success',
+        amount: 5250, // missing ₹2,000 overdue clearance
+      });
+
+      await expect(
+        service.renewRentalOrderService({
+          rentalOrderId,
+          paymentId: txnId,
+          durationType: 'month',
+          durationCount: 1,
+          renewedByRole: 'admin',
+          adminId: validAdminId,
+          items: [{ equipmentId: validEquipmentId, quantity: 1 }],
+        })
+      ).rejects.toThrow('Payment amount mismatch');
+    });
+
+    it('creates a MANUAL PaymentTransaction for Admin manual renewal with customStartDate and fullRenewal', async () => {
+      mockRepo.getRentalOrderById.mockResolvedValue({
+        ...baseExistingOrder,
+        remainingAmount: 0,
+        paidAmount: 8250,
+      });
+      (PaymentTransaction.create as jest.Mock).mockResolvedValue({
+        _id: '65f0a1b2c3d4e5f6a7b8d0aa',
+        amount: 8250,
+        gateway: 'MANUAL',
+        referenceType: 'RentalOrder',
+        paymentMethod: 'cash',
+      });
+
+      const res = await service.renewRentalOrderService({
+        rentalOrderId,
+        isFullRenewal: true,
+        durationType: 'month',
+        durationCount: 1,
+        renewedByRole: 'admin',
+        adminId: validAdminId,
+        customStartDate: '2026-11-05T00:00:00.000Z',
+        paymentMethod: 'cash',
+        amountPaid: 8250,
+      });
+
+      expect(PaymentTransaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          gateway: 'MANUAL',
+          referenceType: 'RentalOrder',
+          referenceId: rentalOrderId,
+          amount: 8250,
+          status: 'success',
+        })
+      );
+      expect(new Date(res.order.rentEndDate).toISOString().slice(0, 10)).toBe('2026-12-05');
+      expect(res.order.renewalHistory).toHaveLength(1);
+    });
+
+    it('calculates end dates cleanly without month-end overflow', () => {
+      const janEnd = calculateEndDate(new Date('2026-01-31T00:00:00.000Z'), { durationType: 'month', durationCount: 1 });
+      expect(janEnd.toISOString().slice(0, 10)).toBe('2026-02-28');
+
+      const dayEnd = calculateEndDate(new Date('2026-11-01T00:00:00.000Z'), { durationType: 'day', durationCount: 15 });
+      expect(dayEnd.toISOString().slice(0, 10)).toBe('2026-11-16');
+    });
+
+    it('renders Renewal Tax Invoice HTML with settled previous overdue balance line', () => {
+      const html = generateRentalInvoiceTemplate({
+        invoiceNumber: '2026-010',
+        rentalOrderNumber: 'SH-RNT-9001',
+        rentalInvoiceType: 'renewal',
+        rentstartDate: new Date('2026-11-01T00:00:00.000Z'),
+        rentEndDate: new Date('2026-12-01T00:00:00.000Z'),
+        duration: { durationType: 'month', durationCount: 1 },
+        deliveryAddress: { city: 'Noida', pincode: '201301' },
+        items: [
+          {
+            equipmentName: 'Oxygen Concentrator 5L',
+            quantity: 1,
+            rentPrice: 5250,
+            basePrice: 5000,
+            gstPercentage: 5,
+            gstAmount: 250,
+            hsnnumber: '901920',
+          },
+        ],
+        overdueAmountCleared: 2000,
+        amountPaid: 7250,
+      });
+
+      expect(html).toContain('Rental Renewal Invoice');
+      expect(html).toContain('Previous Overdue Balance Settled:');
+      expect(html).toContain('₹2,000');
+      expect(html).toContain('₹7,250');
+      expect(html).toContain('PAID IN FULL');
+    });
   });
 });

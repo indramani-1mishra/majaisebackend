@@ -401,6 +401,47 @@ const updateRentalOrderStatusController = async (req, res) => {
     }
 };
 
+/**
+ * Renew a Rental Order (Admin manual / PG payment, or Client verified paymentId)
+ */
+const renewRentalOrderController = async (req, res) => {
+    try {
+        const payload = { ...req.body };
+        const rentalOrderId = req.params.id || payload.rentalOrderId || payload.orderId || payload.OrderId;
+
+        const callerRole = String(req.user?.role || req.admin?.role || "").toLowerCase();
+        const isAdminCaller = ["admin", "subadmin", "hr", "staff"].includes(callerRole);
+
+        const actorId = req.user?._id || req.user?.id || req.admin?._id || req.admin?.id;
+
+        const renewalInput = {
+            ...payload,
+            rentalOrderId,
+            renewedByRole: isAdminCaller ? "admin" : "user",
+            ...(isAdminCaller
+                ? { adminId: actorId, renewedBy: actorId }
+                : { userid: actorId, renewedBy: actorId })
+        };
+
+        const result = await rentalService.renewRentalOrderService(renewalInput);
+
+        return res.status(200).json({
+            success: true,
+            message: "Rental order renewed successfully",
+            data: result
+        });
+    } catch (error) {
+        console.error("Error in renewRentalOrderController:", error.message);
+        const statusCode = /not found/i.test(error.message)
+            ? 404
+            : (/authorized/i.test(error.message) ? 403 : 400);
+        return res.status(statusCode).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
 module.exports = {
     uploadRentalImages,
     createRentalOrderController,
@@ -408,6 +449,7 @@ module.exports = {
     getRentalOrderByIdController,
     getMyRentalOrdersController,
     recordRentalPaymentController,
-    updateRentalOrderStatusController
+    updateRentalOrderStatusController,
+    renewRentalOrderController
 };
 

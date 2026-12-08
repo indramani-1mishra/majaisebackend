@@ -91,6 +91,14 @@ const rentalEquipmentItem = new mongoose.Schema({
         type: Number,
         default: 0
     },
+    addedDuringRenewal: {
+        type: Boolean,
+        default: false
+    },
+    completedAt: {
+        type: Date,
+        default: null
+    },
 
 }, {
     timestamps: true
@@ -132,7 +140,7 @@ const rentalEquipmentOrderSchema = new mongoose.Schema({
     },
     orderStatus: {
         type: String,
-        enum: ['booked', 'confirmed', 'ongoing', 'completed', 'returned', 'cancelled'],
+        enum: ['booked', 'waitingforpayment', 'confirmed', 'ongoing', 'completed', 'returned', 'cancelled'],
         default: 'booked',
         index: true
     },
@@ -320,12 +328,39 @@ const rentalEquipmentOrderSchema = new mongoose.Schema({
             },
             durationCount: { type: Number }
         },
+        overdueAmountCleared: {
+            type: Number,
+            default: 0
+        },
+        renewalCharge: {
+            type: Number,
+            default: 0
+        },
         amountPaid: {
             type: Number
         },
+        items: [rentalEquipmentItem],
         transactionId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'PaymentTransaction'
+        },
+        invoiceId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Invoice',
+            default: null
+        },
+        renewedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            default: null
+        },
+        renewedByRole: {
+            type: String,
+            enum: ['admin', 'user', 'system'],
+            default: 'admin'
+        },
+        note: {
+            type: String,
+            default: ""
         },
         renewedAt: {
             type: Date,

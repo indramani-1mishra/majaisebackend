@@ -35,6 +35,7 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
         items = [],
         grandTotal = 0,
         securityDepositAmount = 0,
+        overdueAmountCleared = 0,
         isSameState,
         gstType,
         companyGstin,
@@ -142,7 +143,8 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
         totalTaxableValue = totalRent;
     }
 
-    const invoiceTotal = totalRent;
+    const overdueCleared = Math.max(0, round2(Number(overdueAmountCleared || 0)));
+    const invoiceTotal = round2(totalRent + overdueCleared);
     const invoicePaid = Math.min(Number(amountPaid || 0), invoiceTotal);
     const invoiceDue = Math.max(0, round2(invoiceTotal - invoicePaid));
 
@@ -586,6 +588,12 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
                     <span style="font-weight: 600; color: #0f766e;">+ ${formatCurrency(totalTaxSplit.igstAmount)}</span>
                 </div>
                 `}
+                ${overdueCleared > 0 ? `
+                <div class="summary-row">
+                    <span>Previous Overdue Balance Settled:</span>
+                    <span style="font-weight: 600; color: #b45309;">+ ${formatCurrency(overdueCleared)}</span>
+                </div>
+                ` : ""}
                 <div class="summary-row total">
                     <span>Total Invoice Amount (incl. GST):</span>
                     <span>${formatCurrency(invoiceTotal)}</span>

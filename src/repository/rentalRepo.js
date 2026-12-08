@@ -123,6 +123,27 @@ class RentalRepo {
         );
     }
 
+    // 9. Atomically apply a rental renewal (items, extended end date, accounting totals, payment & renewal history)
+    async recordRentalRenewal(orderId, { setFields = {}, paymentEntry = null, renewalEntry = null }, session = null) {
+        const updateDoc = { $set: setFields };
+        const pushDoc = {};
+        if (paymentEntry) pushDoc.paymentTransaction = paymentEntry;
+        if (renewalEntry) pushDoc.renewalHistory = renewalEntry;
+        if (Object.keys(pushDoc).length > 0) {
+            updateDoc.$push = pushDoc;
+        }
+
+        return await this.#rentalOrderModal.findByIdAndUpdate(
+            orderId,
+            updateDoc,
+            {
+                returnDocument: "after",
+                runValidators: true,
+                session
+            }
+        );
+    }
+
 }
 
 module.exports = RentalRepo;

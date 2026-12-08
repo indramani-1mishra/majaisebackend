@@ -192,20 +192,44 @@ const createRentalInvoiceService = async (data = {}) => {
     const resolvedIsSameState = hasSavedTaxMode ? order.isSameState : fallbackGstContext.isSameState;
     const resolvedGstType = hasSavedTaxMode ? order.gstType : fallbackGstContext.gstType;
 
+    const matchedRenewalEntry = rentalInvoiceType === "renewal" && Array.isArray(order.renewalHistory) && order.renewalHistory.length > 0
+        ? (order.renewalHistory.find(h => transaction?._id && h?.transactionId?.toString() === transaction._id.toString())
+            || order.renewalHistory[order.renewalHistory.length - 1])
+        : null;
+
+    const effectiveStartDate = rentalInvoiceType === "renewal"
+        ? (data.renewalStartDate || matchedRenewalEntry?.startDate || order.rentstartDate)
+        : order.rentstartDate;
+    const effectiveEndDate = rentalInvoiceType === "renewal"
+        ? (data.renewalEndDate || matchedRenewalEntry?.endDate || order.rentEndDate)
+        : order.rentEndDate;
+    const effectiveDuration = rentalInvoiceType === "renewal"
+        ? (data.renewalDuration || matchedRenewalEntry?.duration || order.duration)
+        : order.duration;
+    const effectiveItems = rentalInvoiceType === "renewal"
+        ? ((Array.isArray(data.renewalItems) && data.renewalItems.length > 0)
+            ? data.renewalItems
+            : ((matchedRenewalEntry?.items && matchedRenewalEntry.items.length > 0) ? matchedRenewalEntry.items : order.items))
+        : order.items;
+    const effectiveOverdueCleared = rentalInvoiceType === "renewal"
+        ? Number(data.overdueAmountCleared ?? matchedRenewalEntry?.overdueAmountCleared ?? 0)
+        : 0;
+
     // Prepare template data
     const invoiceTemplateData = {
         invoiceNumber: invoiceRecord.invoiceNumber,
         invoiceDate: invoiceRecord.createdAt || new Date(),
         rentalOrderNumber: order.rentalOrderNumber,
         rentalInvoiceType,
-        rentstartDate: order.rentstartDate,
-        rentEndDate: order.rentEndDate,
-        duration: order.duration,
+        rentstartDate: effectiveStartDate,
+        rentEndDate: effectiveEndDate,
+        duration: effectiveDuration,
         clientdetails: order.clientdetails,
         deliveryAddress: order.deliveryAddress,
-        items: order.items,
+        items: effectiveItems,
         grandTotal: order.grandTotal,
         securityDepositAmount: order.securityDepositAmount,
+        overdueAmountCleared: effectiveOverdueCleared,
         isSameState: resolvedIsSameState,
         gstType: resolvedGstType,
         companyGstin: order.companyGstin || fallbackGstContext.companyGstin,

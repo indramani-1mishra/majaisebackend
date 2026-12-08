@@ -945,6 +945,8 @@ const importLeadsFromXls = async (filePath, options = {}) => {
         defaultStatus: "APPLIED",
         defaultCallStatus: "PENDING",
         source: "FACEBOOK",
+        getLeadByPhoneFn: workerleadRepo.getLeadByPhone,
+        getExistingSetsFn: workerleadRepo.getExistingPhoneAndFacebookIdSets,
         ...options
     });
 };

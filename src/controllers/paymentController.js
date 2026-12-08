@@ -204,35 +204,55 @@ const executePostPaymentSuccessActions = async (updatedTxn, trackingId, paymentM
             try {
                 const RentalOrder = require("../modals/rentalOrder");
                 const RentalRepoClass = require("../repository/rentalRepo");
+                const RentalEquipmentService = require("../services/RentalEquipmentOrdar");
                 const rentalRepo = new RentalRepoClass(RentalOrder);
                 const { createRentalInvoiceService } = require("../services/invoiceService");
 
-                const rentalOrderDoc = await RentalOrder.findById(updatedTxn.referenceId);
-                if (rentalOrderDoc) {
-                    const paymentAmount = Number(updatedTxn.amount || 0);
-                    const currentPaid = Number(rentalOrderDoc.paidAmount || 0);
-                    const grandTotal = Number(rentalOrderDoc.grandTotal || 0);
-                    const newPaid = currentPaid + paymentAmount;
-                    const newRemaining = Math.max(0, grandTotal - newPaid);
-
-                    await rentalRepo.addPaymentToOrder(rentalOrderDoc._id, {
+                if (updatedTxn.metadata && updatedTxn.metadata.isRenewal === true) {
+                    const rentalService = new RentalEquipmentService(rentalRepo);
+                    await rentalService.renewRentalOrderService({
+                        rentalOrderId: updatedTxn.referenceId,
                         paymentId: updatedTxn._id,
-                        paidAmount: paymentAmount,
-                        remainingAmount: newRemaining,
-                        paymentMethod: normalizedMode,
-                        paymentDate: new Date()
+                        durationType: updatedTxn.metadata.durationType,
+                        durationCount: updatedTxn.metadata.durationCount,
+                        duration: updatedTxn.metadata.duration,
+                        items: updatedTxn.metadata.items || updatedTxn.metadata.equipmentItems,
+                        isFullRenewal: updatedTxn.metadata.isFullRenewal,
+                        renewedByRole: updatedTxn.metadata.renewedByRole || "user",
+                        userid: updatedTxn.userId ? updatedTxn.userId.toString() : undefined,
+                        adminId: updatedTxn.metadata.adminId,
+                        customStartDate: updatedTxn.metadata.customStartDate,
+                        additionalSecurityDeposit: updatedTxn.metadata.additionalSecurityDeposit,
+                        note: updatedTxn.metadata.note || ""
                     });
+                } else {
+                    const rentalOrderDoc = await RentalOrder.findById(updatedTxn.referenceId);
+                    if (rentalOrderDoc) {
+                        const paymentAmount = Number(updatedTxn.amount || 0);
+                        const currentPaid = Number(rentalOrderDoc.paidAmount || 0);
+                        const grandTotal = Number(rentalOrderDoc.grandTotal || 0);
+                        const newPaid = currentPaid + paymentAmount;
+                        const newRemaining = Math.max(0, grandTotal - newPaid);
 
-                    // Trigger Invoice generation & WhatsApp dispatch
-                    createRentalInvoiceService({
-                        rentalOrder: rentalOrderDoc._id,
-                        paymentTransaction: updatedTxn._id,
-                        rentalInvoiceType: newRemaining <= 0 ? "balance" : "advance",
-                        amountPaid: paymentAmount,
-                        remainingBalance: newRemaining
-                    }).catch(invErr => {
-                        console.error("[Rental Online Payment] Invoice generation failed:", invErr.message);
-                    });
+                        await rentalRepo.addPaymentToOrder(rentalOrderDoc._id, {
+                            paymentId: updatedTxn._id,
+                            paidAmount: paymentAmount,
+                            remainingAmount: newRemaining,
+                            paymentMethod: normalizedMode,
+                            paymentDate: new Date()
+                        });
+
+                        // Trigger Invoice generation & WhatsApp dispatch
+                        createRentalInvoiceService({
+                            rentalOrder: rentalOrderDoc._id,
+                            paymentTransaction: updatedTxn._id,
+                            rentalInvoiceType: newRemaining <= 0 ? "balance" : "advance",
+                            amountPaid: paymentAmount,
+                            remainingBalance: newRemaining
+                        }).catch(invErr => {
+                            console.error("[Rental Online Payment] Invoice generation failed:", invErr.message);
+                        });
+                    }
                 }
             } catch (rentalErr) {
                 console.error("Error auto-posting online payment to RentalOrder:", rentalErr.message);
@@ -279,7 +299,8 @@ const initiatePayment = async (req, res) => {
             billingZip,
             gateway,
             clientRedirectUrl,
-            returnURL: customReturnURL
+            returnURL: customReturnURL,
+            metadata
         } = req.body;
 
         if (!amount || !referenceType || !referenceId) {
@@ -357,6 +378,7 @@ const initiatePayment = async (req, res) => {
                 customerPhone: customerMobile,
                 customerEmail,
                 status: "pending",
+                metadata: metadata || null,
                 gatewayResponse: {
                     billing_name: customerName,
                     billing_tel: customerMobile,
@@ -439,6 +461,7 @@ const initiatePayment = async (req, res) => {
                 customerPhone: customerMobile,
                 customerEmail,
                 status: "pending",
+                metadata: metadata || null,
                 gatewayResponse: {
                     billing_name: customerName,
                     billing_tel: customerMobile,
@@ -1071,6 +1094,7 @@ const initiateIciciPayment = async (req, res) => {
                 customerPhone: customerMobile,
                 customerEmail,
                 status: "pending",
+                metadata: metadata || null,
                 gatewayResponse: {
                     billing_name: customerName,
                     billing_tel: customerMobile,

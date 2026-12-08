@@ -431,7 +431,19 @@ const getLeadsByStatusAndAdmin = async ({
     };
 };
 
+const getExistingPhoneAndFacebookIdSets = async () => {
+    const existing = await WorkerLead.find({}, { phone: 1, facebookLeadId: 1 }).lean();
+    const phones = new Set();
+    const facebookLeadIds = new Set();
+    for (const row of existing) {
+        if (row.phone) phones.add(String(row.phone).trim());
+        if (row.facebookLeadId) facebookLeadIds.add(String(row.facebookLeadId).trim());
+    }
+    return { phones, facebookLeadIds };
+};
+
 module.exports = {
+    getExistingPhoneAndFacebookIdSets,
     createLead,
     getAllLeads,
     getLeadById,

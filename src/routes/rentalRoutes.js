@@ -22,7 +22,11 @@ router.get("/:id", allowAnyAuth, rentalOrderController.getRentalOrderByIdControl
 router.post("/:id/payment", allowAnyAuth, rentalOrderController.recordRentalPaymentController);
 router.post("/:id/pay-balance", allowAnyAuth, rentalOrderController.recordRentalPaymentController);
 
-// 6. Admin: Update order status (active, completed, returned, etc.)
+// 6. Renew a rental order (settle overdue + extend tenure + renew/add/complete items)
+router.post("/renew", allowAnyAuth, rentalOrderController.renewRentalOrderController);
+router.post("/:id/renew", allowAnyAuth, rentalOrderController.renewRentalOrderController);
+
+// 7. Admin: Update order status (active, completed, returned, etc.)
 router.patch("/:id/status", authMiddleware, isPermission(["rentalOrder", "rental"], "update"), rentalOrderController.updateRentalOrderStatusController);
 
 module.exports = router;
