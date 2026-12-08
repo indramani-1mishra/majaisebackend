@@ -6,6 +6,22 @@ const Enquiry = require("../modals/enqueryModel");
 const PaymentTransaction = require("../modals/PaymentTransaction");
 const RentalOrder = require("../modals/rentalOrder");
 
+const parseCustomBound = (value, isEnd = false) => {
+    if (!value) return null;
+    const str = String(value).trim();
+    const ymdMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+    const parsed = ymdMatch
+        ? new Date(Number(ymdMatch[1]), Number(ymdMatch[2]) - 1, Number(ymdMatch[3]))
+        : new Date(str);
+    if (Number.isNaN(parsed.getTime())) return null;
+    if (isEnd) {
+        parsed.setHours(23, 59, 59, 999);
+    } else {
+        parsed.setHours(0, 0, 0, 0);
+    }
+    return parsed;
+};
+
 /**
  * Resolve normalized start/end Date bounds for dashboard filters.
  */
@@ -15,19 +31,17 @@ const resolveDateRange = (filter = 'all', customRange = {}) => {
     let endDate = null;
 
     if (filter === 'custom' && (customRange?.startDate || customRange?.endDate)) {
-        if (customRange.startDate) {
-            const parsedStart = new Date(customRange.startDate);
-            if (!Number.isNaN(parsedStart.getTime())) {
-                parsedStart.setHours(0, 0, 0, 0);
-                startDate = parsedStart;
-            }
-        }
-        if (customRange.endDate) {
-            const parsedEnd = new Date(customRange.endDate);
-            if (!Number.isNaN(parsedEnd.getTime())) {
-                parsedEnd.setHours(23, 59, 59, 999);
-                endDate = parsedEnd;
-            }
+        const parsedStart = parseCustomBound(customRange.startDate, false);
+        const parsedEnd = parseCustomBound(customRange.endDate, true);
+        if (parsedStart) startDate = parsedStart;
+        if (parsedEnd) endDate = parsedEnd;
+        if (parsedStart && parsedEnd && startDate > endDate) {
+            const swappedStart = new Date(parsedEnd);
+            swappedStart.setHours(0, 0, 0, 0);
+            const swappedEnd = new Date(parsedStart);
+            swappedEnd.setHours(23, 59, 59, 999);
+            startDate = swappedStart;
+            endDate = swappedEnd;
         }
         return { startDate, endDate };
     }

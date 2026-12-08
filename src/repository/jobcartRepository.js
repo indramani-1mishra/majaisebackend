@@ -199,17 +199,24 @@ const completeJobCard = async (jobCardId) => {
         .populate("inquiryId", "-patientName -age -gender -address -pincode -startDate -alternateNumber -landmark -description -requestedSkills -prefreredReligion -preferredShift -name -phone -city");
 }
 
-const getJobCardByAshindStatus = async (query) => {
-    const { startDate, endDate } = query;
+const getJobCardByAshindStatus = async (query = {}) => {
+    const { startDate, endDate } = query || {};
 
     let filter = { status: "assigned" };
     let filterAnd = {};
-    if (startDate && endDate) {
-        filterAnd = {
-            createdAt: {
-                $gte: new Date(startDate),
-                $lte: new Date(endDate)
-            }
+    if (startDate || endDate) {
+        const parsedStart = startDate ? new Date(startDate) : new Date(endDate);
+        const parsedEnd = endDate ? new Date(endDate) : new Date(startDate);
+        if (!Number.isNaN(parsedStart.getTime()) && !Number.isNaN(parsedEnd.getTime())) {
+            parsedStart.setUTCHours(0, 0, 0, 0);
+            parsedEnd.setUTCHours(23, 59, 59, 999);
+            const [gteDate, lteDate] = parsedStart <= parsedEnd ? [parsedStart, parsedEnd] : [parsedEnd, parsedStart];
+            filterAnd = {
+                createdAt: {
+                    $gte: gteDate,
+                    $lte: lteDate
+                }
+            };
         }
     }
 

@@ -142,13 +142,16 @@ const reverseWorkerPayoutController = async (req, res) => {
 const getAllPayoutByDateController = async (req, res) => {
     try {
         let { startDate, endDate } = req.query;
-        startDate = new Date(startDate);
-        startDate.setUTCHours(0, 0, 0, 0);
-        endDate = new Date(endDate);
-        endDate.setUTCHours(23, 59, 59, 999);
+        const parsedStart = startDate ? new Date(startDate) : new Date();
+        const parsedEnd = endDate ? new Date(endDate) : new Date(parsedStart);
+        if (Number.isNaN(parsedStart.getTime()) || Number.isNaN(parsedEnd.getTime())) {
+            return res.status(400).json({ success: false, message: "Invalid startDate or endDate" });
+        }
+        parsedStart.setUTCHours(0, 0, 0, 0);
+        parsedEnd.setUTCHours(23, 59, 59, 999);
+        const [gteDate, lteDate] = parsedStart <= parsedEnd ? [parsedStart, parsedEnd] : [parsedEnd, parsedStart];
 
-
-        const response = await WorkerPayoutService.getAllPayoutByDateService({ startDate, endDate });
+        const response = await WorkerPayoutService.getAllPayoutByDateService({ startDate: gteDate, endDate: lteDate });
         res.status(200).json({ success: true, data: response });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });

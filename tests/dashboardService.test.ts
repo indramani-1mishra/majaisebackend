@@ -95,15 +95,26 @@ describe('dashboardService - Rental Revenue, Ongoing Equipment & Combined Total'
     expect(res.stats.ongoingRentalOrders).toBe(0);
   });
 
-  it('resolves start/end bounds cleanly for custom date range', () => {
+  it('resolves start/end bounds cleanly for custom date range and normalizes inverted bounds', () => {
     const { startDate, endDate } = resolveDateRange('custom', {
       startDate: '2026-12-01',
       endDate: '2026-12-05',
     });
+    expect(startDate.getFullYear()).toBe(2026);
+    expect(startDate.getMonth()).toBe(11);
+    expect(startDate.getDate()).toBe(1);
     expect(startDate.getHours()).toBe(0);
     expect(startDate.getMinutes()).toBe(0);
     expect(endDate).not.toBeNull();
+    expect(endDate!.getDate()).toBe(5);
     expect(endDate!.getHours()).toBe(23);
     expect(endDate!.getMinutes()).toBe(59);
+
+    const swapped = resolveDateRange('custom', {
+      startDate: '2026-12-10',
+      endDate: '2026-12-02',
+    });
+    expect(swapped.startDate.getDate()).toBe(2);
+    expect(swapped.endDate!.getDate()).toBe(10);
   });
 });
