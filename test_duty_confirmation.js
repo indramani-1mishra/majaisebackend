@@ -5,9 +5,14 @@ const dutyConfirmationController = require("./src/controllers/dutyConfirmationCo
 const dutyConfirmationRoutes = require("./src/routes/dutyConfirmationRoutes");
 const Worker = require("./src/modals/workerModel");
 const JobCard = require("./src/modals/jobcartModel");
-const WorkerTransactionHistoryRepository = require("./src/repository/WorkerTransactionHistoryRepo");
+const Service = require("./src/modals/serviceModel");
+const {
+    getISTDateComponents,
+    getScheduledCheckInTime,
+    resolveTargetShiftWindow,
+    buildISTDateTime
+} = require("./src/utils/dutyTimeHelper");
 
-// Helper to mock Express req and res
 function mockResponse() {
     const res = {
         statusCode: 200,
@@ -23,6 +28,37 @@ function mockResponse() {
         }
     };
     return res;
+}
+
+// Helper to get a future IST check-in time (+2 hours from now on the same IST day when safe, or 23:59 IST)
+function getFutureShiftToday(now = new Date()) {
+    const ist = getISTDateComponents(now);
+    let h = ist.hours + 2;
+    let m = ist.minutes;
+    if (h >= 24) {
+        h = 23;
+        m = 59;
+    }
+    return {
+        hours: h,
+        minutes: m,
+        date: buildISTDateTime(ist.dateStr, h, m)
+    };
+}
+
+function getPastShiftToday(now = new Date()) {
+    const ist = getISTDateComponents(now);
+    let h = ist.hours - 2;
+    let m = ist.minutes;
+    if (h < 0) {
+        h = 0;
+        m = 0;
+    }
+    return {
+        hours: h,
+        minutes: m,
+        date: buildISTDateTime(ist.dateStr, h, m)
+    };
 }
 
 async function runTests() {
@@ -58,23 +94,26 @@ async function runTests() {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 1. MODEL SCHEMA & VALIDATION TESTS
+    // 1. MODEL & TIME HELPER TESTS
     // ─────────────────────────────────────────────────────────────────────────
-    console.log("--- 1. DutyConfirmation Model Tests ---");
+    console.log("--- 1. DutyConfirmation Model & IST Timing Tests ---");
 
-    test("Valid DutyConfirmation document passes validation", () => {
+    test("Valid DutyConfirmation document passes validation with new fields", () => {
         const doc = new DutyConfirmation({
             workerId: new mongoose.Types.ObjectId(),
             jobId: new mongoose.Types.ObjectId(),
-            shiftDate: "2026-11-23",
+            shiftDate: "2026-12-05",
             scheduledStartTime: new Date(),
-            shiftType: "12hr"
+            shiftType: "12hr",
+            adminEscalated: false,
+            lastResponseSource: "HOME_CARD"
         });
         const err = doc.validateSync();
         assert.strictEqual(err, undefined);
         assert.strictEqual(doc.status, "PENDING");
         assert.strictEqual(doc.needsReplacement, false);
-        assert.strictEqual(doc.penalty.status, "NONE");
+        assert.strictEqual(doc.adminEscalated, false);
+        assert.strictEqual(doc.lastResponseSource, "HOME_CARD");
     });
 
     test("Missing required shiftDate fails validation", () => {
@@ -91,12 +130,49 @@ async function runTests() {
         const doc = new DutyConfirmation({
             workerId: new mongoose.Types.ObjectId(),
             jobId: new mongoose.Types.ObjectId(),
-            shiftDate: "2026-11-23",
+            shiftDate: "2026-12-05",
             scheduledStartTime: new Date(),
             status: "INVALID_STATUS"
         });
         const err = doc.validateSync();
         assert(err && err.errors["status"], "Should reject invalid status enum");
+    });
+
+    test("Exact T-60 window calculation: 3:00 PM IST shift triggers at 2:00 PM IST, NOT 1:55 PM IST", () => {
+        const checkInDate = new Date("2026-12-05T15:00:00.000+05:30"); // 3:00 PM IST
+        const job = { checkInTime: checkInDate, serviceStart: new Date("2026-12-01T00:00:00.000+05:30") };
+        const parsed = getScheduledCheckInTime(job);
+        assert.strictEqual(parsed.hours, 15);
+        assert.strictEqual(parsed.minutes, 0);
+
+        const at155PM = new Date("2026-12-05T13:55:00.000+05:30");
+        const window155 = resolveTargetShiftWindow(job, at155PM, true);
+        const diff155 = (window155.scheduledStartTime.getTime() - at155PM.getTime()) / 60000;
+        assert.strictEqual(diff155, 65);
+        assert.strictEqual(diff155 <= 60.25, false, "Must NOT trigger at T-65 (1:55 PM)");
+
+        const at200PM = new Date("2026-12-05T14:00:00.000+05:30");
+        const window200 = resolveTargetShiftWindow(job, at200PM, true);
+        const diff200 = (window200.scheduledStartTime.getTime() - at200PM.getTime()) / 60000;
+        assert.strictEqual(diff200, 60);
+        assert.strictEqual(diff200 <= 60.25 && diff200 >= 15, true, "MUST trigger at exact T-60 (2:00 PM)");
+    });
+
+    test("Midnight 00:15 AM IST parses as hour=0 (not 24) and future serviceStart returns null", () => {
+        const jobMidnight = {
+            checkInTime: new Date("2026-12-05T00:15:00.000+05:30"),
+            serviceStart: new Date("2026-12-01T00:00:00.000+05:30")
+        };
+        const parsed = getScheduledCheckInTime(jobMidnight);
+        assert.strictEqual(parsed.hours, 0);
+        assert.strictEqual(parsed.minutes, 15);
+
+        const futureJob = {
+            checkInTime: new Date("2026-12-10T15:00:00.000+05:30"),
+            serviceStart: new Date("2026-12-10T00:00:00.000+05:30")
+        };
+        const nowDec5 = new Date("2026-12-05T14:00:00.000+05:30");
+        assert.strictEqual(resolveTargetShiftWindow(futureJob, nowDec5, false), null);
     });
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -134,9 +210,10 @@ async function runTests() {
         assert(res.jsonData.message.includes("Invalid status"));
     });
 
-    await asyncTest("YES response updates status to CONFIRMED with no replacement needed", async () => {
+    await asyncTest("YES response from HOME_CARD before work hour starts confirms cleanly", async () => {
         const mockWorkerId = new mongoose.Types.ObjectId();
         const mockJobId = new mongoose.Types.ObjectId();
+        const futureShift = getFutureShiftToday();
 
         const fakeWorker = {
             _id: mockWorkerId,
@@ -150,14 +227,15 @@ async function runTests() {
             _id: mockJobId,
             patientDetails: { name: "Anand Verma", phone: "9123456789" },
             perDayNurseCost: 1200,
-            checkInTime: new Date()
+            checkInTime: futureShift.date,
+            workers: { assigned: mockWorkerId }
         };
 
         const fakeDuty = {
             _id: new mongoose.Types.ObjectId(),
             workerId: mockWorkerId,
             jobId: mockJobId,
-            shiftDate: "2026-11-23",
+            shiftDate: getISTDateComponents().dateStr,
             status: "PENDING",
             penalty: {},
             save: async function() { return this; }
@@ -175,7 +253,8 @@ async function runTests() {
             body: {
                 workerId: mockWorkerId.toString(),
                 jobId: mockJobId.toString(),
-                status: "CONFIRMED"
+                status: "CONFIRMED",
+                source: "HOME_CARD"
             }
         };
         const res = mockResponse();
@@ -186,36 +265,40 @@ async function runTests() {
         assert.strictEqual(res.jsonData.success, true);
         assert.strictEqual(res.jsonData.data.status, "CONFIRMED");
         assert.strictEqual(res.jsonData.data.needsReplacement, false);
+        assert.strictEqual(res.jsonData.data.lastResponseSource, "HOME_CARD");
         assert(res.jsonData.data.confirmedAt !== undefined);
 
-        // Restore
         Worker.findById = origWorkerFindById;
         JobCard.findById = origJobFindById;
         DutyConfirmation.findOne = origDutyFindOne;
     });
 
-    await asyncTest("NO response marks status DECLINED, sets needsReplacement=true and calculates 2-day penalty", async () => {
+    await asyncTest("NO response marks DECLINED, sets needsReplacement=true, and switching back to YES resets penalty", async () => {
         const mockWorkerId = new mongoose.Types.ObjectId();
         const mockJobId = new mongoose.Types.ObjectId();
+        const futureShift = getFutureShiftToday();
 
         const fakeWorker = {
             _id: mockWorkerId,
             name: "Pooja Sharma",
-            phone: "9876543210"
+            phone: "9876543210",
+            workerBookingSlot: [{ jobCardId: mockJobId, status: "assigned" }],
+            save: async function() { return this; }
         };
 
         const fakeJob = {
             _id: mockJobId,
             patientDetails: { name: "Suresh Gupta", phone: "9123456789" },
-            perDayNurseCost: 1500, // 2 days should be 3000
-            checkInTime: new Date()
+            perDayNurseCost: 1500,
+            checkInTime: futureShift.date,
+            workers: { assigned: mockWorkerId }
         };
 
         const fakeDuty = {
             _id: new mongoose.Types.ObjectId(),
             workerId: mockWorkerId,
             jobId: mockJobId,
-            shiftDate: "2026-11-23",
+            shiftDate: getISTDateComponents().dateStr,
             status: "PENDING",
             penalty: {},
             save: async function() { return this; }
@@ -229,28 +312,166 @@ async function runTests() {
         JobCard.findById = async () => fakeJob;
         DutyConfirmation.findOne = async () => fakeDuty;
 
-        const req = {
+        // First: Decline
+        const reqNo = {
             body: {
                 workerId: mockWorkerId.toString(),
                 jobId: mockJobId.toString(),
                 status: "DECLINED",
-                reason: "Family emergency"
+                reason: "Family emergency",
+                source: "CALL_SCREEN"
+            }
+        };
+        const resNo = mockResponse();
+        await dutyConfirmationController.respondToDutyConfirmation(reqNo, resNo);
+
+        assert.strictEqual(resNo.statusCode, 200);
+        assert.strictEqual(resNo.jsonData.data.status, "DECLINED");
+        assert.strictEqual(resNo.jsonData.data.needsReplacement, true);
+        assert.strictEqual(resNo.jsonData.data.penalty.eligibleAmount, 3000);
+        assert.strictEqual(resNo.jsonData.data.penalty.status, "PENDING_REVIEW");
+
+        // Second: Change back to CONFIRMED before work hour starts
+        const reqYes = {
+            body: {
+                workerId: mockWorkerId.toString(),
+                jobId: mockJobId.toString(),
+                status: "CONFIRMED",
+                source: "HOME_CARD"
+            }
+        };
+        const resYes = mockResponse();
+        await dutyConfirmationController.respondToDutyConfirmation(reqYes, resYes);
+
+        assert.strictEqual(resYes.statusCode, 200);
+        assert.strictEqual(resYes.jsonData.data.status, "CONFIRMED");
+        assert.strictEqual(resYes.jsonData.data.needsReplacement, false);
+        assert.strictEqual(resYes.jsonData.data.penalty.status, "NONE");
+        assert.strictEqual(resYes.jsonData.data.penalty.eligibleAmount, 0);
+
+        Worker.findById = origWorkerFindById;
+        JobCard.findById = origJobFindById;
+        DutyConfirmation.findOne = origDutyFindOne;
+    });
+
+    await asyncTest("Updating response AFTER work hour starts is blocked (SHIFT_ALREADY_STARTED)", async () => {
+        const nowIST = getISTDateComponents();
+        // If test happens to run in first 1 minute of IST midnight (00:00), skip safely
+        if (nowIST.hours === 0 && nowIST.minutes === 0) return;
+
+        const mockWorkerId = new mongoose.Types.ObjectId();
+        const mockJobId = new mongoose.Types.ObjectId();
+        const pastShift = getPastShiftToday();
+
+        const fakeWorker = { _id: mockWorkerId, name: "Worker A" };
+        const fakeJob = {
+            _id: mockJobId,
+            patientDetails: { name: "Patient X" },
+            checkInTime: pastShift.date,
+            workers: { assigned: mockWorkerId }
+        };
+
+        const origWorkerFindById = Worker.findById;
+        const origJobFindById = JobCard.findById;
+        Worker.findById = async () => fakeWorker;
+        JobCard.findById = async () => fakeJob;
+
+        const req = {
+            body: {
+                workerId: mockWorkerId.toString(),
+                jobId: mockJobId.toString(),
+                status: "CONFIRMED",
+                source: "HOME_CARD"
             }
         };
         const res = mockResponse();
-
         await dutyConfirmationController.respondToDutyConfirmation(req, res);
+
+        assert.strictEqual(res.statusCode, 400);
+        assert.strictEqual(res.jsonData.code, "SHIFT_ALREADY_STARTED");
+
+        Worker.findById = origWorkerFindById;
+        JobCard.findById = origJobFindById;
+    });
+
+    await asyncTest("Strictly rejects non-12hr service IDs on respondToDutyConfirmation", async () => {
+        const mockWorkerId = new mongoose.Types.ObjectId();
+        const mockJobId = new mongoose.Types.ObjectId();
+        const mockServiceId = new mongoose.Types.ObjectId();
+        const futureShift = getFutureShiftToday();
+
+        const origWorkerFindById = Worker.findById;
+        const origJobFindById = JobCard.findById;
+        const origServiceFindById = Service.findById;
+
+        Worker.findById = async () => ({ _id: mockWorkerId, name: "Worker B" });
+        JobCard.findById = async () => ({
+            _id: mockJobId,
+            checkInTime: futureShift.date,
+            workers: { assigned: mockWorkerId },
+            serviceDetails: { service: mockServiceId }
+        });
+        Service.findById = () => ({ select: async () => ({ serviceType: "24 hour" }) });
+
+        const req = {
+            body: {
+                workerId: mockWorkerId.toString(),
+                jobId: mockJobId.toString(),
+                status: "CONFIRMED"
+            }
+        };
+        const res = mockResponse();
+        await dutyConfirmationController.respondToDutyConfirmation(req, res);
+
+        assert.strictEqual(res.statusCode, 400);
+        assert(res.jsonData.message.includes("12-hour"));
+
+        Worker.findById = origWorkerFindById;
+        JobCard.findById = origJobFindById;
+        Service.findById = origServiceFindById;
+    });
+
+    await asyncTest("getWorkerTodayDuties returns 12-hour shifts with canChange lock flag", async () => {
+        const mockWorkerId = new mongoose.Types.ObjectId();
+        const mockJobId = new mongoose.Types.ObjectId();
+        const mockServiceId = new mongoose.Types.ObjectId();
+        const futureShift = getFutureShiftToday();
+
+        const origServiceFind = Service.find;
+        const origJobFind = JobCard.find;
+        const origDutyFindOne = DutyConfirmation.findOne;
+
+        Service.find = () => ({ distinct: async () => [mockServiceId] });
+        JobCard.find = () => ({
+            populate: async () => [{
+                _id: mockJobId,
+                status: "assigned",
+                serviceStart: new Date("2026-12-01T00:00:00.000+05:30"),
+                checkInTime: futureShift.date,
+                patientDetails: { name: "Ramesh Kumar", city: "Noida", address: "Sec 62" },
+                serviceDetails: { service: { _id: mockServiceId, name: "Nurse 12hr", serviceType: "12 hour" } }
+            }]
+        });
+        DutyConfirmation.findOne = async () => ({
+            _id: new mongoose.Types.ObjectId(),
+            status: "CONFIRMED",
+            confirmedAt: new Date(),
+            needsReplacement: false
+        });
+
+        const req = { params: { workerId: mockWorkerId.toString() } };
+        const res = mockResponse();
+        await dutyConfirmationController.getWorkerTodayDuties(req, res);
 
         assert.strictEqual(res.statusCode, 200);
         assert.strictEqual(res.jsonData.success, true);
-        assert.strictEqual(res.jsonData.data.status, "DECLINED");
-        assert.strictEqual(res.jsonData.data.needsReplacement, true);
-        assert.strictEqual(res.jsonData.data.penalty.eligibleAmount, 3000); // 1500 * 2
-        assert.strictEqual(res.jsonData.data.penalty.status, "PENDING_REVIEW");
+        assert.strictEqual(res.jsonData.data.length, 1);
+        assert.strictEqual(res.jsonData.data[0].status, "CONFIRMED");
+        assert.strictEqual(res.jsonData.data[0].canChange, true);
+        assert.strictEqual(res.jsonData.data[0].patientName, "Ramesh Kumar");
 
-        // Restore
-        Worker.findById = origWorkerFindById;
-        JobCard.findById = origJobFindById;
+        Service.find = origServiceFind;
+        JobCard.find = origJobFind;
         DutyConfirmation.findOne = origDutyFindOne;
     });
 
@@ -266,10 +487,13 @@ async function runTests() {
         })).filter(r => r.path);
 
         const expectedRoutes = [
+            { path: "/worker/:workerId/today", method: "get" },
             { path: "/respond", method: "post" },
+            { path: "/stats", method: "get" },
             { path: "/", method: "get" },
             { path: "/worker/:workerId", method: "get" },
-            { path: "/:id/penalty", method: "post" }
+            { path: "/:id/penalty", method: "post" },
+            { path: "/:id/approve-penalty", method: "post" }
         ];
 
         for (const expected of expectedRoutes) {

@@ -1,75 +1,30 @@
 const cron = require("node-cron");
 const JobCard = require("../modals/jobcartModel");
 const Worker = require("../modals/workerModel");
-const Service = require("../modals/serviceModel");
 const DutyConfirmation = require("../modals/dutyConfirmationModel");
-const { sendCallTypeFcmNotification } = require("../utils/fcmService");
+const { sendCallTypeFcmNotification, sendSilentFcmMessage } = require("../utils/fcmService");
 const socketUtils = require("../utils/socket");
+const {
+    getISTDateString,
+    getScheduledCheckInTime,
+    resolveTargetShiftWindow,
+    getTwelveHourServiceIds,
+    formatISTTime
+} = require("../utils/dutyTimeHelper");
 
-// Helper: Get scheduled check-in hour and minute in IST
-const getScheduledCheckInTime = (jobCard) => {
-    if (jobCard.checkInTime && typeof jobCard.checkInTime === "string" && jobCard.checkInTime.includes(":")) {
-        const parts = jobCard.checkInTime.split(":");
-        return { hours: parseInt(parts[0], 10), minutes: parseInt(parts[1], 10) };
-    }
-    if (jobCard.checkInTime && jobCard.checkInTime instanceof Date && !isNaN(jobCard.checkInTime.getTime())) {
-        const formatter = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false });
-        const parts = formatter.formatToParts(jobCard.checkInTime);
-        const hours = parseInt(parts.find(p => p.type === 'hour').value, 10);
-        const minutes = parseInt(parts.find(p => p.type === 'minute').value, 10);
-        return { hours, minutes };
-    }
-    // Fallback: check confirmSlot
-    const slot = jobCard.patientDetails?.confirmSlot || "";
-    const match = slot.match(/(\d+)(?::(\d+))?\s*(AM|PM)?/i);
-    if (match) {
-        let hours = parseInt(match[1], 10);
-        let minutes = match[2] ? parseInt(match[2], 10) : 0;
-        let ampm = match[3] ? match[3].toUpperCase() : null;
-        if (ampm === "PM" && hours < 12) hours += 12;
-        if (ampm === "AM" && hours === 12) hours = 0;
-        return { hours, minutes };
-    }
-    return { hours: 8, minutes: 0 }; // Default 12-hour morning shift fallback
-};
-
-// Helper: Construct today's Date at specific IST hours and minutes
-const getTodayISTDateTime = (hours, minutes) => {
-    const now = new Date();
-    // Get year, month, day in IST
-    const formatter = new Intl.DateTimeFormat("en-US", {
-        timeZone: "Asia/Kolkata",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
-    });
-    const parts = formatter.formatToParts(now);
-    const year = parseInt(parts.find(p => p.type === "year").value, 10);
-    const month = parseInt(parts.find(p => p.type === "month").value, 10) - 1;
-    const day = parseInt(parts.find(p => p.type === "day").value, 10);
-
-    // Create UTC date that represents the exact IST time (IST = UTC + 5:30)
-    const utcDate = new Date(Date.UTC(year, month, day, hours - 5, minutes - 30, 0, 0));
-    return utcDate;
-};
-
-// Helper: Format today's date string "YYYY-MM-DD" in IST
-const getTodayISTDateString = () => {
-    return new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Asia/Kolkata",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
-    }).format(new Date());
-};
+let isDutySchedulerRunning = false;
 
 const checkAndSendDutyReminders = async () => {
+    if (isDutySchedulerRunning) {
+        return;
+    }
+    isDutySchedulerRunning = true;
+
     try {
-        const todayDateStr = getTodayISTDateString();
         const now = new Date();
 
         // 1. Fetch 12-Hour service ObjectIds strictly from Service DB (No character/regex matching)
-        const twelveHourServiceIds = await Service.find({ serviceType: "12 hour" }).distinct("_id");
+        const twelveHourServiceIds = await getTwelveHourServiceIds();
 
         if (!twelveHourServiceIds || twelveHourServiceIds.length === 0) {
             return;
@@ -80,88 +35,128 @@ const checkAndSendDutyReminders = async () => {
             status: { $in: ["assigned", "ongoing"] },
             "serviceDetails.service": { $in: twelveHourServiceIds },
             "workers.assigned": { $ne: null }
-        }).populate("workers.assigned");
+        })
+            .populate("workers.assigned")
+            .populate("serviceDetails.service", "name serviceType");
 
         for (const job of active12HrJobs) {
             const worker = job.workers?.assigned;
-            if (!worker || !worker.fcmToken) continue;
+            if (!worker) continue;
 
-            // Get scheduled start time for today in IST
-            const scheduledTime = getScheduledCheckInTime(job);
-            const scheduledStartTime = getTodayISTDateTime(scheduledTime.hours, scheduledTime.minutes);
-
-            // Calculate difference in minutes: (Scheduled - Now)
-            const diffMinutes = (scheduledStartTime.getTime() - now.getTime()) / (1000 * 60);
-
-            // We only monitor shifts starting within the next 65 minutes
-            if (diffMinutes < -30 || diffMinutes > 65) {
+            // Resolve shift window for today (or upcoming midnight shift)
+            const shiftWindow = resolveTargetShiftWindow(job, now, true);
+            if (!shiftWindow) {
+                // Job hasn't reached serviceStart date yet
                 continue;
             }
 
-            // Find or query duty confirmation record for today
+            const { shiftDate, scheduledStartTime, scheduledTimeDisplay } = shiftWindow;
+            const diffMinutes = (scheduledStartTime.getTime() - now.getTime()) / (1000 * 60);
+
+            // Monitor window: from exact T-60 (with tiny 15s jitter tolerance: 60.25m) down to 30m after shift start
+            if (diffMinutes < -30 || diffMinutes > 60.25) {
+                continue;
+            }
+
+            // Look up existing duty confirmation record for this worker, job, and IST shiftDate
             let dutyRecord = await DutyConfirmation.findOne({
                 workerId: worker._id,
                 jobId: job._id,
-                shiftDate: todayDateStr
+                shiftDate: shiftDate
             });
 
-            // ── Case A: Exactly ~1 Hour Before Duty (50 to 65 mins before start) ──
-            if (diffMinutes >= 50 && diffMinutes <= 65) {
-                if (!dutyRecord) {
-                    console.log(`[Duty Scheduler] Sending 1-Hour Duty Confirmation Call to ${worker.name} for Job #${job._id}`);
+            // Skip all reminder calls if worker ALREADY responded (CONFIRMED / DECLINED) or shift closed (NO_RESPONSE)
+            if (dutyRecord && dutyRecord.status !== "PENDING") {
+                continue;
+            }
 
-                    // Send high-priority call notification
-                    const fcmRes = await sendCallTypeFcmNotification(
-                        worker.fcmToken,
-                        "Shift Duty Confirmation",
-                        `Kya aap aaj ki 12-ghante duty ke liye ready hain for patient ${job.patientDetails?.name || ""}?`,
-                        {
-                            jobId: job._id.toString(),
-                            workerId: worker._id.toString(),
-                            patientName: job.patientDetails?.name || "Patient",
-                            shiftType: "12hr",
-                            scheduledTime: scheduledStartTime.toISOString(),
-                            type: "incoming_call",
-                            callType: "duty_confirmation"
-                        }
-                    );
+            // ── Case A: Exact T-60 Minute First Reminder Call (or late recovery if server restarted between T-60 & T-15) ──
+            if (!dutyRecord && diffMinutes <= 60.25 && diffMinutes >= 15) {
+                if (!worker.fcmToken || worker.fcmToken.trim() === "") {
+                    continue;
+                }
 
+                // Atomically reserve the DutyConfirmation record first so concurrent runs never double-call
+                try {
                     dutyRecord = await DutyConfirmation.create({
                         workerId: worker._id,
                         jobId: job._id,
-                        shiftDate: todayDateStr,
+                        shiftDate: shiftDate,
                         shiftType: "12hr",
                         scheduledStartTime: scheduledStartTime,
                         status: "PENDING",
                         reminders: [{
-                            sentAt: new Date(),
+                            sentAt: now,
                             reminderNumber: 1,
-                            fcmMessageId: fcmRes?.messageId || ""
+                            fcmMessageId: ""
                         }]
                     });
+                } catch (createErr) {
+                    if (createErr?.code === 11000) {
+                        // Record was just created concurrently
+                        continue;
+                    }
+                    throw createErr;
                 }
+
+                const patientName = job.patientDetails?.name || "Patient";
+                const serviceName = job.serviceDetails?.service?.name || "12-Hour Care Duty";
+                console.log(`[Duty Scheduler] Sending T-60 Duty Confirmation Call to ${worker.name} for Job #${job._id} (Shift: ${scheduledTimeDisplay})`);
+
+                const fcmRes = await sendCallTypeFcmNotification(
+                    worker.fcmToken,
+                    "Shift Duty Confirmation",
+                    `Aaj ${scheduledTimeDisplay} par patient ${patientName} ki 12-hour duty hai. Kya aap duty par aayenge?`,
+                    {
+                        dutyId: dutyRecord._id.toString(),
+                        jobId: job._id.toString(),
+                        workerId: worker._id.toString(),
+                        shiftDate: shiftDate,
+                        patientName: patientName,
+                        serviceName: serviceName,
+                        shiftType: "12hr",
+                        scheduledTime: scheduledStartTime.toISOString(),
+                        scheduledTimeDisplay: scheduledTimeDisplay,
+                        reminderNumber: "1",
+                        type: "incoming_call",
+                        callType: "duty_confirmation"
+                    }
+                );
+
+                if (typeof fcmRes === "string" && fcmRes.length > 0 && dutyRecord.reminders?.[0]) {
+                    dutyRecord.reminders[0].fcmMessageId = fcmRes;
+                    await dutyRecord.save();
+                }
+                continue;
             }
 
-            // ── Case B: Repeated Reminders every ~15 minutes (at T-45, T-30, T-15) ──
-            if (dutyRecord && dutyRecord.status === "PENDING" && diffMinutes > 0 && diffMinutes < 50) {
+            // ── Case B: Repeated Reminders every 15 minutes (at T-45, T-30, T-15) while still PENDING ──
+            if (dutyRecord && dutyRecord.status === "PENDING" && diffMinutes > 0 && diffMinutes <= 46) {
                 const lastReminder = dutyRecord.reminders[dutyRecord.reminders.length - 1];
-                const minutesSinceLastReminder = lastReminder ? (now.getTime() - new Date(lastReminder.sentAt).getTime()) / (1000 * 60) : 999;
+                const minutesSinceLastReminder = lastReminder
+                    ? (now.getTime() - new Date(lastReminder.sentAt).getTime()) / (1000 * 60)
+                    : 999;
 
-                // Send repeat reminder if >= 13 minutes have passed since last attempt
-                if (minutesSinceLastReminder >= 13 && dutyRecord.reminders.length < 4) {
+                if (minutesSinceLastReminder >= 14.5 && dutyRecord.reminders.length < 4 && worker.fcmToken) {
                     const nextReminderNum = dutyRecord.reminders.length + 1;
+                    const patientName = job.patientDetails?.name || "Patient";
+                    const serviceName = job.serviceDetails?.service?.name || "12-Hour Care Duty";
                     console.log(`[Duty Scheduler] Sending Reminder #${nextReminderNum} to ${worker.name} for Job #${job._id}`);
 
-                    await sendCallTypeFcmNotification(
+                    const fcmRes = await sendCallTypeFcmNotification(
                         worker.fcmToken,
                         `Reminder #${nextReminderNum}: Shift Duty Confirmation`,
-                        `Please confirm your 12-hour duty for patient ${job.patientDetails?.name || ""}. Shift starts in ${Math.round(diffMinutes)} mins.`,
+                        `Patient ${patientName} ki 12-hour duty ${Math.max(1, Math.round(diffMinutes))} min mein (${scheduledTimeDisplay}) start hogi. Kripya confirm karein!`,
                         {
+                            dutyId: dutyRecord._id.toString(),
                             jobId: job._id.toString(),
                             workerId: worker._id.toString(),
-                            patientName: job.patientDetails?.name || "Patient",
+                            shiftDate: shiftDate,
+                            patientName: patientName,
+                            serviceName: serviceName,
                             shiftType: "12hr",
                             scheduledTime: scheduledStartTime.toISOString(),
+                            scheduledTimeDisplay: scheduledTimeDisplay,
                             reminderNumber: String(nextReminderNum),
                             type: "incoming_call",
                             callType: "duty_confirmation"
@@ -169,14 +164,15 @@ const checkAndSendDutyReminders = async () => {
                     );
 
                     dutyRecord.reminders.push({
-                        sentAt: new Date(),
-                        reminderNumber: nextReminderNum
+                        sentAt: now,
+                        reminderNumber: nextReminderNum,
+                        fcmMessageId: typeof fcmRes === "string" ? fcmRes : ""
                     });
                     await dutyRecord.save();
                 }
 
                 // ── Case C: T-15 Minute Escalation to Admin Panel ──
-                if (diffMinutes <= 18 && diffMinutes > 0 && !dutyRecord.adminEscalated) {
+                if (diffMinutes <= 16 && diffMinutes > 0 && !dutyRecord.adminEscalated) {
                     try {
                         const io = socketUtils.getIo();
                         io.to("admin_room").emit("duty_confirmation_unresponsive", {
@@ -188,37 +184,81 @@ const checkAndSendDutyReminders = async () => {
                             jobId: job._id,
                             patientName: job.patientDetails?.name,
                             patientPhone: job.patientDetails?.phone,
+                            shiftDate: shiftDate,
                             shiftStartTime: scheduledStartTime,
+                            scheduledTimeDisplay: scheduledTimeDisplay,
                             remindersSent: dutyRecord.reminders.length,
-                            message: `⚠️ Worker ${worker.name} has NOT responded to duty reminders. 12-hour shift starts in ~15 minutes!`
+                            message: `⚠️ Worker ${worker.name} has NOT responded to duty reminders. 12-hour shift (${scheduledTimeDisplay}) starts in ~15 minutes!`
                         });
                         dutyRecord.adminEscalated = true;
+                        dutyRecord.adminEscalatedAt = now;
                         await dutyRecord.save();
                     } catch (sockErr) {
                         console.error("Socket emit failed on unresponsive escalation:", sockErr.message);
                     }
                 }
             }
+
+            // ── Case D: Shift Start Time Reached & Still Pending -> Lock as NO_RESPONSE & Alert Admin ──
+            if (dutyRecord && dutyRecord.status === "PENDING" && diffMinutes <= 0) {
+                dutyRecord.status = "NO_RESPONSE";
+                dutyRecord.needsReplacement = true;
+                dutyRecord.lastResponseSource = "SYSTEM";
+                await dutyRecord.save();
+
+                try {
+                    const io = socketUtils.getIo();
+                    io.to("admin_room").emit("duty_confirmation_update", {
+                        alertType: "WORKER_NO_RESPONSE",
+                        dutyId: dutyRecord._id,
+                        status: "NO_RESPONSE",
+                        workerId: worker._id,
+                        workerName: worker.name,
+                        workerPhone: worker.phone,
+                        jobId: job._id,
+                        patientName: job.patientDetails?.name || "Patient",
+                        patientPhone: job.patientDetails?.phone,
+                        shiftDate: shiftDate,
+                        needsReplacement: true,
+                        message: `🚨 Worker ${worker.name} did NOT confirm before shift start (${scheduledTimeDisplay}). Status marked NO_RESPONSE!`
+                    });
+                } catch (sockErr) {
+                    console.error("Socket emit failed on NO_RESPONSE transition:", sockErr.message);
+                }
+
+                if (worker.fcmToken) {
+                    await sendSilentFcmMessage(worker.fcmToken, {
+                        type: "duty_confirmation_cancel",
+                        jobId: job._id.toString(),
+                        shiftDate: shiftDate,
+                        status: "NO_RESPONSE"
+                    });
+                }
+            }
         }
     } catch (error) {
         console.error("Error in checkAndSendDutyReminders scheduler:", error);
+    } finally {
+        isDutySchedulerRunning = false;
     }
 };
 
 const startDutyConfirmationScheduler = () => {
-    // Run every 5 minutes
-    cron.schedule("*/5 * * * *", () => {
+    // Run every 1 minute so exact T-60 calls go out right on time (e.g. 2:00 PM for 3:00 PM shift)
+    cron.schedule("* * * * *", () => {
         checkAndSendDutyReminders();
     }, {
         scheduled: true,
         timezone: "Asia/Kolkata"
     });
 
-    console.log("Duty Confirmation Scheduler Initialized (Runs every 5 minutes in Asia/Kolkata timezone).");
+    console.log("Duty Confirmation Scheduler Initialized (Runs every 1 minute in Asia/Kolkata timezone).");
 };
 
 module.exports = {
     startDutyConfirmationScheduler,
     checkAndSendDutyReminders,
-    getScheduledCheckInTime
+    getScheduledCheckInTime,
+    getISTDateString,
+    formatISTTime
 };

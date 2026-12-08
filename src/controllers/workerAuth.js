@@ -113,7 +113,8 @@ const RefreshTokenController = async (req, res) => {
             return res.status(401).json({ success: false, message: "No refresh token provided" });
         }
 
-        const { worker, accessToken, refreshToken } = await workerService.refreshTokenService(tokenFromCookie);
+        const fcmToken = req.body?.fcmToken;
+        const { worker, accessToken, refreshToken } = await workerService.refreshTokenService(tokenFromCookie, fcmToken);
         res.cookie("workerAccessToken", accessToken, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
