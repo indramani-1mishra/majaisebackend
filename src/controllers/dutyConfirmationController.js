@@ -169,6 +169,12 @@ const respondToDutyConfirmation = async (req, res) => {
                 };
                 io.to("admin_room").emit("duty_confirmation_update", payload);
                 io.to(worker._id.toString()).emit("worker_duty_confirmation_updated", payload);
+                io.to(worker._id.toString()).emit("duty_confirmation_cancel", {
+                    type: "duty_confirmation_cancel",
+                    jobId: jobCard._id.toString(),
+                    shiftDate: shiftDate,
+                    status: payload.status
+                });
             } catch (sockErr) {
                 console.error("Socket emit error on duty confirmation:", sockErr.message);
             }
@@ -234,6 +240,12 @@ const respondToDutyConfirmation = async (req, res) => {
                 };
                 io.to("admin_room").emit("duty_confirmation_update", payload);
                 io.to(worker._id.toString()).emit("worker_duty_confirmation_updated", payload);
+                io.to(worker._id.toString()).emit("duty_confirmation_cancel", {
+                    type: "duty_confirmation_cancel",
+                    jobId: jobCard._id.toString(),
+                    shiftDate: shiftDate,
+                    status: payload.status
+                });
             } catch (sockErr) {
                 console.error("Socket emit error on duty refusal:", sockErr.message);
             }
@@ -287,13 +299,20 @@ const getWorkerTodayDuties = async (req, res) => {
         const items = [];
 
         for (const job of active12HrJobs) {
-            const shiftWindow = resolveTargetShiftWindow(job, now, false);
+            const shiftWindow = resolveTargetShiftWindow(job, now, true);
             if (!shiftWindow) {
                 // Future serviceStart
                 continue;
             }
 
-            const { shiftDate, scheduledStartTime, scheduledTimeDisplay } = shiftWindow;
+            const {
+                shiftDate,
+                scheduledStartTime,
+                scheduledEndTime,
+                scheduledTimeDisplay,
+                scheduledEndTimeDisplay,
+                isDuringDutyHour
+            } = shiftWindow;
             const dutyRecord = await DutyConfirmation.findOne({
                 workerId,
                 jobId: job._id,
@@ -315,7 +334,10 @@ const getWorkerTodayDuties = async (req, res) => {
                 patientCity: job.patientDetails?.city || "",
                 patientAddress: job.patientDetails?.address || "",
                 scheduledStartTime: scheduledStartTime.toISOString(),
+                scheduledEndTime: scheduledEndTime.toISOString(),
                 scheduledTimeDisplay,
+                scheduledEndTimeDisplay,
+                isDuringDutyHour,
                 status: currentStatus,
                 canChange,
                 confirmedAt: dutyRecord?.confirmedAt || null,

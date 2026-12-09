@@ -6,6 +6,8 @@ const dutyConfirmationRoutes = require("./src/routes/dutyConfirmationRoutes");
 const Worker = require("./src/modals/workerModel");
 const JobCard = require("./src/modals/jobcartModel");
 const Service = require("./src/modals/serviceModel");
+const socketUtils = require("./src/utils/socket");
+const checkInReminderService = require("./src/services/checkInReminderService");
 const {
     getISTDateComponents,
     getScheduledCheckInTime,
@@ -173,6 +175,38 @@ async function runTests() {
         };
         const nowDec5 = new Date("2026-12-05T14:00:00.000+05:30");
         assert.strictEqual(resolveTargetShiftWindow(futureJob, nowDec5, false), null);
+    });
+
+    test("Cross-midnight 12-hour night shift (8 PM -> 8 AM) stays locked during duty hour at 1:00 AM", () => {
+        const nightJob = {
+            checkInTime: new Date("2026-12-05T20:00:00.000+05:30"),
+            serviceStart: new Date("2026-12-01T00:00:00.000+05:30")
+        };
+        const at1AMDec6 = new Date("2026-12-06T01:00:00.000+05:30");
+        const activeNight = resolveTargetShiftWindow(nightJob, at1AMDec6, true);
+        assert.strictEqual(activeNight.shiftDate, "2026-12-05");
+        assert.strictEqual(activeNight.isDuringDutyHour, true);
+        assert.strictEqual(at1AMDec6.getTime() < activeNight.scheduledStartTime.getTime(), false, "Cannot change during cross-midnight duty hour");
+
+        const at830AMDec6 = new Date("2026-12-06T08:30:00.000+05:30");
+        const nextNight = resolveTargetShiftWindow(nightJob, at830AMDec6, true);
+        assert.strictEqual(nextNight.shiftDate, "2026-12-06");
+        assert.strictEqual(nextNight.isDuringDutyHour, false);
+        assert.strictEqual(at830AMDec6.getTime() < nextNight.scheduledStartTime.getTime(), true, "Editable before tonight shift starts");
+    });
+
+    test("preferredShift fallback parses night/day shift strings when checkInTime & confirmSlot are empty", () => {
+        const nightPreferred = getScheduledCheckInTime({
+            patientDetails: { confirmSlot: "", preferredShift: "8 to 8 night" }
+        });
+        assert.strictEqual(nightPreferred.hours, 20);
+        assert.strictEqual(nightPreferred.minutes, 0);
+
+        const dayPreferred = getScheduledCheckInTime({
+            patientDetails: { confirmSlot: "", preferredShift: "8 to 8 day" }
+        });
+        assert.strictEqual(dayPreferred.hours, 8);
+        assert.strictEqual(dayPreferred.minutes, 0);
     });
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -473,6 +507,65 @@ async function runTests() {
         Service.find = origServiceFind;
         JobCard.find = origJobFind;
         DutyConfirmation.findOne = origDutyFindOne;
+    });
+
+    await asyncTest("Scheduler emits Socket.IO duty_confirmation_call even when fcmToken is absent", async () => {
+        const mockWorkerId = new mongoose.Types.ObjectId();
+        const mockJobId = new mongoose.Types.ObjectId();
+        const mockServiceId = new mongoose.Types.ObjectId();
+        const now = new Date();
+        // Exact T-60 shift in IST
+        const tMinus60Start = new Date(now.getTime() + 60 * 60 * 1000);
+
+        const emittedEvents = [];
+        const origGetIo = socketUtils.getIo;
+        const origServiceFind = Service.find;
+        const origJobFind = JobCard.find;
+        const origDutyFindOne = DutyConfirmation.findOne;
+        const origDutyCreate = DutyConfirmation.create;
+
+        socketUtils.getIo = () => ({
+            to: (room) => ({
+                emit: (event, payload) => emittedEvents.push({ room, event, payload })
+            })
+        });
+        Service.find = () => ({ distinct: async () => [mockServiceId] });
+        JobCard.find = () => ({
+            populate: () => ({
+                populate: async () => [{
+                    _id: mockJobId,
+                    status: "assigned",
+                    serviceStart: new Date(now.getTime() - 24 * 60 * 60 * 1000),
+                    checkInTime: tMinus60Start,
+                    workers: {
+                        assigned: { _id: mockWorkerId, name: "Socket Worker", fcmToken: "" }
+                    },
+                    patientDetails: { name: "Sita Devi" },
+                    serviceDetails: { service: { _id: mockServiceId, name: "12hr Care", serviceType: "12 hour" } }
+                }]
+            })
+        });
+        DutyConfirmation.findOne = async () => null;
+        DutyConfirmation.create = async (doc) => ({
+            ...doc,
+            _id: new mongoose.Types.ObjectId(),
+            save: async function () { return this; }
+        });
+
+        try {
+            await checkInReminderService.checkAndSendDutyReminders();
+            const callEvt = emittedEvents.find(e => e.event === "duty_confirmation_call");
+            assert(callEvt, "Should emit duty_confirmation_call over Socket.IO");
+            assert.strictEqual(callEvt.room, mockWorkerId.toString());
+            assert.strictEqual(callEvt.payload.jobId, mockJobId.toString());
+            assert.strictEqual(callEvt.payload.callType, "duty_confirmation");
+        } finally {
+            socketUtils.getIo = origGetIo;
+            Service.find = origServiceFind;
+            JobCard.find = origJobFind;
+            DutyConfirmation.findOne = origDutyFindOne;
+            DutyConfirmation.create = origDutyCreate;
+        }
     });
 
     // ─────────────────────────────────────────────────────────────────────────

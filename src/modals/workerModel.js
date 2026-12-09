@@ -174,6 +174,71 @@ const workerSchema = new mongoose.Schema({
         type: Number,
         default: 0
     },
+    locationStatus: {
+        status: {
+            type: String,
+            enum: ["ACTIVE", "GPS_OFF", "PERMISSION_DENIED", "UNAVAILABLE", "UNKNOWN"],
+            default: "UNKNOWN"
+        },
+        isGpsOn: {
+            type: Boolean,
+            default: false
+        },
+        permissionState: {
+            type: String,
+            enum: ["ALWAYS", "WHILE_USING", "DENIED", "UNKNOWN"],
+            default: "UNKNOWN"
+        },
+        isCompliant: {
+            type: Boolean,
+            default: true
+        },
+        lastUpdatedAt: {
+            type: Date,
+            default: null
+        },
+        lastLocationFetchedAt: {
+            type: Date,
+            default: null
+        },
+        failureReason: {
+            type: String,
+            default: ""
+        },
+        missingPermissions: {
+            type: [String],
+            default: []
+        },
+        canDrawOverlays: {
+            type: Boolean,
+            default: true
+        },
+        batteryUnrestricted: {
+            type: Boolean,
+            default: true
+        },
+        hasNotifications: {
+            type: Boolean,
+            default: true
+        },
+        canScheduleExactAlarms: {
+            type: Boolean,
+            default: true
+        },
+        canUseFullScreenIntent: {
+            type: Boolean,
+            default: true
+        },
+        unresolvedEventId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "WorkerLocationEvent",
+            default: null
+        },
+        notifiedAdminAt: {
+            type: Date,
+            default: null
+        }
+    },
     workerBookingSlot: {
         type: [
             {

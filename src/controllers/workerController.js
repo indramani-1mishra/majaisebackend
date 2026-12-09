@@ -586,6 +586,15 @@ const adminApproveWorkerController = async (req, res) => {
             return res.status(404).json({ success: false, message: "Worker not found" });
         }
 
+        try {
+            const socketUtils = require("../utils/socket");
+            socketUtils.getIo().to(targetId.toString()).emit("worker_status_updated", {
+                workerId: targetId.toString(),
+                fullWorkerApproved: worker.fullWorkerApproved,
+                isActive: worker.isActive
+            });
+        } catch (_) {}
+
         return res.status(200).json({
             success: true,
             message: "Worker approval status updated successfully",

@@ -15,7 +15,7 @@ const workerLocationEventSchema = new mongoose.Schema({
     },
     eventType: {
         type: String,
-        enum: ["LOCATION_DISABLED", "PERMISSION_REVOKED", "HEARTBEAT_TIMEOUT", "LOCATION_RESTORED"],
+        enum: ["LOCATION_DISABLED", "PERMISSION_REVOKED", "HEARTBEAT_TIMEOUT", "LOCATION_NOT_FETCHED", "LOCATION_RESTORED"],
         required: true
     },
     status: {

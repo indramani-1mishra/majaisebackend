@@ -117,7 +117,7 @@ async function runTests() {
     });
 
     test("All valid eventType enums are accepted", () => {
-        const validTypes = ["LOCATION_DISABLED", "PERMISSION_REVOKED", "HEARTBEAT_TIMEOUT", "LOCATION_RESTORED"];
+        const validTypes = ["LOCATION_DISABLED", "PERMISSION_REVOKED", "HEARTBEAT_TIMEOUT", "LOCATION_NOT_FETCHED", "LOCATION_RESTORED"];
         for (const type of validTypes) {
             const doc = new WorkerLocationEvent({
                 workerId: new mongoose.Types.ObjectId(),
@@ -381,6 +381,8 @@ async function runTests() {
             { path: "/latest", method: "get" },
             { path: "/report", method: "post" },
             { path: "/event", method: "post" },
+            { path: "/worker-status", method: "post" },
+            { path: "/worker-status/:workerId", method: "get" },
             { path: "/alerts", method: "get" },
             { path: "/alerts/:id/resolve", method: "post" },
             { path: "/penalties/approve", method: "post" },
@@ -392,6 +394,114 @@ async function runTests() {
         for (const expected of expectedRoutes) {
             const found = routes.find(r => r.path === expected.path && r.methods.includes(expected.method));
             assert(found, `Expected route ${expected.method.toUpperCase()} ${expected.path} should be registered in locationRoutes`);
+        }
+    });
+
+    await asyncTest("syncWorkerLocationStatus updates Worker profile and flags ongoing-work non-compliance", async () => {
+        const JobCard = require("./src/modals/jobcartModel");
+        const LocationLog = require("./src/modals/locationLogModel");
+        const mockWorkerId = new mongoose.Types.ObjectId();
+        const mockJobId = new mongoose.Types.ObjectId();
+
+        const fakeWorker = {
+            _id: mockWorkerId,
+            name: "Anita Devi",
+            phone: "9998887776",
+            locationStatus: {},
+            save: async function() { return this; }
+        };
+
+        const origWorkerFindById = Worker.findById;
+        const origJobFindOne = JobCard.findOne;
+        const origEventFindOne = WorkerLocationEvent.findOne;
+        const origEventCreate = WorkerLocationEvent.create;
+        const origLogFindOne = LocationLog.findOne;
+
+        Worker.findById = async () => fakeWorker;
+        JobCard.findOne = () => ({ sort: async () => ({ _id: mockJobId, patientDetails: { name: "Patient A" } }) });
+        WorkerLocationEvent.findOne = () => ({ sort: async () => null });
+        let createdEvent = null;
+        WorkerLocationEvent.create = async (data) => {
+            createdEvent = { _id: new mongoose.Types.ObjectId(), ...data };
+            return createdEvent;
+        };
+        LocationLog.findOne = () => ({ sort: async () => null });
+
+        const req = {
+            body: {
+                workerId: mockWorkerId.toString(),
+                isGpsOn: false,
+                permissionState: "WHILE_USING",
+                locationFetched: false
+            }
+        };
+        const res = mockResponse();
+        await locationController.syncWorkerLocationStatus(req, res);
+
+        assert.strictEqual(res.statusCode, 200);
+        assert.strictEqual(fakeWorker.locationStatus.status, "GPS_OFF");
+        assert.strictEqual(fakeWorker.locationStatus.isCompliant, false);
+        assert(createdEvent !== null && createdEvent.eventType === "LOCATION_DISABLED");
+
+        Worker.findById = origWorkerFindById;
+        JobCard.findOne = origJobFindOne;
+        WorkerLocationEvent.findOne = origEventFindOne;
+        WorkerLocationEvent.create = origEventCreate;
+        LocationLog.findOne = origLogFindOne;
+    });
+
+    await asyncTest("syncWorkerLocationStatus alerts admin immediately when compulsory permissions denied/revoked even without ongoing job", async () => {
+        const JobCard = require("./src/modals/jobcartModel");
+        const socketUtils = require("./src/utils/socket");
+        const mockWorkerId = new mongoose.Types.ObjectId();
+
+        const fakeWorker = {
+            _id: mockWorkerId,
+            name: "Raju Sharma",
+            phone: "8887776665",
+            locationStatus: { isCompliant: true },
+            save: async function () { return this; }
+        };
+
+        const emitted = [];
+        const origGetIo = socketUtils.getIo;
+        const origWorkerFindById = Worker.findById;
+        const origJobFindOne = JobCard.findOne;
+
+        socketUtils.getIo = () => ({
+            to: (room) => ({
+                emit: (event, payload) => emitted.push({ room, event, payload })
+            })
+        });
+        Worker.findById = async () => fakeWorker;
+        JobCard.findOne = () => ({ sort: async () => null });
+
+        try {
+            const req = {
+                body: {
+                    workerId: mockWorkerId.toString(),
+                    isGpsOn: true,
+                    permissionState: "ALWAYS",
+                    locationFetched: true,
+                    hasNotifications: false,
+                    canDrawOverlays: false,
+                    batteryUnrestricted: true
+                }
+            };
+            const res = mockResponse();
+            await locationController.syncWorkerLocationStatus(req, res);
+
+            assert.strictEqual(res.statusCode, 200);
+            assert.strictEqual(fakeWorker.locationStatus.status, "PERMISSION_DENIED");
+            assert.strictEqual(fakeWorker.locationStatus.isCompliant, false);
+            assert(fakeWorker.locationStatus.missingPermissions.includes("NOTIFICATIONS"));
+            assert(fakeWorker.locationStatus.missingPermissions.includes("DISPLAY_OVER_APPS"));
+            const violationEvt = emitted.find(e => e.event === "worker_permission_violation");
+            assert(violationEvt && violationEvt.room === "admin_room");
+        } finally {
+            socketUtils.getIo = origGetIo;
+            Worker.findById = origWorkerFindById;
+            JobCard.findOne = origJobFindOne;
         }
     });
 

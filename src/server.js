@@ -169,6 +169,7 @@ createDefaultAdmin();
 
 const { startPaymentReminderCron } = require('./services/paymentReminderService');
 const { startDutyConfirmationScheduler } = require('./services/checkInReminderService');
+const { startLocationWatchdogScheduler } = require('./services/locationWatchdogService');
 
 const scheduleReminder = require('./utils/checkValidityofRenalOrder');
 //const { startGKQuestionCron } = require('./services/gkQuestionCronService');
@@ -196,6 +197,8 @@ server.listen(CURRENT_PORT, async () => {
 
     // Start background duty confirmation scheduler (12-hour shifts)
     startDutyConfirmationScheduler();
+    // Start ongoing-work location health watchdog (2-minute stale-location Admin alert)
+    startLocationWatchdogScheduler();
     const { triggerpopupOpen } = require('./utils/triggerpopupOpen');
     triggerpopupOpen()
 
