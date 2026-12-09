@@ -568,6 +568,75 @@ async function runTests() {
         }
     });
 
+    await asyncTest("Scheduler repeats calls every 5 minutes while PENDING even after 4+ reminders", async () => {
+        const mockWorkerId = new mongoose.Types.ObjectId();
+        const mockJobId = new mongoose.Types.ObjectId();
+        const mockServiceId = new mongoose.Types.ObjectId();
+        const now = new Date();
+        // Shift starts in 25 minutes; already sent 4 reminders, last one 5.1 minutes ago
+        const shiftStart = new Date(now.getTime() + 25 * 60 * 1000);
+        const lastSent = new Date(now.getTime() - 5.1 * 60 * 1000);
+
+        const emittedEvents = [];
+        const origGetIo = socketUtils.getIo;
+        const origServiceFind = Service.find;
+        const origJobFind = JobCard.find;
+        const origDutyFindOne = DutyConfirmation.findOne;
+
+        const existingDuty = {
+            _id: new mongoose.Types.ObjectId(),
+            workerId: mockWorkerId,
+            jobId: mockJobId,
+            shiftDate: getISTDateComponents(shiftStart).dateStr,
+            scheduledStartTime: shiftStart,
+            status: "PENDING",
+            reminders: [
+                { sentAt: new Date(lastSent.getTime() - 15 * 60 * 1000), reminderNumber: 1 },
+                { sentAt: new Date(lastSent.getTime() - 10 * 60 * 1000), reminderNumber: 2 },
+                { sentAt: new Date(lastSent.getTime() - 5 * 60 * 1000), reminderNumber: 3 },
+                { sentAt: lastSent, reminderNumber: 4 }
+            ],
+            adminEscalated: false,
+            save: async function () { return this; }
+        };
+
+        socketUtils.getIo = () => ({
+            to: (room) => ({
+                emit: (event, payload) => emittedEvents.push({ room, event, payload })
+            })
+        });
+        Service.find = () => ({ distinct: async () => [mockServiceId] });
+        JobCard.find = () => ({
+            populate: () => ({
+                populate: async () => [{
+                    _id: mockJobId,
+                    status: "assigned",
+                    serviceStart: new Date(now.getTime() - 24 * 60 * 60 * 1000),
+                    checkInTime: shiftStart,
+                    workers: {
+                        assigned: { _id: mockWorkerId, name: "Repeat Worker", fcmToken: "" }
+                    },
+                    patientDetails: { name: "Mohan Lal" },
+                    serviceDetails: { service: { _id: mockServiceId, name: "12hr Care", serviceType: "12 hour" } }
+                }]
+            })
+        });
+        DutyConfirmation.findOne = async () => existingDuty;
+
+        try {
+            await checkInReminderService.checkAndSendDutyReminders();
+            const callEvt = emittedEvents.find(e => e.event === "duty_confirmation_call");
+            assert(callEvt, "Should emit 5th reminder call after 5 minutes while PENDING");
+            assert.strictEqual(callEvt.payload.reminderNumber, "5");
+            assert.strictEqual(existingDuty.reminders.length, 5);
+        } finally {
+            socketUtils.getIo = origGetIo;
+            Service.find = origServiceFind;
+            JobCard.find = origJobFind;
+            DutyConfirmation.findOne = origDutyFindOne;
+        }
+    });
+
     // ─────────────────────────────────────────────────────────────────────────
     // 3. ROUTE REGISTRATION TESTS
     // ─────────────────────────────────────────────────────────────────────────

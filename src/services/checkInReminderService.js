@@ -150,8 +150,8 @@ const checkAndSendDutyReminders = async () => {
                 await dutyRecord.save();
             }
 
-            // ── Case A: Exact T-60 Minute First Reminder Call (or late recovery if server restarted between T-60 & T-15) ──
-            if ((!dutyRecord || (dutyRecord.reminders?.length || 0) === 0) && diffMinutes <= 60.25 && diffMinutes >= 15) {
+            // ── Case A: Exact T-60 Minute First Reminder Call (or late recovery before shift start) ──
+            if ((!dutyRecord || (dutyRecord.reminders?.length || 0) === 0) && diffMinutes <= 60.25 && diffMinutes > 0.5) {
                 if (!dutyRecord) {
                     // Atomically reserve the DutyConfirmation record first so concurrent runs never double-call
                     try {
@@ -206,14 +206,14 @@ const checkAndSendDutyReminders = async () => {
                 continue;
             }
 
-            // ── Case B: Repeated Reminders every 15 minutes (at T-45, T-30, T-15) while still PENDING ──
-            if (dutyRecord && dutyRecord.status === "PENDING" && diffMinutes > 0 && diffMinutes <= 46) {
+            // ── Case B: Repeated Reminders every 5 minutes while still PENDING until response or shift start ──
+            if (dutyRecord && dutyRecord.status === "PENDING" && diffMinutes > 0 && diffMinutes <= 60.25) {
                 const lastReminder = dutyRecord.reminders[dutyRecord.reminders.length - 1];
                 const minutesSinceLastReminder = lastReminder
                     ? (now.getTime() - new Date(lastReminder.sentAt).getTime()) / (1000 * 60)
                     : 999;
 
-                if (minutesSinceLastReminder >= 14.5 && dutyRecord.reminders.length < 4) {
+                if (minutesSinceLastReminder >= 4.8 && diffMinutes > 0.5) {
                     const nextReminderNum = dutyRecord.reminders.length + 1;
                     const patientName = job.patientDetails?.name || "Patient";
                     console.log(`[Duty Scheduler] Sending Reminder #${nextReminderNum} to ${worker.name} for Job #${job._id}`);
