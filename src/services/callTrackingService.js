@@ -2,6 +2,7 @@ const { Types } = require("mongoose");
 const LeadCallLog = require("../modals/leadCallLogModel");
 const CallTrackingConsent = require("../modals/callTrackingConsentModel");
 const WorkerLead = require("../modals/workerlead");
+const savedContactService = require("./savedContactService");
 
 const DIRECTIONS = ["INCOMING", "OUTGOING", "MISSED", "REJECTED"];
 const MAX_ENTRIES_PER_SYNC = 500;
@@ -112,13 +113,15 @@ const buildLeadIndex = async (phones) => {
     return index;
 };
 
-const toLogDoc = (admin, entry, lead, context) => {
+const toLogDoc = (admin, entry, lead, contact, context) => {
     const startedAt = new Date(entry.startedAt);
     const durationSeconds = Math.max(0, Math.round(Number(entry.durationSeconds) || 0));
+    lead = lead || {};
     return {
         admin: admin.id,
         adminRole: admin.role,
-        lead: lead._id,
+        lead: lead._id || null,
+        contact: contact?._id || null,
         phone: normalizePhone(entry.phoneNumber),
         rawPhone: String(entry.phoneNumber || ""),
         contactName: entry.contactName || "",
@@ -144,8 +147,9 @@ const isValidEntry = (e) =>
     e && e.deviceCallId && DIRECTIONS.includes(e.direction) && e.startedAt && !Number.isNaN(new Date(e.startedAt).getTime());
 
 /**
- * Stores the lead calls in a batch of device call-log entries.
- * Entries whose number does not belong to a worker lead are dropped (never stored).
+ * Stores every call in a batch of device call-log entries (incoming, outgoing, missed and
+ * rejected). Calls are linked to a worker lead and/or the caller's saved contact when the
+ * number matches one.
  */
 const syncCallLogs = async (admin, body) => {
     const { deviceId, appVersion, deviceModel, osVersion } = body || {};
@@ -161,20 +165,34 @@ const syncCallLogs = async (admin, body) => {
     }
 
     const valid = entries.filter(isValidEntry);
-    const index = await buildLeadIndex(valid.map((e) => normalizePhone(e.phoneNumber)));
+    const phones = valid.map((e) => normalizePhone(e.phoneNumber));
+    const [leadIndex, contactIndex] = await Promise.all([
+        buildLeadIndex(phones),
+        savedContactService.indexByPhone(admin.id, phones),
+    ]);
     const context = { deviceId, appVersion, deviceModel, osVersion };
 
+    let matchedLeads = 0;
+    let matchedContacts = 0;
     const ops = [];
     for (const entry of valid) {
-        const lead = index.get(normalizePhone(entry.phoneNumber));
-        if (!lead) continue;
-        const doc = toLogDoc(admin, entry, lead, context);
-        const { durationSeconds, connected, endedAt, ...insertOnly } = doc;
+        const ten = normalizePhone(entry.phoneNumber);
+        const lead = leadIndex.get(ten) || null;
+        const contact = contactIndex.get(ten) || null;
+        if (lead) matchedLeads++;
+        if (contact) matchedContacts++;
+        const doc = toLogDoc(admin, entry, lead, contact, context);
+        const { durationSeconds, connected, endedAt, lead: leadId, contact: contactId, ...insertOnly } = doc;
         ops.push({
             updateOne: {
                 filter: { admin: doc.admin, deviceId: doc.deviceId, deviceCallId: doc.deviceCallId },
                 // Duration can grow if the first sync ran while the call log row was still settling.
-                update: { $setOnInsert: insertOnly, $max: { durationSeconds }, $set: { connected, endedAt } },
+                // lead/contact are refreshed each sync: a number may be saved after the call.
+                update: {
+                    $setOnInsert: insertOnly,
+                    $max: { durationSeconds },
+                    $set: { connected, endedAt, lead: leadId, contact: contactId },
+                },
                 upsert: true,
             },
         });
@@ -190,9 +208,10 @@ const syncCallLogs = async (admin, body) => {
     return {
         received: entries.length,
         invalid: entries.length - valid.length,
-        matchedLeads: ops.length,
+        stored: ops.length,
         inserted,
-        ignoredNonLead: valid.length - ops.length,
+        matchedLeads,
+        matchedContacts,
     };
 };
 
@@ -205,13 +224,14 @@ const recordAfterCall = async (admin, body) => {
     if (!deviceId) throw new Error("deviceId is required");
     if (!isValidEntry(entry)) throw new Error("A valid call entry is required");
 
+    const ten = normalizePhone(entry.phoneNumber);
     let lead = null;
     const leadObjectId = toObjectId(leadId);
     if (leadObjectId) lead = await WorkerLead.findById(leadObjectId, { _id: 1, phone: 1, status: 1, activeRole: 1 }).lean();
-    if (!lead) lead = (await buildLeadIndex([normalizePhone(entry.phoneNumber)])).get(normalizePhone(entry.phoneNumber));
-    if (!lead) throw new Error("No worker lead matches this phone number");
+    if (!lead) lead = (await buildLeadIndex([ten])).get(ten) || null;
+    const contact = (await savedContactService.indexByPhone(admin.id, [ten])).get(ten) || null;
 
-    const doc = toLogDoc(admin, { ...entry, initiatedFromApp: entry.initiatedFromApp }, lead, { deviceId, appVersion, deviceModel, osVersion });
+    const doc = toLogDoc(admin, { ...entry, initiatedFromApp: entry.initiatedFromApp }, lead, contact, { deviceId, appVersion, deviceModel, osVersion });
     const { durationSeconds, connected, endedAt, ...insertOnly } = doc;
 
     const outcomeDoc = {
@@ -237,13 +257,17 @@ const recordAfterCall = async (admin, body) => {
 
 const LEAD_FIELDS = "name phone status callStatus applyForPosition currentCity activeRole";
 
-const listCallLogs = async ({ adminId, leadId, direction, connected, filter, startDate, endDate, page = 1, limit = 20 }) => {
+const listCallLogs = async ({ adminId, leadId, phone, direction, connected, recorded, filter, startDate, endDate, page = 1, limit = 20 }) => {
     const query = {};
     if (adminId) query.admin = toObjectId(adminId);
     if (leadId) query.lead = toObjectId(leadId);
+    const ten = normalizePhone(phone);
+    if (ten) query.phone = ten;
     if (direction && DIRECTIONS.includes(direction)) query.direction = direction;
     if (connected === "true") query.connected = true;
     if (connected === "false") query.connected = false;
+    if (recorded === "true") query["recording.status"] = "uploaded";
+    if (recorded === "false") query["recording.status"] = { $ne: "uploaded" };
     const range = resolveRange({ filter, startDate, endDate });
     if (range) query.startedAt = { $gte: range.from, $lte: range.to };
 
@@ -256,7 +280,9 @@ const listCallLogs = async ({ adminId, leadId, direction, connected, filter, sta
             .skip((pageNum - 1) * limitNum)
             .limit(limitNum)
             .populate("lead", LEAD_FIELDS)
+            .populate("contact", "name phone note")
             .populate("admin", "name role phone")
+            .select("-recording.key")
             .lean(),
         LeadCallLog.countDocuments(query),
     ]);
@@ -283,7 +309,12 @@ const getCallStats = async ({ adminId, filter = "today", startDate, endDate }) =
                 },
                 talkTimeSeconds: { $sum: "$durationSeconds" },
                 longestCallSeconds: { $max: "$durationSeconds" },
+                recorded: { $sum: { $cond: [{ $eq: ["$recording.status", "uploaded"] }, 1, 0] } },
+                recordingMissing: {
+                    $sum: { $cond: [{ $and: ["$connected", { $ne: ["$recording.status", "uploaded"] }] }, 1, 0] },
+                },
                 leads: { $addToSet: "$lead" },
+                numbers: { $addToSet: "$phone" },
                 firstCallAt: { $min: "$startedAt" },
                 lastCallAt: { $max: "$startedAt" },
             },
@@ -292,8 +323,9 @@ const getCallStats = async ({ adminId, filter = "today", startDate, endDate }) =
             $project: {
                 _id: 0,
                 totalCalls: 1, outgoing: 1, incoming: 1, missed: 1, connected: 1, notConnectedOutgoing: 1,
-                talkTimeSeconds: 1, longestCallSeconds: 1, firstCallAt: 1, lastCallAt: 1,
-                uniqueLeads: { $size: "$leads" },
+                talkTimeSeconds: 1, longestCallSeconds: 1, firstCallAt: 1, lastCallAt: 1, recorded: 1, recordingMissing: 1,
+                uniqueLeads: { $size: { $filter: { input: "$leads", cond: { $ne: ["$$this", null] } } } },
+                uniqueNumbers: { $size: { $filter: { input: "$numbers", cond: { $ne: ["$$this", ""] } } } },
                 avgConnectedCallSeconds: {
                     $cond: [{ $gt: ["$connected", 0] }, { $round: [{ $divide: ["$talkTimeSeconds", "$connected"] }, 0] }, 0],
                 },
@@ -306,8 +338,60 @@ const getCallStats = async ({ adminId, filter = "today", startDate, endDate }) =
         ...(summary || {
             totalCalls: 0, outgoing: 0, incoming: 0, missed: 0, connected: 0, notConnectedOutgoing: 0,
             talkTimeSeconds: 0, longestCallSeconds: 0, firstCallAt: null, lastCallAt: null, uniqueLeads: 0, avgConnectedCallSeconds: 0,
+            recorded: 0, recordingMissing: 0, uniqueNumbers: 0,
         }),
     };
+};
+
+// ── Recordings ───────────────────────────────────────────────────────────────
+
+const notFound = (message) => Object.assign(new Error(message), { statusCode: 404 });
+
+/** The caller's own call row, used to check an upload before the file is accepted. */
+const findOwnCall = async (adminId, deviceId, deviceCallId) => {
+    if (!deviceId || !deviceCallId) {
+        throw Object.assign(new Error("deviceId and deviceCallId are required"), { statusCode: 400 });
+    }
+    const call = await LeadCallLog.findOne(
+        { admin: adminId, deviceId: String(deviceId), deviceCallId: String(deviceCallId) },
+        { _id: 1, recording: 1 }
+    ).lean();
+    if (!call) throw notFound("Call not synced yet");
+    return call;
+};
+
+const attachRecording = async (callId, file) => {
+    const recording = {
+        status: "uploaded",
+        key: file.key,
+        fileName: file.originalname || "",
+        mimeType: file.mimetype || file.contentType || "",
+        sizeBytes: file.size || 0,
+        uploadedAt: new Date(),
+    };
+    await LeadCallLog.updateOne({ _id: callId }, { $set: { recording } });
+    const { key, ...publicFields } = recording;
+    return publicFields;
+};
+
+/** The phone looked for these calls' recordings and found none (auto-record off, or the dialer can't). */
+const markRecordingsMissing = async (adminId, deviceId, deviceCallIds) => {
+    const ids = (Array.isArray(deviceCallIds) ? deviceCallIds : []).map(String).slice(0, 500);
+    if (!deviceId || !ids.length) return { updated: 0 };
+    const res = await LeadCallLog.updateMany(
+        { admin: adminId, deviceId: String(deviceId), deviceCallId: { $in: ids }, "recording.status": { $ne: "uploaded" } },
+        { $set: { recording: { status: "missing", checkedAt: new Date() } } }
+    );
+    return { updated: res.modifiedCount || 0 };
+};
+
+/** Call row with its private recording key, for playback. */
+const getRecordedCall = async (logId) => {
+    const id = toObjectId(logId);
+    if (!id) throw notFound("Recording not found");
+    const call = await LeadCallLog.findById(id, { admin: 1, recording: 1, phone: 1, startedAt: 1 }).lean();
+    if (!call || call.recording?.status !== "uploaded" || !call.recording.key) throw notFound("Recording not found");
+    return call;
 };
 
 module.exports = {
@@ -319,4 +403,8 @@ module.exports = {
     recordAfterCall,
     listCallLogs,
     getCallStats,
+    findOwnCall,
+    attachRecording,
+    markRecordingsMissing,
+    getRecordedCall,
 };
