@@ -87,6 +87,17 @@ const PERMISSIONS = [
    },
 
    {
+      module: "jobCardStaffTracker",
+      label: "12-Hour JobCard Tracker",
+      icon: "FiClock",
+
+      actions: [
+         { action: "view", label: "View", icon: "FiEye" },
+         { action: "update", label: "Update", icon: "FiEdit2" }
+      ]
+   },
+
+   {
       module: "invoice",
       label: "Invoices",
       icon: "FiFileText",

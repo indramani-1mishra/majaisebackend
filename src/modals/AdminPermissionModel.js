@@ -42,7 +42,8 @@ const permissionSchema = new mongoose.Schema({
                "jobPost",
                "review",
                "adminPermission",
-               "clientPayment"
+               "clientPayment",
+               "jobCardStaffTracker"
 
             ]
          },

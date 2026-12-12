@@ -91,6 +91,7 @@ const workerleadRoutes = require('./routes/workerleadRoutes');
 const cityRoutes = require('./routes/cityRoutes');
 const dutyConfirmationRoutes = require('./routes/dutyConfirmationRoutes');
 const rentalRoutes = require('./routes/rentalRoutes');
+const jobCardStaffTrackerRoutes = require('./routes/jobCardStaffTrackerRoutes');
 
 
 // API Routing setup
@@ -137,6 +138,7 @@ app.use('/api/workerlead', workerleadRoutes);
 app.use('/api/duty-confirmations', dutyConfirmationRoutes);
 app.use('/api/rentals', rentalRoutes);
 app.use('/api/rental-orders', rentalRoutes);
+app.use('/api/jobcard-staff-tracker', jobCardStaffTrackerRoutes);
 
 
 
