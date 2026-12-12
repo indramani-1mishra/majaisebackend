@@ -2,8 +2,8 @@ const trackerService = require("../services/jobCardStaffTrackerService");
 
 const get12HourJobCardsController = async (req, res) => {
     try {
-        const { search, page, limit } = req.query;
-        const result = await trackerService.get12HourJobCardsService({ search, page, limit });
+        const { search, page, limit, shift } = req.query;
+        const result = await trackerService.get12HourJobCardsService({ search, page, limit, shift });
         return res.status(200).json({
             success: true,
             data: result.jobs,

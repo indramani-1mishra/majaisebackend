@@ -40,8 +40,9 @@ const jobCardStaffTrackerSchema = new mongoose.Schema(
             default: "12hr"
         },
         staffCheckInTime: {
-            type: Date,
-            default: null
+            type: String,
+            trim: true,
+            default: ""
         },
         markedBy: {
             type: mongoose.Schema.Types.ObjectId,

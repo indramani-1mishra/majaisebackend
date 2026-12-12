@@ -34,43 +34,37 @@ const normalizeStaffStatus = (rawStatus) => {
 };
 
 /**
- * Parses staff check-in time from datetime-local ("YYYY-MM-DDTHH:mm"), time ("HH:mm"),
- * or ISO/Date values into a valid Date, interpreting timezone-naive strings in IST (+05:30).
+ * Normalizes a manual staff check-in time text string (e.g., "08:15 AM").
  */
-const parseStaffCheckInTime = (rawValue, targetDate) => {
-    if (rawValue === undefined || rawValue === null || String(rawValue).trim() === "") {
-        return null;
-    }
-
+const normalizeStaffCheckInTime = (rawValue) => {
+    if (rawValue === undefined || rawValue === null) return "";
     if (rawValue instanceof Date) {
-        if (Number.isNaN(rawValue.getTime())) {
-            throw new Error("Invalid staffCheckInTime value");
-        }
-        return rawValue;
+        if (Number.isNaN(rawValue.getTime())) return "";
+        return rawValue.toLocaleTimeString("en-IN", {
+            hour: "2-digit",
+            minute: "2-digit",
+            timeZone: "Asia/Kolkata"
+        });
     }
+    return String(rawValue).trim().slice(0, 60);
+};
 
-    const str = String(rawValue).trim();
-    let candidate = str;
-
-    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(str)) {
-        const withSeconds = str.length === 16 ? `${str}:00` : str;
-        candidate = `${withSeconds}+05:30`;
-    } else if (/^\d{2}:\d{2}(:\d{2})?$/.test(str) && targetDate) {
-        const withSeconds = str.length === 5 ? `${str}:00` : str;
-        candidate = `${targetDate}T${withSeconds}+05:30`;
-    }
-
-    const parsed = new Date(candidate);
-    if (Number.isNaN(parsed.getTime())) {
-        throw new Error(`Invalid staffCheckInTime format: "${str}".`);
-    }
-    return parsed;
+/**
+ * Resolves normalized shift period ("day", "night", or "") from JobCard preferredShift.
+ */
+const resolveShiftPeriod = (preferredShift) => {
+    const lower = String(preferredShift || "").trim().toLowerCase();
+    if (!lower) return "";
+    if (lower.includes("day")) return "day";
+    if (lower.includes("night")) return "night";
+    return "";
 };
 
 const formatMinimalJobCardRow = (job, todayRecord = null) => {
     const patient = job.patientDetails || {};
     const addressParts = [patient.address, patient.city].filter(Boolean);
     const assignedWorker = job.workers?.assigned;
+    const preferredShift = String(job.preferredShift || job.inquiryId?.preferredShift || "").trim();
     return {
         jobCardId: job._id,
         name: patient.name || "N/A",
@@ -81,6 +75,8 @@ const formatMinimalJobCardRow = (job, todayRecord = null) => {
         assignedWorkerName: assignedWorker?.name || "Unassigned",
         status: job.status,
         shiftTiming: job.serviceDetails?.service?.serviceType || job.serviceDetails?.timing || "12hr",
+        preferredShift,
+        shiftPeriod: resolveShiftPeriod(preferredShift),
         todayStatus: todayRecord?.staffStatus || null,
         todayTracker: todayRecord || null
     };
@@ -200,16 +196,16 @@ const markJobCardStaffStatusService = async (input = {}) => {
 
     let staffName = assignedWorkerName;
     let isAssignedStaffPresent = false;
-    let staffCheckInTime = null;
+    let staffCheckInTime = "";
 
     if (staffStatus === "present") {
         isAssignedStaffPresent = true;
         staffName = assignedWorkerName || "Assigned Staff";
-        staffCheckInTime = parseStaffCheckInTime(rawCheckInTime, targetDate);
+        staffCheckInTime = normalizeStaffCheckInTime(rawCheckInTime);
     } else if (staffStatus === "absent") {
         isAssignedStaffPresent = false;
         staffName = assignedWorkerName || "Assigned Staff";
-        staffCheckInTime = null;
+        staffCheckInTime = "";
     } else if (staffStatus === "backup") {
         const cleanBackupName = String(backupStaffName || "").trim();
         if (!cleanBackupName) {
@@ -217,7 +213,7 @@ const markJobCardStaffStatusService = async (input = {}) => {
         }
         isAssignedStaffPresent = false;
         staffName = cleanBackupName;
-        staffCheckInTime = parseStaffCheckInTime(rawCheckInTime, targetDate);
+        staffCheckInTime = normalizeStaffCheckInTime(rawCheckInTime);
     }
 
     let trackerRecord = await trackerRepo.upsertTrackerRecord(jobCardId, targetDate, {
@@ -259,7 +255,8 @@ module.exports = {
     toISTDateString,
     is12HourTiming,
     normalizeStaffStatus,
-    parseStaffCheckInTime,
+    normalizeStaffCheckInTime,
+    resolveShiftPeriod,
     get12HourJobCardsService,
     getJobCardTrackingCalendarService,
     markJobCardStaffStatusService

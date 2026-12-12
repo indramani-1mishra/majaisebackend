@@ -5,10 +5,11 @@ const JobCardStaffTracker = require("../modals/jobCardStaffTrackerModel");
 
 const TWELVE_HOUR_REGEX = /^12(\s*hr|\s*hrs|\s*hour|\s*hours)?$/i;
 
-const find12HourJobCards = async ({ search = "", page = 1, limit = 50 } = {}) => {
+const find12HourJobCards = async ({ search = "", page = 1, limit = 50, shift = "all" } = {}) => {
     const safePage = Math.max(1, Number(page) || 1);
     const safeLimit = Math.min(200, Math.max(1, Number(limit) || 50));
     const skip = (safePage - 1) * safeLimit;
+    const normalizedShift = String(shift || "all").trim().toLowerCase();
 
     const services12Hr = await Service.find({ serviceType: { $regex: TWELVE_HOUR_REGEX } })
         .select("_id")
@@ -24,6 +25,12 @@ const find12HourJobCards = async ({ search = "", page = 1, limit = 50 } = {}) =>
         { status: { $in: ["assigned", "ongoing"] } },
         { $or: twelveHrClauses }
     ];
+
+    if (normalizedShift === "day") {
+        andConditions.push({ preferredShift: { $regex: "day", $options: "i" } });
+    } else if (normalizedShift === "night") {
+        andConditions.push({ preferredShift: { $regex: "night", $options: "i" } });
+    }
 
     if (search && String(search).trim()) {
         const q = String(search).trim();
@@ -42,10 +49,11 @@ const find12HourJobCards = async ({ search = "", page = 1, limit = 50 } = {}) =>
     const [jobCards, totalCount] = await Promise.all([
         JobCard.find(filter)
             .select(
-                "_id patientDetails.name patientDetails.phone patientDetails.address patientDetails.city serviceStart serviceDetails.timing serviceDetails.service workers.assigned status"
+                "_id inquiryId patientDetails.name patientDetails.phone patientDetails.address patientDetails.city serviceStart preferredShift serviceDetails.timing serviceDetails.service workers.assigned status"
             )
             .populate("workers.assigned", "name")
             .populate("serviceDetails.service", "serviceType name")
+            .populate("inquiryId", "preferredShift")
             .sort({ serviceStart: -1, createdAt: -1 })
             .skip(skip)
             .limit(safeLimit)
@@ -64,10 +72,11 @@ const find12HourJobCards = async ({ search = "", page = 1, limit = 50 } = {}) =>
 const findJobCardByIdForTracker = async (jobCardId) => {
     return await JobCard.findById(jobCardId)
         .select(
-            "_id patientDetails.name patientDetails.phone patientDetails.address patientDetails.city serviceStart serviceDetails.timing serviceDetails.service workers.assigned status"
+            "_id inquiryId patientDetails.name patientDetails.phone patientDetails.address patientDetails.city serviceStart preferredShift serviceDetails.timing serviceDetails.service workers.assigned status"
         )
         .populate("workers.assigned", "name")
         .populate("serviceDetails.service", "serviceType name")
+        .populate("inquiryId", "preferredShift")
         .lean();
 };
 

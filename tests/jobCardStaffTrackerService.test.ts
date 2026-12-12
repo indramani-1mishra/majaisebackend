@@ -195,7 +195,7 @@ describe('JobCardStaffTracker Service (12hr only)', () => {
     ).rejects.toThrow('future date');
   });
 
-  it('parses and stores staffCheckInTime for present/backup and clears it for absent', async () => {
+  it('stores manual staffCheckInTime string for present/backup and clears it for absent', async () => {
     (trackerRepo.findJobCardByIdForTracker as jest.Mock).mockResolvedValue(mock12HrJob);
     (trackerRepo.upsertTrackerRecord as jest.Mock).mockImplementation(async (_id, date, data) => ({
       _id: 'tracker-ci',
@@ -208,14 +208,11 @@ describe('JobCardStaffTracker Service (12hr only)', () => {
       jobCardId: validJobId,
       date: todayStr,
       staffStatus: 'present',
-      staffCheckInTime: `${todayStr}T09:15`,
+      staffCheckInTime: '  08:15 AM  ',
       adminId: validAdminId,
     });
 
-    expect(resPresent.tracker.staffCheckInTime).toBeInstanceOf(Date);
-    expect(resPresent.tracker.staffCheckInTime.toISOString()).toBe(
-      new Date(`${todayStr}T09:15:00+05:30`).toISOString()
-    );
+    expect(resPresent.tracker.staffCheckInTime).toBe('08:15 AM');
 
     (sendBackupStaffWhatsapp as jest.Mock).mockResolvedValue({ sent: true, mode: 'text' });
     (trackerRepo.updateWhatsappStatusById as jest.Mock).mockImplementation(async (_id, sent) => ({
@@ -225,7 +222,7 @@ describe('JobCardStaffTracker Service (12hr only)', () => {
       staffStatus: 'backup',
       staffName: 'Backup Rani',
       isAssignedStaffPresent: false,
-      staffCheckInTime: new Date(`${todayStr}T10:30:00+05:30`),
+      staffCheckInTime: '08:30 PM',
       whatsappNotified: sent,
     }));
 
@@ -234,34 +231,51 @@ describe('JobCardStaffTracker Service (12hr only)', () => {
       date: todayStr,
       staffStatus: 'backup',
       backupStaffName: 'Backup Rani',
-      staffCheckInTime: '10:30',
+      staffCheckInTime: '08:30 PM',
       adminId: validAdminId,
     });
-    expect(resBackup.tracker.staffCheckInTime.toISOString()).toBe(
-      new Date(`${todayStr}T10:30:00+05:30`).toISOString()
-    );
+    expect(resBackup.tracker.staffCheckInTime).toBe('08:30 PM');
 
     const resAbsent = await trackerService.markJobCardStaffStatusService({
       jobCardId: validJobId,
       date: todayStr,
       staffStatus: 'absent',
-      staffCheckInTime: `${todayStr}T09:00`,
+      staffCheckInTime: '08:15 AM',
       adminId: validAdminId,
     });
-    expect(resAbsent.tracker.staffCheckInTime).toBeNull();
+    expect(resAbsent.tracker.staffCheckInTime).toBe('');
   });
 
-  it('rejects malformed staffCheckInTime values', async () => {
-    (trackerRepo.findJobCardByIdForTracker as jest.Mock).mockResolvedValue(mock12HrJob);
+  it('forwards shift filter and resolves preferredShift and shiftPeriod (day/night)', async () => {
+    const dayJob = { ...mock12HrJob, preferredShift: 'Day :08 am to 8pm' };
+    const nightJob = {
+      ...mock12HrJob,
+      _id: '65f0a1b2c3d4e5f6a7b8c009',
+      preferredShift: 'Night :08 pm to 8am',
+    };
 
-    await expect(
-      trackerService.markJobCardStaffStatusService({
-        jobCardId: validJobId,
-        date: todayStr,
-        staffStatus: 'present',
-        staffCheckInTime: 'not-a-valid-time',
-        adminId: validAdminId,
-      })
-    ).rejects.toThrow('Invalid staffCheckInTime format');
+    (trackerRepo.find12HourJobCards as jest.Mock).mockResolvedValue({
+      jobCards: [dayJob, nightJob],
+      totalCount: 2,
+      page: 1,
+      totalPages: 1,
+    });
+    (trackerRepo.findTrackersByJobIdsAndDate as jest.Mock).mockResolvedValue([]);
+
+    const res = await trackerService.get12HourJobCardsService({
+      page: 1,
+      limit: 20,
+      shift: 'day',
+    });
+
+    expect(trackerRepo.find12HourJobCards).toHaveBeenCalledWith({
+      page: 1,
+      limit: 20,
+      shift: 'day',
+    });
+    expect(res.jobs[0].preferredShift).toBe('Day :08 am to 8pm');
+    expect(res.jobs[0].shiftPeriod).toBe('day');
+    expect(res.jobs[1].preferredShift).toBe('Night :08 pm to 8am');
+    expect(res.jobs[1].shiftPeriod).toBe('night');
   });
 });
