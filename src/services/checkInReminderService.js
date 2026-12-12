@@ -14,6 +14,73 @@ const {
 
 let isDutySchedulerRunning = false;
 
+/**
+ * Dispatches incoming call payload over BOTH Socket.IO (real-time worker room)
+ * and high-priority FCM (wakes closed/sleeping devices) so reminders never rely on a single channel.
+ */
+const dispatchDutyCallAlert = async ({
+    worker,
+    job,
+    dutyRecord,
+    shiftDate,
+    scheduledStartTime,
+    scheduledTimeDisplay,
+    reminderNumber,
+    title,
+    body
+}) => {
+    const patientName = job.patientDetails?.name || "Patient";
+    const serviceName = job.serviceDetails?.service?.name || "12-Hour Care Duty";
+    const payload = {
+        dutyId: dutyRecord._id.toString(),
+        jobId: job._id.toString(),
+        workerId: worker._id.toString(),
+        shiftDate,
+        patientName,
+        serviceName,
+        shiftType: "12hr",
+        scheduledTime: scheduledStartTime.toISOString(),
+        scheduledTimeDisplay,
+        reminderNumber: String(reminderNumber),
+        type: "incoming_call",
+        callType: "duty_confirmation"
+    };
+
+    try {
+        const io = socketUtils.getIo();
+        io.to(worker._id.toString()).emit("duty_confirmation_call", {
+            ...payload,
+            title,
+            body
+        });
+    } catch (sockErr) {
+        console.error("Socket emit failed on duty_confirmation_call:", sockErr.message);
+    }
+
+    if (worker.fcmToken && worker.fcmToken.trim() !== "") {
+        return await sendCallTypeFcmNotification(worker.fcmToken, title, body, payload);
+    }
+    return null;
+};
+
+const dispatchDutyCancelAlert = async ({ worker, jobId, shiftDate, status }) => {
+    const cancelPayload = {
+        type: "duty_confirmation_cancel",
+        jobId: jobId.toString(),
+        shiftDate,
+        status
+    };
+    try {
+        const io = socketUtils.getIo();
+        io.to(worker._id.toString()).emit("duty_confirmation_cancel", cancelPayload);
+    } catch (sockErr) {
+        console.error("Socket emit failed on duty_confirmation_cancel:", sockErr.message);
+    }
+    if (worker.fcmToken && worker.fcmToken.trim() !== "") {
+        await sendSilentFcmMessage(worker.fcmToken, cancelPayload);
+    }
+};
+
 const checkAndSendDutyReminders = async () => {
     if (isDutySchedulerRunning) {
         return;
@@ -70,58 +137,67 @@ const checkAndSendDutyReminders = async () => {
                 continue;
             }
 
-            // ── Case A: Exact T-60 Minute First Reminder Call (or late recovery if server restarted between T-60 & T-15) ──
-            if (!dutyRecord && diffMinutes <= 60.25 && diffMinutes >= 15) {
-                if (!worker.fcmToken || worker.fcmToken.trim() === "") {
-                    continue;
-                }
+            // If JobCard shift time was updated after today's PENDING record was created, resync schedule cleanly
+            if (
+                dutyRecord &&
+                dutyRecord.status === "PENDING" &&
+                Math.abs(new Date(dutyRecord.scheduledStartTime).getTime() - scheduledStartTime.getTime()) > 60000
+            ) {
+                dutyRecord.scheduledStartTime = scheduledStartTime;
+                dutyRecord.reminders = [];
+                dutyRecord.adminEscalated = false;
+                dutyRecord.adminEscalatedAt = undefined;
+                await dutyRecord.save();
+            }
 
-                // Atomically reserve the DutyConfirmation record first so concurrent runs never double-call
-                try {
-                    dutyRecord = await DutyConfirmation.create({
-                        workerId: worker._id,
-                        jobId: job._id,
-                        shiftDate: shiftDate,
-                        shiftType: "12hr",
-                        scheduledStartTime: scheduledStartTime,
-                        status: "PENDING",
-                        reminders: [{
-                            sentAt: now,
-                            reminderNumber: 1,
-                            fcmMessageId: ""
-                        }]
-                    });
-                } catch (createErr) {
-                    if (createErr?.code === 11000) {
-                        // Record was just created concurrently
-                        continue;
+            // ── Case A: Exact T-60 Minute First Reminder Call (or late recovery before shift start) ──
+            if ((!dutyRecord || (dutyRecord.reminders?.length || 0) === 0) && diffMinutes <= 60.25 && diffMinutes > 0.5) {
+                if (!dutyRecord) {
+                    // Atomically reserve the DutyConfirmation record first so concurrent runs never double-call
+                    try {
+                        dutyRecord = await DutyConfirmation.create({
+                            workerId: worker._id,
+                            jobId: job._id,
+                            shiftDate: shiftDate,
+                            shiftType: "12hr",
+                            scheduledStartTime: scheduledStartTime,
+                            status: "PENDING",
+                            reminders: [{
+                                sentAt: now,
+                                reminderNumber: 1,
+                                fcmMessageId: ""
+                            }]
+                        });
+                    } catch (createErr) {
+                        if (createErr?.code === 11000) {
+                            // Record was just created concurrently
+                            continue;
+                        }
+                        throw createErr;
                     }
-                    throw createErr;
+                } else {
+                    dutyRecord.reminders.push({
+                        sentAt: now,
+                        reminderNumber: 1,
+                        fcmMessageId: ""
+                    });
+                    await dutyRecord.save();
                 }
 
                 const patientName = job.patientDetails?.name || "Patient";
-                const serviceName = job.serviceDetails?.service?.name || "12-Hour Care Duty";
                 console.log(`[Duty Scheduler] Sending T-60 Duty Confirmation Call to ${worker.name} for Job #${job._id} (Shift: ${scheduledTimeDisplay})`);
 
-                const fcmRes = await sendCallTypeFcmNotification(
-                    worker.fcmToken,
-                    "Shift Duty Confirmation",
-                    `Aaj ${scheduledTimeDisplay} par patient ${patientName} ki 12-hour duty hai. Kya aap duty par aayenge?`,
-                    {
-                        dutyId: dutyRecord._id.toString(),
-                        jobId: job._id.toString(),
-                        workerId: worker._id.toString(),
-                        shiftDate: shiftDate,
-                        patientName: patientName,
-                        serviceName: serviceName,
-                        shiftType: "12hr",
-                        scheduledTime: scheduledStartTime.toISOString(),
-                        scheduledTimeDisplay: scheduledTimeDisplay,
-                        reminderNumber: "1",
-                        type: "incoming_call",
-                        callType: "duty_confirmation"
-                    }
-                );
+                const fcmRes = await dispatchDutyCallAlert({
+                    worker,
+                    job,
+                    dutyRecord,
+                    shiftDate,
+                    scheduledStartTime,
+                    scheduledTimeDisplay,
+                    reminderNumber: 1,
+                    title: "Shift Duty Confirmation",
+                    body: `Aaj ${scheduledTimeDisplay} par patient ${patientName} ki 12-hour duty hai. Kya aap duty par aayenge?`
+                });
 
                 if (typeof fcmRes === "string" && fcmRes.length > 0 && dutyRecord.reminders?.[0]) {
                     dutyRecord.reminders[0].fcmMessageId = fcmRes;
@@ -130,38 +206,29 @@ const checkAndSendDutyReminders = async () => {
                 continue;
             }
 
-            // ── Case B: Repeated Reminders every 15 minutes (at T-45, T-30, T-15) while still PENDING ──
-            if (dutyRecord && dutyRecord.status === "PENDING" && diffMinutes > 0 && diffMinutes <= 46) {
+            // ── Case B: Repeated Reminders every 5 minutes while still PENDING until response or shift start ──
+            if (dutyRecord && dutyRecord.status === "PENDING" && diffMinutes > 0 && diffMinutes <= 60.25) {
                 const lastReminder = dutyRecord.reminders[dutyRecord.reminders.length - 1];
                 const minutesSinceLastReminder = lastReminder
                     ? (now.getTime() - new Date(lastReminder.sentAt).getTime()) / (1000 * 60)
                     : 999;
 
-                if (minutesSinceLastReminder >= 14.5 && dutyRecord.reminders.length < 4 && worker.fcmToken) {
+                if (minutesSinceLastReminder >= 4.8 && diffMinutes > 0.5) {
                     const nextReminderNum = dutyRecord.reminders.length + 1;
                     const patientName = job.patientDetails?.name || "Patient";
-                    const serviceName = job.serviceDetails?.service?.name || "12-Hour Care Duty";
                     console.log(`[Duty Scheduler] Sending Reminder #${nextReminderNum} to ${worker.name} for Job #${job._id}`);
 
-                    const fcmRes = await sendCallTypeFcmNotification(
-                        worker.fcmToken,
-                        `Reminder #${nextReminderNum}: Shift Duty Confirmation`,
-                        `Patient ${patientName} ki 12-hour duty ${Math.max(1, Math.round(diffMinutes))} min mein (${scheduledTimeDisplay}) start hogi. Kripya confirm karein!`,
-                        {
-                            dutyId: dutyRecord._id.toString(),
-                            jobId: job._id.toString(),
-                            workerId: worker._id.toString(),
-                            shiftDate: shiftDate,
-                            patientName: patientName,
-                            serviceName: serviceName,
-                            shiftType: "12hr",
-                            scheduledTime: scheduledStartTime.toISOString(),
-                            scheduledTimeDisplay: scheduledTimeDisplay,
-                            reminderNumber: String(nextReminderNum),
-                            type: "incoming_call",
-                            callType: "duty_confirmation"
-                        }
-                    );
+                    const fcmRes = await dispatchDutyCallAlert({
+                        worker,
+                        job,
+                        dutyRecord,
+                        shiftDate,
+                        scheduledStartTime,
+                        scheduledTimeDisplay,
+                        reminderNumber: nextReminderNum,
+                        title: `Reminder #${nextReminderNum}: Shift Duty Confirmation`,
+                        body: `Patient ${patientName} ki 12-hour duty ${Math.max(1, Math.round(diffMinutes))} min mein (${scheduledTimeDisplay}) start hogi. Kripya confirm karein!`
+                    });
 
                     dutyRecord.reminders.push({
                         sentAt: now,
@@ -226,14 +293,12 @@ const checkAndSendDutyReminders = async () => {
                     console.error("Socket emit failed on NO_RESPONSE transition:", sockErr.message);
                 }
 
-                if (worker.fcmToken) {
-                    await sendSilentFcmMessage(worker.fcmToken, {
-                        type: "duty_confirmation_cancel",
-                        jobId: job._id.toString(),
-                        shiftDate: shiftDate,
-                        status: "NO_RESPONSE"
-                    });
-                }
+                await dispatchDutyCancelAlert({
+                    worker,
+                    jobId: job._id,
+                    shiftDate,
+                    status: "NO_RESPONSE"
+                });
             }
         }
     } catch (error) {

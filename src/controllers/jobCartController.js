@@ -13,6 +13,16 @@ const createJobCardController = async (req, res) => {
 const updateJobCardController = async (req, res) => {
     try {
         const jobCard = await jobcartService.updateJobCardService(req.params.id, req.body);
+        try {
+            const assignedId = jobCard?.workers?.assigned?._id || jobCard?.workers?.assigned;
+            if (assignedId) {
+                const socketUtils = require("../utils/socket");
+                socketUtils.getIo().to(assignedId.toString()).emit("worker_status_updated", {
+                    jobId: jobCard._id.toString(),
+                    status: jobCard.status
+                });
+            }
+        } catch (_) {}
         res.status(200).json({ success: true, message: "Job card updated successfully", data: jobCard });
     } catch (error) {
         res.status(400).json({ success: false, message: error.message });

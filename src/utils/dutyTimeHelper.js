@@ -64,6 +64,31 @@ const formatISTTime = (date) => {
     }).format(date).toUpperCase();
 };
 
+const parseClockOrShiftSlot = (raw, allowShiftWords = false) => {
+    const clean = typeof raw === "string" ? raw.trim() : "";
+    if (!clean) return null;
+
+    const match = clean.match(/(\d+)(?::(\d+))?\s*(AM|PM)?/i);
+    if (!match) return null;
+
+    let hours = parseInt(match[1], 10);
+    const minutes = match[2] ? parseInt(match[2], 10) : 0;
+    let ampm = match[3] ? match[3].toUpperCase() : null;
+
+    if (!ampm && allowShiftWords) {
+        const lower = clean.toLowerCase();
+        if (lower.includes("night") || lower.includes("evening") || lower.includes("raat") || lower.includes("sham")) {
+            ampm = "PM";
+        } else if (lower.includes("day") || lower.includes("morning") || lower.includes("subah")) {
+            ampm = "AM";
+        }
+    }
+
+    if (ampm === "PM" && hours < 12) hours += 12;
+    if (ampm === "AM" && hours === 12) hours = 0;
+    return { hours: hours % 24, minutes: minutes % 60 };
+};
+
 /**
  * Extracts scheduled check-in hours & minutes (in IST) from a JobCard.
  * @param {Object} jobCard
@@ -78,16 +103,8 @@ const getScheduledCheckInTime = (jobCard) => {
                 return { hours: ist.hours, minutes: ist.minutes };
             }
         }
-        const isPM = clean.toLowerCase().includes("pm");
-        const isAM = clean.toLowerCase().includes("am");
-        const match = clean.match(/(\d+):(\d+)/);
-        if (match) {
-            let hours = parseInt(match[1], 10);
-            const minutes = parseInt(match[2], 10);
-            if (isPM && hours < 12) hours += 12;
-            if (isAM && hours === 12) hours = 0;
-            return { hours: hours % 24, minutes };
-        }
+        const parsedStr = parseClockOrShiftSlot(clean, false);
+        if (parsedStr) return parsedStr;
     }
 
     if (jobCard?.checkInTime && jobCard.checkInTime instanceof Date && !isNaN(jobCard.checkInTime.getTime())) {
@@ -95,27 +112,56 @@ const getScheduledCheckInTime = (jobCard) => {
         return { hours: ist.hours, minutes: ist.minutes };
     }
 
-    const slot = jobCard?.patientDetails?.confirmSlot || "";
-    const match = slot.match(/(\d+)(?::(\d+))?\s*(AM|PM)?/i);
-    if (match) {
-        let hours = parseInt(match[1], 10);
-        const minutes = match[2] ? parseInt(match[2], 10) : 0;
-        const ampm = match[3] ? match[3].toUpperCase() : null;
-        if (ampm === "PM" && hours < 12) hours += 12;
-        if (ampm === "AM" && hours === 12) hours = 0;
-        return { hours: hours % 24, minutes };
-    }
+    const fromSlot = parseClockOrShiftSlot(jobCard?.patientDetails?.confirmSlot, false);
+    if (fromSlot) return fromSlot;
+
+    const fromPreferred = parseClockOrShiftSlot(jobCard?.patientDetails?.preferredShift, true);
+    if (fromPreferred) return fromPreferred;
 
     return { hours: 8, minutes: 0 };
 };
 
 /**
  * Resolves the target shift date & start DateTime in IST for a JobCard.
- * Optionally checks early-morning next-day shifts for scheduler calls near midnight.
- * Returns null if job's serviceStart is still in the future.
+ * Checks if worker is currently inside an ongoing 12-hour duty that started yesterday
+ * (e.g., 8:00 PM -> 8:00 AM night shift at 1:00 AM), optionally checks early-morning
+ * next-day shifts for scheduler calls near midnight, and returns null if serviceStart is in future.
  */
 const resolveTargetShiftWindow = (jobCard, now = new Date(), allowCrossMidnightLookahead = false) => {
     const { hours, minutes } = getScheduledCheckInTime(jobCard);
+    const twelveHoursMs = 12 * 60 * 60 * 1000;
+
+    let serviceStartDateStr = null;
+    if (jobCard?.serviceStart) {
+        const startParsed = new Date(jobCard.serviceStart);
+        if (!isNaN(startParsed.getTime())) {
+            serviceStartDateStr = getISTDateString(startParsed);
+        }
+    }
+
+    // Check if currently inside yesterday's ongoing 12-hour duty window (cross-midnight night shifts)
+    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const yesterdayStr = getISTDateString(yesterday);
+    const yesterdayStart = buildISTDateTime(yesterdayStr, hours, minutes);
+    const yesterdayEnd = new Date(yesterdayStart.getTime() + twelveHoursMs);
+
+    if (
+        now.getTime() >= yesterdayStart.getTime() &&
+        now.getTime() < yesterdayEnd.getTime() &&
+        (!serviceStartDateStr || serviceStartDateStr <= yesterdayStr)
+    ) {
+        return {
+            shiftDate: yesterdayStr,
+            scheduledStartTime: yesterdayStart,
+            scheduledEndTime: yesterdayEnd,
+            scheduledTimeDisplay: formatISTTime(yesterdayStart),
+            scheduledEndTimeDisplay: formatISTTime(yesterdayEnd),
+            isDuringDutyHour: true,
+            hours,
+            minutes
+        };
+    }
+
     const todayStr = getISTDateString(now);
     const todayStart = buildISTDateTime(todayStr, hours, minutes);
 
@@ -136,20 +182,22 @@ const resolveTargetShiftWindow = (jobCard, now = new Date(), allowCrossMidnightL
         }
     }
 
-    if (jobCard?.serviceStart) {
-        const startParsed = new Date(jobCard.serviceStart);
-        if (!isNaN(startParsed.getTime())) {
-            const serviceStartDateStr = getISTDateString(startParsed);
-            if (serviceStartDateStr > shiftDate) {
-                return null;
-            }
-        }
+    if (serviceStartDateStr && serviceStartDateStr > shiftDate) {
+        return null;
     }
+
+    const scheduledEndTime = new Date(scheduledStartTime.getTime() + twelveHoursMs);
+    const isDuringDutyHour =
+        now.getTime() >= scheduledStartTime.getTime() &&
+        now.getTime() < scheduledEndTime.getTime();
 
     return {
         shiftDate,
         scheduledStartTime,
+        scheduledEndTime,
         scheduledTimeDisplay: formatISTTime(scheduledStartTime),
+        scheduledEndTimeDisplay: formatISTTime(scheduledEndTime),
+        isDuringDutyHour,
         hours,
         minutes
     };

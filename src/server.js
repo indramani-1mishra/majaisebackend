@@ -88,6 +88,9 @@ const paymentRoutes = require('./routes/paymentRoutes');
 const adminPermissionRoutes = require('./routes/adminPermissionRoutes');
 const clientRefundRoutes = require('./routes/clientRefundAmout');
 const workerleadRoutes = require('./routes/workerleadRoutes');
+const callTrackingRoutes = require('./routes/callTrackingRoutes');
+const callingAuthRoutes = require('./routes/callingAuthRoutes');
+const savedContactRoutes = require('./routes/savedContactRoutes');
 const cityRoutes = require('./routes/cityRoutes');
 const dutyConfirmationRoutes = require('./routes/dutyConfirmationRoutes');
 const rentalRoutes = require('./routes/rentalRoutes');
@@ -135,6 +138,9 @@ app.use('/api/worker-leads', workerleadRoutes);
 app.use('/api/worker-lead', workerleadRoutes);
 app.use('/api/workerleads', workerleadRoutes);
 app.use('/api/workerlead', workerleadRoutes);
+app.use('/api/call-tracking', callTrackingRoutes);
+app.use('/api/calling-auth', callingAuthRoutes);
+app.use('/api/contacts', savedContactRoutes);
 app.use('/api/duty-confirmations', dutyConfirmationRoutes);
 app.use('/api/rentals', rentalRoutes);
 app.use('/api/rental-orders', rentalRoutes);
@@ -171,6 +177,7 @@ createDefaultAdmin();
 
 const { startPaymentReminderCron } = require('./services/paymentReminderService');
 const { startDutyConfirmationScheduler } = require('./services/checkInReminderService');
+const { startLocationWatchdogScheduler } = require('./services/locationWatchdogService');
 
 const scheduleReminder = require('./utils/checkValidityofRenalOrder');
 //const { startGKQuestionCron } = require('./services/gkQuestionCronService');
@@ -198,6 +205,8 @@ server.listen(CURRENT_PORT, async () => {
 
     // Start background duty confirmation scheduler (12-hour shifts)
     startDutyConfirmationScheduler();
+    // Start ongoing-work location health watchdog (2-minute stale-location Admin alert)
+    startLocationWatchdogScheduler();
     const { triggerpopupOpen } = require('./utils/triggerpopupOpen');
     triggerpopupOpen()
 

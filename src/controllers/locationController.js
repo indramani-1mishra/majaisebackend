@@ -63,7 +63,15 @@ const requestLocation = async (req, res) => {
 
 const reportLocation = async (req, res) => {
     try {
-        const { requestId, targetId, targetType, latitude, longitude } = req.body;
+        const {
+            requestId,
+            targetId,
+            targetType,
+            latitude,
+            longitude,
+            isGpsOn = true,
+            permissionState = "ALWAYS"
+        } = req.body;
 
         if (!targetId || !targetType || latitude === undefined || longitude === undefined) {
             return res.status(400).json({ success: false, message: "Missing required fields in request body" });
@@ -97,6 +105,56 @@ const reportLocation = async (req, res) => {
             } catch (geocodeError) {
                 console.error("Geocoding failed for coordinates:", latitude, longitude, geocodeError.message);
                 address = "";
+            }
+        }
+
+        // Always update Worker profile locationStatus on every valid heartbeat (even when stationary <100m)
+        if (targetType === "Worker" && mongoose.Types.ObjectId.isValid(targetId)) {
+            const now = new Date();
+            const cleanPerm = ["ALWAYS", "WHILE_USING", "DENIED", "UNKNOWN"].includes(String(permissionState).toUpperCase())
+                ? String(permissionState).toUpperCase()
+                : "ALWAYS";
+            try {
+                await Worker.findByIdAndUpdate(targetId, {
+                    $set: {
+                        latitude: String(latitude),
+                        longitude: String(longitude),
+                        "locationStatus.status": "ACTIVE",
+                        "locationStatus.isGpsOn": Boolean(isGpsOn),
+                        "locationStatus.permissionState": cleanPerm,
+                        "locationStatus.isCompliant": Boolean(isGpsOn) && cleanPerm === "ALWAYS",
+                        "locationStatus.lastLocationFetchedAt": now,
+                        "locationStatus.lastUpdatedAt": now,
+                        "locationStatus.failureReason": "",
+                        "locationStatus.unresolvedEventId": null
+                    }
+                });
+
+                const openEvents = await WorkerLocationEvent.find({
+                    workerId: targetId,
+                    status: "UNRESOLVED"
+                });
+                for (const openEvent of openEvents) {
+                    const durationSeconds = Math.round((now - new Date(openEvent.detectedAt)) / 1000);
+                    openEvent.status = "RESTORED";
+                    openEvent.restoredAt = now;
+                    openEvent.durationSeconds = durationSeconds;
+                    await openEvent.save();
+                    try {
+                        const io = socketUtils.getIo();
+                        io.to("admin_room").emit("location_violation_restored", {
+                            alertId: openEvent._id,
+                            workerId: targetId,
+                            jobId: openEvent.jobId,
+                            detectedAt: openEvent.detectedAt,
+                            restoredAt: now,
+                            durationSeconds,
+                            status: "RESTORED"
+                        });
+                    } catch (_) { }
+                }
+            } catch (workerSyncErr) {
+                console.error("Worker profile locationStatus sync error:", workerSyncErr.message);
             }
         }
 
@@ -440,21 +498,56 @@ const getNearbyPlaces = async (req, res) => {
     }
 };
 
+const VIOLATION_EVENT_TYPES = [
+    "LOCATION_DISABLED",
+    "PERMISSION_REVOKED",
+    "HEARTBEAT_TIMEOUT",
+    "LOCATION_NOT_FETCHED"
+];
+
+const emitAdminLocationViolation = (worker, jobCard, eventToBroadcast, eventType) => {
+    try {
+        const io = socketUtils.getIo();
+        const alertPayload = {
+            alertId: eventToBroadcast._id,
+            workerId: worker._id,
+            workerName: worker.name,
+            workerPhone: worker.phone,
+            jobId: jobCard._id,
+            patientName: jobCard.patientDetails?.name || "Patient",
+            eventType,
+            status: "UNRESOLVED",
+            detectedAt: eventToBroadcast.detectedAt,
+            lastKnownLocation: eventToBroadcast.lastKnownLocation
+        };
+        io.to("admin_room").emit("location_violation_alert", alertPayload);
+        io.to("admin_room").emit("admin_notification", {
+            type: "WORKER_LOCATION_NOT_FETCHED",
+            severity: "CRITICAL",
+            title: "Worker Location Not Fetching",
+            message: `${worker.name || "Worker"}'s location is not getting fetched during ongoing duty for ${jobCard.patientDetails?.name || "Patient"} (${eventType}).`,
+            ...alertPayload
+        });
+    } catch (sockErr) {
+        console.error("Socket emission failed for location_violation_alert:", sockErr.message);
+    }
+};
+
 const recordLocationEvent = async (req, res) => {
     try {
-        const { targetId, targetType, jobId, eventType, latitude, longitude } = req.body;
+        const { targetId, targetType, jobId, eventType, latitude, longitude, reason, permissionState } = req.body;
 
         if (!targetId || !eventType || !jobId) {
-            return res.status(400).json({ 
-                success: false, 
-                message: "targetId, jobId, and eventType are required" 
+            return res.status(400).json({
+                success: false,
+                message: "targetId, jobId, and eventType are required"
             });
         }
 
         if (!mongoose.Types.ObjectId.isValid(targetId) || !mongoose.Types.ObjectId.isValid(jobId)) {
-            return res.status(400).json({ 
-                success: false, 
-                message: "Valid targetId and jobId are required" 
+            return res.status(400).json({
+                success: false,
+                message: "Valid targetId and jobId are required"
             });
         }
 
@@ -489,7 +582,7 @@ const recordLocationEvent = async (req, res) => {
             }
         }
 
-        if (eventType === "LOCATION_DISABLED" || eventType === "PERMISSION_REVOKED") {
+        if (VIOLATION_EVENT_TYPES.includes(eventType)) {
             // Check if there is already an active unresolved event for this worker & job
             let existingEvent = await WorkerLocationEvent.findOne({
                 workerId: targetId,
@@ -516,32 +609,58 @@ const recordLocationEvent = async (req, res) => {
                 eventToBroadcast = existingEvent;
             }
 
-            // Real-time broadcast to Admin Room via Socket.IO
-            try {
-                const io = socketUtils.getIo();
-                io.to("admin_room").emit("location_violation_alert", {
-                    alertId: eventToBroadcast._id,
-                    workerId: worker._id,
-                    workerName: worker.name,
-                    workerPhone: worker.phone,
-                    jobId: jobCard._id,
-                    patientName: jobCard.patientDetails?.name || "Patient",
-                    eventType: eventType,
-                    status: "UNRESOLVED",
-                    detectedAt: eventToBroadcast.detectedAt,
-                    lastKnownLocation: eventToBroadcast.lastKnownLocation
-                });
-            } catch (sockErr) {
-                console.error("Socket emission failed for location_violation_alert:", sockErr.message);
+            const now = new Date();
+            const statusMap = {
+                LOCATION_DISABLED: "GPS_OFF",
+                PERMISSION_REVOKED: "PERMISSION_DENIED",
+                HEARTBEAT_TIMEOUT: "UNAVAILABLE",
+                LOCATION_NOT_FETCHED: "UNAVAILABLE"
+            };
+            const cleanPerm = ["ALWAYS", "WHILE_USING", "DENIED", "UNKNOWN"].includes(String(permissionState || "").toUpperCase())
+                ? String(permissionState).toUpperCase()
+                : (eventType === "PERMISSION_REVOKED" ? "DENIED" : (worker.locationStatus?.permissionState || "UNKNOWN"));
+
+            worker.locationStatus = {
+                ...(worker.locationStatus?.toObject ? worker.locationStatus.toObject() : (worker.locationStatus || {})),
+                status: statusMap[eventType] || "UNAVAILABLE",
+                isGpsOn: eventType === "LOCATION_DISABLED" ? false : (worker.locationStatus?.isGpsOn ?? false),
+                permissionState: cleanPerm,
+                isCompliant: false,
+                lastUpdatedAt: now,
+                failureReason: reason || `Location unavailable (${eventType}) during ongoing work`,
+                unresolvedEventId: eventToBroadcast._id,
+                notifiedAdminAt: now
+            };
+            if (typeof worker.save === "function") {
+                await worker.save();
             }
+
+            // Real-time broadcast to Admin Room via Socket.IO
+            emitAdminLocationViolation(worker, jobCard, eventToBroadcast, eventType);
 
             return res.status(200).json({
                 success: true,
                 message: "Location violation event recorded",
                 data: eventToBroadcast
             });
-        } 
+        }
         else if (eventType === "LOCATION_RESTORED") {
+            const restoredAt = new Date();
+            worker.locationStatus = {
+                ...(worker.locationStatus?.toObject ? worker.locationStatus.toObject() : (worker.locationStatus || {})),
+                status: "ACTIVE",
+                isGpsOn: true,
+                permissionState: permissionState || "ALWAYS",
+                isCompliant: true,
+                lastUpdatedAt: restoredAt,
+                lastLocationFetchedAt: restoredAt,
+                failureReason: "",
+                unresolvedEventId: null
+            };
+            if (typeof worker.save === "function") {
+                await worker.save();
+            }
+
             // Find open unresolved event to close it
             const openEvent = await WorkerLocationEvent.findOne({
                 workerId: targetId,
@@ -550,7 +669,6 @@ const recordLocationEvent = async (req, res) => {
             }).sort({ createdAt: -1 });
 
             if (openEvent) {
-                const restoredAt = new Date();
                 const durationSeconds = Math.round((restoredAt - new Date(openEvent.detectedAt)) / 1000);
 
                 openEvent.status = "RESTORED";
@@ -590,7 +708,8 @@ const recordLocationEvent = async (req, res) => {
             } else {
                 return res.status(200).json({
                     success: true,
-                    message: "No open unresolved event found to restore"
+                    message: "Worker profile location status restored",
+                    data: worker.locationStatus
                 });
             }
         }
@@ -598,6 +717,274 @@ const recordLocationEvent = async (req, res) => {
         return res.status(400).json({ success: false, message: `Unknown eventType: ${eventType}` });
     } catch (error) {
         console.error("Error in recordLocationEvent:", error);
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// Always updates Worker profile location status (even when idle/without jobId),
+// and auto-alerts Admin Panel if an active ongoing job is present and location fails.
+const syncWorkerLocationStatus = async (req, res) => {
+    try {
+        const rawWorkerId = req.body.workerId || req.body.targetId;
+        const {
+            isGpsOn = false,
+            permissionState = "UNKNOWN",
+            locationFetched = true,
+            hasNotifications = true,
+            canDrawOverlays = true,
+            batteryUnrestricted = true,
+            canScheduleExactAlarms = true,
+            canUseFullScreenIntent = true,
+            missingPermissions,
+            jobId,
+            failureReason = ""
+        } = req.body;
+
+        if (!rawWorkerId || !mongoose.Types.ObjectId.isValid(rawWorkerId)) {
+            return res.status(400).json({ success: false, message: "Valid workerId is required" });
+        }
+
+        const worker = await Worker.findById(rawWorkerId);
+        if (!worker) {
+            return res.status(404).json({ success: false, message: "Worker not found" });
+        }
+
+        const now = new Date();
+        const cleanPerm = ["ALWAYS", "WHILE_USING", "DENIED", "UNKNOWN"].includes(String(permissionState).toUpperCase())
+            ? String(permissionState).toUpperCase()
+            : "UNKNOWN";
+        const gpsOn = Boolean(isGpsOn);
+        const fetched = locationFetched !== false;
+        const notifOk = hasNotifications !== false;
+        const overlayOk = canDrawOverlays !== false;
+        const batteryOk = batteryUnrestricted !== false;
+        const alarmOk = canScheduleExactAlarms !== false;
+        const fullScreenOk = canUseFullScreenIntent !== false;
+
+        const derivedMissing = [];
+        if (!gpsOn) derivedMissing.push("GPS_OFF");
+        if (cleanPerm !== "ALWAYS") derivedMissing.push("LOCATION_ALWAYS");
+        if (!notifOk) derivedMissing.push("NOTIFICATIONS");
+        if (!overlayOk) derivedMissing.push("DISPLAY_OVER_APPS");
+        if (!batteryOk) derivedMissing.push("BATTERY_UNRESTRICTED");
+        if (!alarmOk) derivedMissing.push("EXACT_ALARM");
+        if (!fullScreenOk) derivedMissing.push("FULL_SCREEN_INTENT");
+        if (gpsOn && cleanPerm === "ALWAYS" && !fetched) derivedMissing.push("LOCATION_NOT_FETCHED");
+
+        const incomingMissing = Array.isArray(missingPermissions)
+            ? missingPermissions.map(m => String(m).trim()).filter(Boolean)
+            : [];
+        const finalMissing = [...new Set([...derivedMissing, ...incomingMissing])];
+
+        let computedStatus = "ACTIVE";
+        let derivedReason = "";
+        let eventType = "LOCATION_RESTORED";
+
+        if (!gpsOn) {
+            computedStatus = "GPS_OFF";
+            eventType = "LOCATION_DISABLED";
+            derivedReason = failureReason || "Device GPS / Location Services turned OFF";
+        } else if (cleanPerm !== "ALWAYS") {
+            computedStatus = "PERMISSION_DENIED";
+            eventType = "PERMISSION_REVOKED";
+            derivedReason = failureReason || `Location permission is ${cleanPerm} instead of ALWAYS`;
+        } else if (!fetched) {
+            computedStatus = "UNAVAILABLE";
+            eventType = "LOCATION_NOT_FETCHED";
+            derivedReason = failureReason || "GPS location could not be fetched";
+        } else if (finalMissing.length > 0) {
+            computedStatus = "PERMISSION_DENIED";
+            eventType = "PERMISSION_REVOKED";
+            derivedReason = failureReason || `Compulsory permission(s) denied/cancelled: ${finalMissing.join(", ")}`;
+        }
+
+        const isCompliant = computedStatus === "ACTIVE" && finalMissing.length === 0;
+
+        // Find active ongoing job if not explicitly provided
+        let activeJob = null;
+        if (jobId && mongoose.Types.ObjectId.isValid(jobId)) {
+            activeJob = await JobCard.findById(jobId);
+        }
+        if (!activeJob) {
+            activeJob = await JobCard.findOne({
+                "workers.assigned": worker._id,
+                status: "ongoing"
+            }).sort({ updatedAt: -1 });
+        }
+
+        const prevCompliant = worker.locationStatus?.isCompliant !== false;
+        const prevMissingStr = Array.isArray(worker.locationStatus?.missingPermissions)
+            ? worker.locationStatus.missingPermissions.join(",")
+            : "";
+        const nextMissingStr = finalMissing.join(",");
+
+        let unresolvedEventId = worker.locationStatus?.unresolvedEventId || null;
+        let notifiedAdminAt = worker.locationStatus?.notifiedAdminAt || null;
+
+        if (!isCompliant && activeJob) {
+            let existingEvent = await WorkerLocationEvent.findOne({
+                workerId: worker._id,
+                jobId: activeJob._id,
+                status: "UNRESOLVED"
+            }).sort({ createdAt: -1 });
+
+            if (!existingEvent) {
+                const latestLog = await LocationLog.findOne({ targetId: worker._id, targetType: "Worker" })
+                    .sort({ createdAt: -1 });
+                existingEvent = await WorkerLocationEvent.create({
+                    workerId: worker._id,
+                    jobId: activeJob._id,
+                    eventType,
+                    status: "UNRESOLVED",
+                    detectedAt: now,
+                    lastKnownLocation: latestLog
+                        ? { latitude: latestLog.latitude, longitude: latestLog.longitude, address: latestLog.address || "" }
+                        : {}
+                });
+                emitAdminLocationViolation(worker, activeJob, existingEvent, eventType);
+                notifiedAdminAt = now;
+            }
+            unresolvedEventId = existingEvent._id;
+        } else if (isCompliant) {
+            unresolvedEventId = null;
+            const openEvents = await WorkerLocationEvent.find({
+                workerId: worker._id,
+                status: "UNRESOLVED"
+            });
+            for (const openEvent of openEvents) {
+                const durationSeconds = Math.round((now - new Date(openEvent.detectedAt)) / 1000);
+                openEvent.status = "RESTORED";
+                openEvent.restoredAt = now;
+                openEvent.durationSeconds = durationSeconds;
+                await openEvent.save();
+                try {
+                    const io = socketUtils.getIo();
+                    io.to("admin_room").emit("location_violation_restored", {
+                        alertId: openEvent._id,
+                        workerId: worker._id,
+                        workerName: worker.name,
+                        jobId: openEvent.jobId,
+                        detectedAt: openEvent.detectedAt,
+                        restoredAt: now,
+                        durationSeconds,
+                        status: "RESTORED"
+                    });
+                } catch (_) { }
+            }
+        }
+
+        if (!isCompliant && (!prevCompliant || prevMissingStr !== nextMissingStr)) {
+            notifiedAdminAt = now;
+        }
+
+        worker.locationStatus = {
+            ...(worker.locationStatus?.toObject ? worker.locationStatus.toObject() : (worker.locationStatus || {})),
+            status: computedStatus,
+            isGpsOn: gpsOn,
+            permissionState: cleanPerm,
+            hasNotifications: notifOk,
+            canDrawOverlays: overlayOk,
+            batteryUnrestricted: batteryOk,
+            canScheduleExactAlarms: alarmOk,
+            canUseFullScreenIntent: fullScreenOk,
+            missingPermissions: finalMissing,
+            isCompliant,
+            lastUpdatedAt: now,
+            lastLocationFetchedAt: (isCompliant && fetched)
+                ? now
+                : (worker.locationStatus?.lastLocationFetchedAt || null),
+            failureReason: derivedReason,
+            unresolvedEventId,
+            notifiedAdminAt
+        };
+        if (typeof worker.save === "function") {
+            await worker.save();
+        }
+
+        try {
+            const io = socketUtils.getIo();
+            const alertMessage = !isCompliant
+                ? `🚨 Worker ${worker.name} (${worker.phone || ""}) is NOT providing required data: ${finalMissing.join(", ")}`
+                : "";
+
+            io.to("admin_room").emit("worker_location_status_updated", {
+                workerId: worker._id,
+                workerName: worker.name,
+                workerPhone: worker.phone,
+                hasOngoingJob: Boolean(activeJob),
+                jobId: activeJob?._id || null,
+                missingPermissions: finalMissing,
+                alertMessage,
+                locationStatus: worker.locationStatus
+            });
+
+            if (!isCompliant && (!prevCompliant || prevMissingStr !== nextMissingStr)) {
+                const violationPayload = {
+                    alertType: "COMPULSORY_PERMISSION_DENIED",
+                    workerId: worker._id,
+                    workerName: worker.name,
+                    workerPhone: worker.phone,
+                    status: computedStatus,
+                    missingPermissions: finalMissing,
+                    hasOngoingJob: Boolean(activeJob),
+                    jobId: activeJob?._id || null,
+                    reason: derivedReason,
+                    timestamp: now.toISOString(),
+                    message: alertMessage
+                };
+                io.to("admin_room").emit("worker_permission_violation", violationPayload);
+                io.to("admin_room").emit("admin_notification", violationPayload);
+            }
+        } catch (_) { }
+
+        return res.status(200).json({
+            success: true,
+            message: "Worker location compliance status updated",
+            data: worker.locationStatus
+        });
+    } catch (error) {
+        console.error("Error in syncWorkerLocationStatus:", error);
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+const getWorkerLocationStatus = async (req, res) => {
+    try {
+        const { workerId } = req.params;
+        if (!workerId || !mongoose.Types.ObjectId.isValid(workerId)) {
+            return res.status(400).json({ success: false, message: "Valid workerId is required" });
+        }
+
+        const worker = await Worker.findById(workerId).select(
+            "name phone workerId locationStatus isOnline latitude longitude"
+        );
+        if (!worker) {
+            return res.status(404).json({ success: false, message: "Worker not found" });
+        }
+
+        const ongoingJob = await JobCard.findOne({
+            "workers.assigned": worker._id,
+            status: "ongoing"
+        }).select("_id status patientDetails.name");
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                workerId: worker._id,
+                workerCode: worker.workerId,
+                name: worker.name,
+                hasOngoingJob: Boolean(ongoingJob),
+                ongoingJobId: ongoingJob?._id || null,
+                locationStatus: worker.locationStatus || {
+                    status: "UNKNOWN",
+                    isGpsOn: false,
+                    permissionState: "UNKNOWN",
+                    isCompliant: true
+                }
+            }
+        });
+    } catch (error) {
+        console.error("Error in getWorkerLocationStatus:", error);
         return res.status(500).json({ success: false, message: error.message });
     }
 };
@@ -675,7 +1062,7 @@ const resolveLocationAlert = async (req, res) => {
                 action,
                 remarks
             });
-        } catch (_) {}
+        } catch (_) { }
 
         return res.status(200).json({
             success: true,
@@ -772,7 +1159,7 @@ const approveLocationPenalty = async (req, res) => {
                 newBalance: newBalance,
                 status: "PENALIZED"
             });
-        } catch (_) {}
+        } catch (_) { }
 
         return res.status(200).json({
             success: true,
@@ -797,6 +1184,8 @@ module.exports = {
     getWorkerLocationHistory,
     getNearbyPlaces,
     recordLocationEvent,
+    syncWorkerLocationStatus,
+    getWorkerLocationStatus,
     getLocationAlerts,
     resolveLocationAlert,
     approveLocationPenalty

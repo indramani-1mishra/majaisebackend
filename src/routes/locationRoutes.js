@@ -8,6 +8,8 @@ const {
     getWorkerLocationHistory, 
     getNearbyPlaces,
     recordLocationEvent,
+    syncWorkerLocationStatus,
+    getWorkerLocationStatus,
     getLocationAlerts,
     resolveLocationAlert,
     approveLocationPenalty
@@ -25,6 +27,10 @@ router.post("/report", reportLocation);
 
 // Mobile app reports location compliance events (GPS turned off, restored, etc.)
 router.post("/event", recordLocationEvent);
+
+// Worker app syncs profile location compliance status & triggers ongoing-work alerts
+router.post("/worker-status", syncWorkerLocationStatus);
+router.get("/worker-status/:workerId", allowAnyAuth, getWorkerLocationStatus);
 
 // Admin views location alerts & violations
 router.get("/alerts", authMiddleware, getLocationAlerts);
