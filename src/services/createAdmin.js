@@ -8,6 +8,59 @@ const {
 } = require("../repository/adminPermissionrepo");
 const AdminPermissionModel = require("../modals/AdminPermissionModel");
 
+/**
+ * Normalizes managing_City input from JSON strings, comma-separated strings, or arrays
+ * into a deduplicated array of trimmed city names.
+ */
+const normalizeManagingCities = (rawCities) => {
+    if (rawCities === undefined || rawCities === null) return undefined;
+
+    let items = [];
+    if (Array.isArray(rawCities)) {
+        items = rawCities.flatMap((entry) => {
+            if (typeof entry !== "string") return [];
+            const trimmed = entry.trim();
+            if (trimmed.startsWith("[")) {
+                try {
+                    const parsed = JSON.parse(trimmed);
+                    return Array.isArray(parsed) ? parsed : [trimmed];
+                } catch {
+                    return [trimmed];
+                }
+            }
+            return trimmed.split(",");
+        });
+    } else if (typeof rawCities === "string") {
+        const trimmed = rawCities.trim();
+        if (!trimmed) return [];
+        if (trimmed.startsWith("[")) {
+            try {
+                const parsed = JSON.parse(trimmed);
+                items = Array.isArray(parsed) ? parsed : [trimmed];
+            } catch {
+                items = trimmed.split(",");
+            }
+        } else {
+            items = trimmed.split(",");
+        }
+    } else {
+        return [];
+    }
+
+    const seen = new Set();
+    const cleaned = [];
+    for (const item of items) {
+        const cityName = String(item || "").trim();
+        if (!cityName) continue;
+        const lower = cityName.toLowerCase();
+        if (!seen.has(lower)) {
+            seen.add(lower);
+            cleaned.push(cityName);
+        }
+    }
+    return cleaned;
+};
+
 
 const createAdminService = async (data) => {
 
@@ -49,9 +102,14 @@ const createAdminService = async (data) => {
     }
 
 
+    const payload = { ...data };
+    if (payload.managing_City !== undefined) {
+        payload.managing_City = normalizeManagingCities(payload.managing_City) || [];
+    }
+
     // Create Admin
     const admin =
-        await adminRepository.createAdmin(data);
+        await adminRepository.createAdmin(payload);
 
 
     // Create Permissions For Non-Admin Roles (HR / Staff)
@@ -101,7 +159,12 @@ const updateAdminService = async (id, data) => {
         throw new Error("Admin not found");
     }
 
-    const updateData = await adminRepository.updateAdmin(id, data);
+    const payload = { ...data };
+    if (payload.managing_City !== undefined) {
+        payload.managing_City = normalizeManagingCities(payload.managing_City) || [];
+    }
+
+    const updateData = await adminRepository.updateAdmin(id, payload);
 
     return updateData;
 

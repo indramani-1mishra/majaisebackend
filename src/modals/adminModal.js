@@ -34,6 +34,11 @@ const adminSchema = new mongoose.Schema({
         ],
         default: "staff"
     },
+    managing_City: {
+        type: [String],
+        default: [],
+        index: true
+    },
     permissions: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Permissions",

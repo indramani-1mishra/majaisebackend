@@ -6,7 +6,7 @@ const sendCallScheduledWhatsapp = require('../utils/sendCallScheduledWhatsapp');
 const { sendWorkerAppLinkWhatsapp } = require('../utils/sendWorkerAppLinkWhatsapp');
 const triggerScheduleCallNotification = require('../utils/triggerScheduleCallNotification');
 const validateScheduleTime = require('../utils/validateScheduleTime');
-const { findnextAvailableStaff, findNextAvailableJrStaff } = require('../utils/findHrID');
+const { findnextAvailableStaff, findAvailableStaffByCity, findNextAvailableJrStaff } = require('../utils/findHrID');
 const leadcounterRepo = require('../repository/leadcounterrepo');
 const adminRepo = require('../repository/adminrepository');
 const { SHOW_ROLE_PERMISSIONS, workerLeadControlByRole, typeOfAdmin, workerLeaControlDate, UPDATE_ROLE_PERMISSIONS } = require('../config/workerleadpermisson');
@@ -86,7 +86,10 @@ const createLead = async (leadData) => {
         return await workerleadRepo.updateLeadByPhone(leadData.phone, leadData);
     } else {
         console.log("lead come to check the else part ");
-        const assignedStaff = await findnextAvailableStaff();
+        // Previous global round-robin assignment (preserved for reference):
+        // const assignedStaff = await findnextAvailableStaff();
+        const leadCity = String(leadData.workingCity || leadData.currentCity || "").trim();
+        const assignedStaff = await findAvailableStaffByCity(leadCity);
         const assignedStaffAt = new Date();
         console.log("assigne hr" + assignedStaff);
         if (assignedStaff === "NO STAFF AVAILABLE") {

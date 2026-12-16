@@ -57,20 +57,29 @@ const facebookLeadWebhook = async (req, res) => {
 
         console.log(response.data);
 
-        const fieldData = response.data.field_data;
+        const fieldData = Array.isArray(response.data?.field_data) ? response.data.field_data : [];
 
         const getField = (fieldName) => {
+            const target = String(fieldName || "").trim().toLowerCase();
             const field = fieldData.find(
-                (item) => item.name === fieldName
+                (item) => String(item?.name || "").trim().toLowerCase() === target
             );
 
-            return field?.values?.[0] || "";
+            return String(field?.values?.[0] || "").trim();
         };
+
+        const selectedJobCity =
+            getField("aap_kis_city_mein_job_karna_chahte_hain?") ||
+            getField("aap_kis_city_mein_job_karna_chahte_hain") ||
+            getField("working_city") ||
+            getField("city") ||
+            getField("current_city");
 
         const leadData = {
             name: getField("full_name"),
             phone: getField("phone_number"),
-            currentCity: getField("city"),
+            currentCity: getField("city") || selectedJobCity,
+            workingCity: selectedJobCity,
             source: "FACEBOOK",
             facebookLeadId: response.data.id
         };

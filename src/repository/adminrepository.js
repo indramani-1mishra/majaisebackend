@@ -60,6 +60,35 @@ const findActiveStaff = async () => {
     return await Admin.find({ accountStatus: "active", role: "staff" }).select("_id");
 };
 
+/**
+ * Finds active staff members whose managing_City array partially matches the given lead city
+ * (case-insensitive substring match in either direction, sorted deterministically for round-robin).
+ */
+const findActiveStaffByCity = async (city) => {
+    const normalizedLeadCity = String(city || "").trim().toLowerCase();
+    if (!normalizedLeadCity) return [];
+
+    const staffMembers = await Admin.find({
+        accountStatus: "active",
+        role: "staff",
+        managing_City: { $exists: true, $not: { $size: 0 } }
+    })
+        .select("_id name managing_City")
+        .sort({ createdAt: 1, _id: 1 })
+        .lean();
+
+    return staffMembers.filter((staff) =>
+        Array.isArray(staff.managing_City) &&
+        staff.managing_City.some((managedCity) => {
+            const candidate = String(managedCity || "").trim().toLowerCase();
+            return (
+                candidate.length >= 2 &&
+                (normalizedLeadCity.includes(candidate) || candidate.includes(normalizedLeadCity))
+            );
+        })
+    );
+};
+
 const addUnderStaffToAdmin = async (adminId, updateData) => {
     return await Admin.findByIdAndUpdate(
         adminId,
@@ -135,6 +164,7 @@ module.exports = {
     removeRefreshToken,
     findAdminByRefreshToken,
     findActiveStaff,
+    findActiveStaffByCity,
     addUnderStaffToAdmin,
     removeUnderStaffFromAdmin,
     findActiveJrStaff,
