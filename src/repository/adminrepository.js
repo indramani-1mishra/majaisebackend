@@ -31,7 +31,7 @@ const deleteAdmin = async (id) => {
 };
 
 const getAllAdmins = async (query = {}) => {
-    const { page = 1, limit = 10 } = query;
+    const { page = 1, limit = 100 } = query;
 
     return await Admin.find()
         .skip((page - 1) * limit)

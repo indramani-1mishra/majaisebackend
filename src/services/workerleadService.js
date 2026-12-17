@@ -69,23 +69,25 @@ const verifyOtp = async (phone, otp) => {
 };
 
 const createLead = async (leadData) => {
-    console.log("lead come to services layer ...");
+    // console.log("lead come to services layer ...");
     if (!leadData.phone) {
         throw new Error("Phone number is required");
     }
     if (leadData?.facebookLeadId) {
         const isfacebookLeadExist = await workerleadRepo.getLeadByFacebookLeadId(leadData.facebookLeadId);
+        // in early i have to update this add the logic  which update the lead status to applied second time which already have in our records 
         if (isfacebookLeadExist) {
             throw new Error("Lead already exist with this facebook lead id");
         }
     }
-    console.log("lead have phone  ...");
+    //console.log("lead have phone  ...");
     const isleadExist = await workerleadRepo.getLeadByPhone(leadData.phone);
     if (isleadExist) {
-        console.log("lead come to check the lead part");
+        // console.log("lead come to check the lead part");
+        // in future i have to update this logic which update lead status to applied second time which already have in our records 
         return await workerleadRepo.updateLeadByPhone(leadData.phone, leadData);
     } else {
-        console.log("lead come to check the else part ");
+        //  console.log("lead come to check the else part ");
         // Previous global round-robin assignment (preserved for reference):
         // const assignedStaff = await findnextAvailableStaff();
         const leadCity = String(leadData.workingCity || leadData.currentCity || "").trim();
@@ -619,7 +621,7 @@ const updateleadStatusbyAdminRole = async (data) => {
         updatePayload.activeRole = "staff";
     }
 
-    if (statustoupdate === "READY_TO_WORK") {
+    /** if (statustoupdate === "READY_TO_WORK") {
         if (!isleadExist.assignedStaff) {
             throw new Error("This lead does not have any assigned staff to determine the HR");
         }
@@ -630,7 +632,7 @@ const updateleadStatusbyAdminRole = async (data) => {
         updatePayload.assignedHr = hrId._id;
         updatePayload.assignedHrAt = new Date();
         updatePayload.activeRole = "hr";
-    }
+    } */
 
     if (remarks && typeof remarks === "string" && remarks.trim()) {
         updatePayload.remark = remarks.trim();

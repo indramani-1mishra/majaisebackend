@@ -1,16 +1,16 @@
 const SHOW_ROLE_PERMISSIONS = {
     hr: [
-        "READY_TO_WORK",
-        "verified",
         "NOT_RELEVANT",
         "SCHEDULED"
     ],
 
     staff: [
+
         "APPLIED",
         "call_attempt",
         "stafflabel",
-
+        "READY_TO_WORK",
+        "verified",
         "SCHEDULED"
     ],
 
@@ -53,6 +53,7 @@ const UPDATE_ROLE_PERMISSIONS = {
         "SCHEDULED",
         "jrLabel",
         "READY_TO_WORK",
+        "verified",
     ],
 
     jrstaff: [
@@ -70,6 +71,7 @@ const SHOW_LEAD_ROLE_PERMISSIONS = {
         "NOT_RELEVANT",
         "SCHEDULED",
         "stafflabel",
+        "READY_TO_WORK",
     ],
 
     staff: [
@@ -78,6 +80,7 @@ const SHOW_LEAD_ROLE_PERMISSIONS = {
         "SCHEDULED",
         "jrLabel",
         "READY_TO_WORK",
+        "verified",
     ],
 
     jrstaff: [
