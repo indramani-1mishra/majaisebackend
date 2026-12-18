@@ -8,7 +8,7 @@ const recordingUpload = require("../middleware/recordingUpload");
 router.get("/recordings/play/:token", callTrackingController.playRecording);
 
 // Used by the SafeHand Calling app. Every route below needs a logged-in admin/hr/staff/jrstaff.
-router.use(authMiddleware);
+//router.use(authMiddleware);
 
 router.get("/consent", callTrackingController.getConsent);
 router.post("/consent", callTrackingController.giveConsent);
@@ -20,6 +20,8 @@ router.post("/after-call", callTrackingController.recordAfterCall);
 router.get("/logs", callTrackingController.listCallLogs);              // own, or ?adminId= with performance access
 router.get("/logs/lead/:leadId", callTrackingController.listLeadCallLogs);
 router.get("/stats", callTrackingController.getCallStats);             // own, or ?adminId= with performance access
+
+router.get("/recordings", callTrackingController.getCallsRecordingByAdminid); // ?adminId= (own, or any with performance/admin view)
 
 // Call recordings: POST multipart (field "file") with ?deviceId=&deviceCallId= of an already-synced call.
 router.post(

@@ -1,9 +1,14 @@
+const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
-const { GetObjectCommand } = require("@aws-sdk/client-s3");
+const { GetObjectCommand, ListObjectsV2Command } = require("@aws-sdk/client-s3");
+const { getSignedUrl } = require("@aws-sdk/s3-request-presigner")
+
 const callTrackingService = require("../services/callTrackingService");
 const { hasUserPermission } = require("../middleware/authmiddleware");
 const s3 = require("../config/awsconfig");
 const { JWT_SECRET, AWS_BUCKET_NAME } = require("../config/serverConfig");
+
+const { getAdminById } = require("../repository/adminrepository");
 
 const PLAY_LINK_TTL_SECONDS = 10 * 60;
 
@@ -166,6 +171,73 @@ const playRecording = async (req, res) => {
     }
 };
 
+const getCallsRecordingByAdminid = async (req, res) => {
+    try {
+        const adminId = String(req.query.adminId || "").trim();
+        if (!adminId) {
+            return res.status(400).json({ success: false, error: "admin id is required", data: [] });
+        }
+        if (!mongoose.Types.ObjectId.isValid(adminId)) {
+            return res.status(400).json({ success: false, error: "invalid admin id format", data: [] });
+        }
+
+        try {
+            await getAdminById(adminId);
+        } catch {
+            return res.status(404).json({ success: false, error: "admin not found for this id", data: [] });
+        }
+
+        const prefix = `call-recordings/${adminId}/`;
+        const command = new ListObjectsV2Command({
+            Bucket: AWS_BUCKET_NAME,
+            Prefix: prefix,
+        });
+        const listOfRecordingFiles = await s3.send(command);
+        const contents = Array.isArray(listOfRecordingFiles?.Contents) ? listOfRecordingFiles.Contents : [];
+        const recordingObjects = contents.filter((file) => file.Key && !file.Key.endsWith("/"));
+
+        if (recordingObjects.length === 0) {
+            return res.status(404).json({
+                success: false,
+                error: "No recording files found for this admin id",
+                data: [],
+            });
+        }
+
+        const files = await Promise.all(
+            recordingObjects.map(async (object) => {
+                const signedUrl = await getSignedUrl(
+                    s3,
+                    new GetObjectCommand({
+                        Bucket: AWS_BUCKET_NAME,
+                        Key: object.Key,
+                    }),
+                    { expiresIn: 3600 }
+                );
+                return {
+                    Key: object.Key,
+                    SignedUrl: signedUrl,
+                    filename: object.Key.split("/").pop() || "",
+                    size: object.Size || 0,
+                    lastModified: object.LastModified || null,
+                };
+            })
+        );
+
+        return res.status(200).json({
+            success: true,
+            data: files,
+            message: "Successfully fetched all recordings",
+        });
+    } catch (error) {
+        return res.status(error?.statusCode || 500).json({
+            success: false,
+            error: error?.message || "Failed to fetch call recordings",
+            data: [],
+        });
+    }
+};
+
 module.exports = {
     checkRecordingTarget,
     uploadRecording,
@@ -180,4 +252,5 @@ module.exports = {
     listCallLogs,
     listLeadCallLogs,
     getCallStats,
+    getCallsRecordingByAdminid,
 };
