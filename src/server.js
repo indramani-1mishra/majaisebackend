@@ -163,7 +163,7 @@ app.get("/testing", (req, res) => {
 
 
 app.get("/", (req, res) => {
-    res.send(`<h1>Server is running..... ${PORT}</h1>`);
+    res.send(`<h1>Server is running with dockerimages ..... ${PORT}</h1>`);
 });
 
 
