@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-
+const bcrypt = require("bcrypt");
 const adminSchema = new mongoose.Schema({
 
     // Basic Info
@@ -15,7 +15,10 @@ const adminSchema = new mongoose.Schema({
         unique: true,
         trim: true
     },
-
+    password: {
+        type: String,
+        required: true,
+    },
     email: {
         type: String,
         required: true,
@@ -141,6 +144,16 @@ const adminSchema = new mongoose.Schema({
 
 }, { timestamps: true });
 
+
+adminSchema.pre("save", async function () {
+    if (!this.isModified("password")) {
+        return;
+    }
+
+    const hashPassword = await bcrypt.hash(this.password, 10);
+
+    this.password = hashPassword;
+});
 
 const Admin = mongoose.models.Admin || mongoose.model("Admin", adminSchema);
 if (!mongoose.models.admin) {

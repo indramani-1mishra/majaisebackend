@@ -3,8 +3,10 @@ import Admin from '../src/modals/adminModal';
 import adminRepo from '../src/repository/adminrepository';
 import leadcounterRepo from '../src/repository/leadcounterrepo';
 import workerleadRepo from '../src/repository/workerleadRepo';
+import workerRepository from '../src/repository/workerRepository';
 import workerleadService from '../src/services/workerleadService';
 import workerleadController from '../src/controllers/workerleadController';
+import workerOnboardingHistoryRepository from '../src/repository/workerOnboardingHistoryRepository';
 import { findAvailableStaffByCity } from '../src/utils/findHrID';
 
 jest.mock('axios');
@@ -60,6 +62,7 @@ describe('City-based Worker Lead Assignment & Facebook Webhook Extraction', () =
   it('assigns staff by lead city in createLead and sets activeRole="staff" for dashboard visibility', async () => {
     jest.spyOn(workerleadRepo, 'getLeadByFacebookLeadId').mockResolvedValue(null);
     jest.spyOn(workerleadRepo, 'getLeadByPhone').mockResolvedValue(null);
+    jest.spyOn(workerRepository, 'findWorkerByPhone').mockResolvedValue(null);
     jest
       .spyOn(adminRepo, 'findActiveStaffByCity')
       .mockResolvedValue([{ _id: 'staff-fbd', name: 'FBD Staff', managing_City: ['Faridabad'] }] as never);
@@ -67,6 +70,9 @@ describe('City-based Worker Lead Assignment & Facebook Webhook Extraction', () =
       .spyOn(workerleadRepo, 'createLead')
       .mockImplementation((async (payload: unknown) => payload) as never);
     const incSpy = jest.spyOn(leadcounterRepo, 'incrementCounter').mockResolvedValue({ counter: 1 } as never);
+    const historySpy = jest
+      .spyOn(workerOnboardingHistoryRepository, 'createWorkerOnboardingHistory')
+      .mockResolvedValue({ _id: 'hist-1' } as never);
 
     const created = await workerleadService.createLead({
       name: 'Neelkanth Kapoor',
@@ -85,6 +91,7 @@ describe('City-based Worker Lead Assignment & Facebook Webhook Extraction', () =
       })
     );
     expect(incSpy).toHaveBeenCalledWith('staff');
+    expect(historySpy).toHaveBeenCalled();
     expect(created.assignedStaff).toBe('staff-fbd');
   });
 

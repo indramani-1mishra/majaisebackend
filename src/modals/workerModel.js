@@ -379,6 +379,29 @@ const workerSchema = new mongoose.Schema({
         type: String,
         default: ""
     },
+    ashindstaff: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Admin",
+        index: true,
+        default: null,
+    },
+    workerleadId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "WorkerLead",
+        index: true,
+        default: null,
+    },
+    sourceOfRecruitment: {
+        type: String,
+        enum: ["BYWORKERLEAD", "BYWORKER", "BYADMIN"],
+        default: "BYWORKERLEAD",
+        index: true,
+    },
+
+
+
+
+
 }, {
     timestamps: true,
     toJSON: { virtuals: true },

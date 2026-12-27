@@ -10,32 +10,36 @@ const { findnextAvailableStaff, findAvailableStaffByCity, findNextAvailableJrSta
 const leadcounterRepo = require('../repository/leadcounterrepo');
 const adminRepo = require('../repository/adminrepository');
 const { SHOW_ROLE_PERMISSIONS, workerLeadControlByRole, typeOfAdmin, workerLeaControlDate, UPDATE_ROLE_PERMISSIONS } = require('../config/workerleadpermisson');
+const { normalizePhoneLast10 } = require('../utils/phoneHelper');
+const workerOnboardingHistoryService = require('./workerOnboardingHistoryService');
 const { Types } = require('mongoose');
+const workerService = require('./workerService');
 
 const sendOtp = async (phone) => {
-    if (!phone) {
+    const normalizedPhone = normalizePhoneLast10(phone);
+    if (!normalizedPhone) {
         throw new Error("Phone number is required");
     }
     const phoneRegex = /^[6-9]\d{9}$/;
-    if (!phoneRegex.test(phone)) {
+    if (!phoneRegex.test(normalizedPhone)) {
         throw new Error("Invalid phone number");
     }
 
-    const isWorkerExist = await workerRepository.findWorkerByPhone(phone);
+    const isWorkerExist = await workerRepository.findWorkerByPhone(normalizedPhone);
     if (isWorkerExist) {
         throw new Error("Worker with this phone number already exists");
     }
 
-    const lead = await workerleadRepo.getLeadByPhone(phone);
+    const lead = await workerleadRepo.getLeadByPhone(normalizedPhone);
     if (!lead) {
-        await workerleadRepo.createLead({ phone, name: "Applicant" });
+        await workerleadRepo.createLead({ phone: normalizedPhone, name: "Applicant" });
     }
 
     const otp = generateSecureOtp();
-    await sendOtpThroughWhatsapp(phone, otp);
+    await sendOtpThroughWhatsapp(normalizedPhone, otp);
     const hashedOtp = hashOtp(otp);
 
-    return await workerleadRepo.updateLeadByPhone(phone, {
+    return await workerleadRepo.updateLeadByPhone(normalizedPhone, {
         otp: hashedOtp,
         phoneVerified: false,
         otpSentAt: new Date(),
@@ -44,7 +48,8 @@ const sendOtp = async (phone) => {
 };
 
 const verifyOtp = async (phone, otp) => {
-    const lead = await workerleadRepo.getLeadByPhone(phone);
+    const normalizedPhone = normalizePhoneLast10(phone);
+    const lead = await workerleadRepo.getLeadByPhone(normalizedPhone);
     if (!lead) {
         throw new Error("No record found for this number");
     }
@@ -58,7 +63,7 @@ const verifyOtp = async (phone, otp) => {
         throw new Error("Invalid OTP");
     }
 
-    await workerleadRepo.updateLeadByPhone(phone, {
+    await workerleadRepo.updateLeadByPhone(normalizedPhone, {
         phoneVerified: true,
         otp: "",
         otpSentAt: null,
@@ -68,42 +73,148 @@ const verifyOtp = async (phone, otp) => {
     return true;
 };
 
+const hasAssignedStaff = (staffId) => Boolean(staffId) && staffId !== "NO STAFF AVAILABLE";
+
 const createLead = async (leadData) => {
-    // console.log("lead come to services layer ...");
-    if (!leadData.phone) {
+    if (!leadData?.phone) {
         throw new Error("Phone number is required");
     }
-    if (leadData?.facebookLeadId) {
-        const isfacebookLeadExist = await workerleadRepo.getLeadByFacebookLeadId(leadData.facebookLeadId);
-        // in early i have to update this add the logic  which update the lead status to applied second time which already have in our records 
-        if (isfacebookLeadExist) {
-            throw new Error("Lead already exist with this facebook lead id");
-        }
+
+    const normalizedPhone = normalizePhoneLast10(leadData.phone);
+    if (normalizedPhone.length !== 10) {
+        throw new Error("Valid 10-digit phone number is required");
     }
-    //console.log("lead have phone  ...");
-    const isleadExist = await workerleadRepo.getLeadByPhone(leadData.phone);
-    if (isleadExist) {
-        // console.log("lead come to check the lead part");
-        // in future i have to update this logic which update lead status to applied second time which already have in our records 
-        return await workerleadRepo.updateLeadByPhone(leadData.phone, leadData);
-    } else {
-        //  console.log("lead come to check the else part ");
-        // Previous global round-robin assignment (preserved for reference):
-        // const assignedStaff = await findnextAvailableStaff();
-        const leadCity = String(leadData.workingCity || leadData.currentCity || "").trim();
-        const assignedStaff = await findAvailableStaffByCity(leadCity);
-        const assignedStaffAt = new Date();
-        console.log("assigne hr" + assignedStaff);
-        if (assignedStaff === "NO STAFF AVAILABLE") {
-            return await workerleadRepo.createLead(leadData);
-        } else {
-            const updateLeadData = { ...leadData, assignedStaff, assignedStaffAt, activeRole: "staff" };
-            const res = await workerleadRepo.createLead(updateLeadData);
-            await leadcounterRepo.incrementCounter('staff');
-            return res;
+
+    const normalizedLeadData = { ...leadData, phone: normalizedPhone };
+    const leadCity = String(normalizedLeadData.workingCity || normalizedLeadData.currentCity || "").trim();
+
+    let existingFbLead = null;
+    if (normalizedLeadData.facebookLeadId) {
+        existingFbLead = await workerleadRepo.getLeadByFacebookLeadId(normalizedLeadData.facebookLeadId);
+    }
+
+    const existingPhoneLead = await workerleadRepo.getLeadByPhone(normalizedPhone);
+    const existingWorker = await workerRepository.findWorkerByPhone(normalizedPhone);
+    const existingLead = existingPhoneLead || existingFbLead;
+
+    // Scenario A: Candidate already exists in WorkerLead (matched by phone or facebookLeadId)
+    if (existingLead) {
+        const reapplicationEntry = { againAplied: true, againApplieadAt: new Date() };
+        const updatePayload = {
+            ...normalizedLeadData,
+            againAplied: true,
+            applyHightory: [...(existingLead.applyHightory || []), reapplicationEntry],
+        };
+
+        // Avoid overwriting another document's unique facebookLeadId if phone & fbLead matched different rows
+        if (existingFbLead && existingPhoneLead && String(existingFbLead._id) !== String(existingPhoneLead._id)) {
+            delete updatePayload.facebookLeadId;
         }
 
+        if (existingWorker?._id && !existingLead.workerId) {
+            updatePayload.workerId = existingWorker._id;
+        }
+
+        const updatedLead = existingLead._id
+            ? await workerleadRepo.updateLead(existingLead._id, updatePayload)
+            : await workerleadRepo.updateLeadByPhone(normalizedPhone, updatePayload);
+
+        if (existingWorker?._id && !existingWorker.workerleadId && (updatedLead?._id || existingLead._id)) {
+            await workerRepository.updateWorker(existingWorker._id, {
+                workerleadId: updatedLead?._id || existingLead._id,
+            });
+        }
+
+        await workerOnboardingHistoryService.recordLeadReapplied({
+            existingLead,
+            updatedLead,
+            existingWorker,
+            workingCity: leadCity,
+        });
+
+        return updatedLead;
     }
+
+    // Scenario B: Candidate exists in Worker only (no prior WorkerLead) -> create linked lead & link worker
+    if (existingWorker) {
+        let assignedStaff = existingWorker.ashindstaff || null;
+        let newlyAssigned = false;
+
+        if (!assignedStaff) {
+            const candidateStaff = await findAvailableStaffByCity(leadCity);
+            if (hasAssignedStaff(candidateStaff)) {
+                assignedStaff = candidateStaff;
+                newlyAssigned = true;
+            }
+        }
+
+        const createdLinkedLead = await workerleadRepo.createLead({
+            ...normalizedLeadData,
+            workerId: existingWorker._id,
+            againAplied: true,
+            applyHightory: [{ againAplied: true, againApplieadAt: new Date() }],
+            ...(hasAssignedStaff(assignedStaff)
+                ? { assignedStaff, assignedStaffAt: new Date(), activeRole: "staff" }
+                : {}),
+        });
+
+        if (newlyAssigned) {
+            await leadcounterRepo.incrementCounter("staff");
+        }
+
+        const workerLinkPatch = {
+            ...(createdLinkedLead?._id ? { workerleadId: createdLinkedLead._id } : {}),
+            ...(hasAssignedStaff(assignedStaff) && !existingWorker.ashindstaff
+                ? { ashindstaff: assignedStaff }
+                : {}),
+        };
+        if (Object.keys(workerLinkPatch).length > 0) {
+            await workerRepository.updateWorker(existingWorker._id, workerLinkPatch);
+        }
+
+        await workerOnboardingHistoryService.recordLeadCreatedAndAssignment({
+            lead: createdLinkedLead,
+            source: normalizedLeadData.source,
+            workingCity: leadCity,
+            assignedStaffId: hasAssignedStaff(assignedStaff) ? assignedStaff : null,
+            activeRole: "staff",
+            remark: "Lead created for existing worker",
+        });
+
+        return createdLinkedLead;
+    }
+
+    // Scenario C: Brand-new candidate -> assign staff by working/current city (with round-robin fallback)
+    // Previous global round-robin assignment (preserved for reference):
+    // const assignedStaff = await findnextAvailableStaff();
+    const assignedStaff = await findAvailableStaffByCity(leadCity);
+    const assignedStaffAt = new Date();
+
+    if (!hasAssignedStaff(assignedStaff)) {
+        const createdUnassignedLead = await workerleadRepo.createLead(normalizedLeadData);
+        await workerOnboardingHistoryService.recordLeadCreatedAndAssignment({
+            lead: createdUnassignedLead,
+            source: normalizedLeadData.source,
+            workingCity: leadCity,
+        });
+        return createdUnassignedLead;
+    }
+
+    const createdLead = await workerleadRepo.createLead({
+        ...normalizedLeadData,
+        assignedStaff,
+        assignedStaffAt,
+        activeRole: "staff",
+    });
+    await leadcounterRepo.incrementCounter("staff");
+    await workerOnboardingHistoryService.recordLeadCreatedAndAssignment({
+        lead: createdLead,
+        source: normalizedLeadData.source,
+        workingCity: leadCity,
+        assignedStaffId: assignedStaff,
+        activeRole: "staff",
+    });
+    return createdLead;
 };
 
 const getAllLeads = async (search, page = 1, limit = 10, status, callStatus, assignedStaff) => {
@@ -114,25 +225,197 @@ const getLeadById = async (id) => {
     return await workerleadRepo.getLeadById(id);
 };
 
+const dispatchWorkerAppLinkAndTrack = async ({
+    lead,
+    worker = null,
+    applinkOverride = "",
+    actorId = null,
+    actorRole = undefined,
+    isRetry = false,
+} = {}) => {
+    if (!lead) {
+        return {
+            lead,
+            whatsapp: { sent: false, mode: "skipped", messageId: null, error: "Lead not found" },
+        };
+    }
+
+    const leadObjectId = workerOnboardingHistoryService.extractObjectId(lead);
+    const rawPhone = lead.phone;
+    const targetName = lead.name || "Partner";
+    const appLink =
+        applinkOverride ||
+        lead.applink ||
+        "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner";
+
+    let sendResult;
+    try {
+        console.log(`[WhatsApp] Triggering Ready-To-Work app link for ${targetName} (${rawPhone}) with link: ${appLink}`);
+        sendResult = await sendWorkerAppLinkWhatsapp(rawPhone, targetName, appLink);
+    } catch (err) {
+        sendResult = { sent: false, mode: "failed", error: err.message || "WhatsApp send error" };
+    }
+
+    const isSent =
+        sendResult?.sent === true ||
+        (sendResult !== null &&
+            sendResult !== undefined &&
+            sendResult?.sent !== false &&
+            (Boolean(sendResult?.messages?.[0]?.id) || sendResult === true));
+
+    const messageId = sendResult?.messageId || sendResult?.messages?.[0]?.id || "";
+    const mode = sendResult?.mode || (isSent ? "whatsapp" : "failed");
+    const errorMsg = isSent ? "" : (sendResult?.error || "WhatsApp delivery failed");
+
+    const whatsappPatch = {
+        whatsappStatus: isSent ? "SENT" : "FAILED",
+        whatsappLastError: errorMsg,
+        ...(isSent ? { whatsappSentAt: new Date(), whatsappMessageId: messageId } : {}),
+        ...(isRetry ? { whatsappRetryCount: (Number(lead.whatsappRetryCount) || 0) + 1 } : {}),
+    };
+
+    const updatedLead = leadObjectId
+        ? await workerleadRepo.updateLead(leadObjectId, whatsappPatch)
+        : lead;
+
+    await workerOnboardingHistoryService.recordWhatsappAppLinkResult({
+        lead: updatedLead || lead,
+        worker,
+        sent: isSent,
+        mode,
+        messageId,
+        error: errorMsg,
+        actorId,
+        actorRole,
+        isRetry,
+    });
+
+    return {
+        lead: updatedLead || lead,
+        whatsapp: {
+            sent: isSent,
+            mode,
+            messageId: messageId || null,
+            error: errorMsg || null,
+        },
+    };
+};
+
+const handleReadyToWorkSideEffects = async ({
+    previousLead,
+    updatedLead,
+    applinkOverride = "",
+    actorId = null,
+    actorRole = undefined,
+} = {}) => {
+    const leadDoc = updatedLead || previousLead;
+    if (!leadDoc) return updatedLead;
+
+    const rawPhone = leadDoc.phone || previousLead?.phone;
+    const targetPhone = normalizePhoneLast10(rawPhone);
+    const targetName = leadDoc.name || previousLead?.name || "Partner";
+    const actorObjectId = workerOnboardingHistoryService.extractObjectId(actorId);
+    let createdWorker = null;
+    let finalLead = updatedLead;
+
+    if (targetPhone.length === 10) {
+        const leadObjectId =
+            workerOnboardingHistoryService.extractObjectId(leadDoc) ||
+            workerOnboardingHistoryService.extractObjectId(previousLead);
+        const assignedStaffId =
+            workerOnboardingHistoryService.extractObjectId(leadDoc.assignedStaff) ||
+            workerOnboardingHistoryService.extractObjectId(previousLead?.assignedStaff);
+        const rawPosition = leadDoc.applyForPosition || previousLead?.applyForPosition;
+        const applyingFor = rawPosition === "OTHER" ? "OTHERS" : (rawPosition || "OTHERS");
+        const workingCity = leadDoc.workingCity || previousLead?.workingCity || "";
+        const rawGender = leadDoc.gender || previousLead?.gender;
+
+        const workerData = {
+            name: targetName,
+            phone: targetPhone,
+            sourceOfRecruitment: "BYWORKERLEAD",
+            city: leadDoc.currentCity || previousLead?.currentCity || workingCity || "",
+            prefer_city: workingCity ? [workingCity] : [],
+            experience: (Number(leadDoc.experienceYears ?? previousLead?.experienceYears) || 0) * 12,
+            applyingFor,
+            ...(rawGender ? { gender: String(rawGender).toLowerCase() } : {}),
+            ...(actorObjectId || assignedStaffId ? { createdBy: actorObjectId || assignedStaffId } : {}),
+            ...(assignedStaffId ? { ashindstaff: assignedStaffId } : {}),
+            ...(leadObjectId ? { workerleadId: leadObjectId } : {}),
+            fullWorkerApproved: false,
+        };
+
+        const workerResult = await workerService.createPartialProfileFromLead(workerData);
+        createdWorker = workerResult?.worker || workerResult;
+        const createdWorkerId = workerOnboardingHistoryService.extractObjectId(createdWorker);
+
+        if (createdWorkerId && leadObjectId) {
+            const existingLinkedWorkerId = workerOnboardingHistoryService.extractObjectId(leadDoc.workerId);
+            if (!existingLinkedWorkerId || String(existingLinkedWorkerId) !== String(createdWorkerId)) {
+                finalLead = await workerleadRepo.updateLead(leadObjectId, { workerId: createdWorkerId });
+            }
+
+            await workerOnboardingHistoryService.linkWorkerToLead(leadObjectId, createdWorkerId);
+
+            if (!workerResult?.alreadyExists) {
+                await workerOnboardingHistoryService.recordWorkerCreated({
+                    lead: finalLead || leadDoc,
+                    worker: createdWorker,
+                    actorId: actorObjectId,
+                    actorRole,
+                });
+            }
+        }
+    }
+
+    if (rawPhone) {
+        const tracked = await dispatchWorkerAppLinkAndTrack({
+            lead: finalLead || leadDoc,
+            worker: createdWorker,
+            applinkOverride,
+            actorId: actorObjectId,
+            actorRole,
+            isRetry: false,
+        });
+        finalLead = tracked.lead || finalLead;
+    }
+
+    return finalLead;
+};
+
 const updateLead = async (id, leadData) => {
     const isleadExist = await workerleadRepo.getLeadById(id);
     if (!isleadExist) {
         throw new Error("No record found for this ID");
     }
 
-    const updatedLead = await workerleadRepo.updateLead(id, leadData);
+    let updatedLead = await workerleadRepo.updateLead(id, leadData);
 
-    // If status updated to READY_TO_WORK, send WhatsApp app link
+    const prevStaffId = workerOnboardingHistoryService.extractObjectId(isleadExist.assignedStaff);
+    const nextStaffId = leadData.assignedStaff !== undefined
+        ? workerOnboardingHistoryService.extractObjectId(leadData.assignedStaff)
+        : prevStaffId;
+    const staffReassigned = leadData.assignedStaff !== undefined &&
+        String(nextStaffId || "") !== String(prevStaffId || "");
+
+    if (staffReassigned || (leadData.status !== undefined && leadData.status !== isleadExist.status) || (leadData.callStatus !== undefined && leadData.callStatus !== isleadExist.callStatus)) {
+        await workerOnboardingHistoryService.recordLeadTransition({
+            previousLead: isleadExist,
+            updatedLead,
+            newStatus: leadData.status,
+            callStatus: leadData.callStatus,
+            remark: leadData.remark,
+            isReassigned: staffReassigned && leadData.status === undefined,
+        });
+    }
+
+    // If status updated to READY_TO_WORK, send WhatsApp app link and create initial Worker profile
     if (leadData.status === "READY_TO_WORK" && isleadExist.status !== "READY_TO_WORK") {
-        const targetPhone = updatedLead?.phone || isleadExist.phone;
-        const targetName = updatedLead?.name || isleadExist.name || "Partner";
-        const appLink = updatedLead?.applink || isleadExist.applink || "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner";
-
-        if (targetPhone) {
-            sendWorkerAppLinkWhatsapp(targetPhone, targetName, appLink).catch((err) => {
-                console.error("[WhatsApp] Error sending app link on updateLead:", err.message);
-            });
-        }
+        updatedLead = await handleReadyToWorkSideEffects({
+            previousLead: isleadExist,
+            updatedLead,
+            applinkOverride: leadData.applink,
+        });
     }
 
     return updatedLead;
@@ -162,8 +445,8 @@ const updateWorkerStatus = async (id, data = {}, user = null) => {
             // Ownership check: Non-admins can only update leads assigned to them
             const controlRole = workerLeadControlByRole[normalizedRole];
             const callerIdStr = (user.id || user._id)?.toString();
-            console.log("callerIdStr ", callerIdStr, "isleadExist ", isleadExist[controlRole]?.toString(), "controlRole", controlRole);
-            if (controlRole && callerIdStr && isleadExist[controlRole]?.toString() !== callerIdStr) {
+            const ownerIdStr = (isleadExist[controlRole]?._id || isleadExist[controlRole])?.toString();
+            if (controlRole && callerIdStr && ownerIdStr !== callerIdStr) {
                 throw new Error("You are not authorized to update this lead as it is not assigned to you");
             }
         }
@@ -316,20 +599,29 @@ const updateWorkerStatus = async (id, data = {}, user = null) => {
         }
     }
 
-    const updatedLead = await workerleadRepo.updateLead(id, updatePayload);
+    let updatedLead = await workerleadRepo.updateLead(id, updatePayload);
 
-    // 6. If status is READY_TO_WORK, send app link to worker's WhatsApp
+    if (data.status !== undefined || data.callStatus !== undefined) {
+        await workerOnboardingHistoryService.recordLeadTransition({
+            previousLead: isleadExist,
+            updatedLead,
+            newStatus: updatePayload.status,
+            callStatus: updatePayload.callStatus,
+            actorId: user ? (user.id || user._id) : null,
+            actorRole: user?.role,
+            remark: updatePayload.remark,
+        });
+    }
+
+    // 6. If status is READY_TO_WORK, send app link & create initial Worker profile
     if (updatePayload.status === "READY_TO_WORK") {
-        const targetPhone = updatedLead?.phone || isleadExist.phone;
-        const targetName = updatedLead?.name || isleadExist.name || "Partner";
-        const appLink = updatePayload.applink || updatedLead?.applink || isleadExist.applink || "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner";
-
-        if (targetPhone) {
-            console.log(`[WhatsApp] Triggering Ready-To-Work app link for ${targetName} (${targetPhone}) with link: ${appLink}`);
-            sendWorkerAppLinkWhatsapp(targetPhone, targetName, appLink).catch((err) => {
-                console.error("[WhatsApp] Error sending Ready-to-Work app link:", err.message);
-            });
-        }
+        updatedLead = await handleReadyToWorkSideEffects({
+            previousLead: isleadExist,
+            updatedLead,
+            applinkOverride: updatePayload.applink,
+            actorId: user ? (user.id || user._id) : null,
+            actorRole: user?.role,
+        });
     }
 
     // 7. If status is SCHEDULED and callStatus is CONNECT, trigger schedule call notification
@@ -435,6 +727,14 @@ const schedulecall = async (id, scheduletime, assignedHr, remark, scheduledBy) =
     const updateLead = await workerleadRepo.updateLead(id, updatePayload);
 
     if (updateLead) {
+        await workerOnboardingHistoryService.recordCallScheduled({
+            previousLead: isleadExist,
+            updatedLead: updateLead,
+            scheduledBy,
+            scheduleTime: validatedDate,
+            remark,
+        });
+
         // Trigger Call Scheduled notification via utility
         triggerScheduleCallNotification(updateLead, scheduletime).catch((err) => {
             console.error("[WhatsApp] Error sending Call Scheduled WhatsApp message:", err.message);
@@ -567,8 +867,8 @@ const updateleadStatusbyAdminRole = async (data) => {
     // Ownership check: Non-admins can only update leads assigned to them
     if (normalizedRole !== "admin") {
         const controlRole = workerLeadControlByRole[normalizedRole];
-        if (controlRole && isleadExist[controlRole]?._id?.toString() !== adminObjectId.toString()) {
-            console.log("controlRole", controlRole, "isleadExist", isleadExist[controlRole]?._id?.toString(), "adminObjectId", adminObjectId.toString());
+        const ownerIdStr = (isleadExist[controlRole]?._id || isleadExist[controlRole])?.toString();
+        if (controlRole && ownerIdStr !== adminObjectId.toString()) {
             throw new Error("You are not authorized to update this lead as it is not assigned to you");
         }
     }
@@ -650,20 +950,27 @@ const updateleadStatusbyAdminRole = async (data) => {
         }
     ];
 
-    const updateLead = await workerleadRepo.updateLead(leadId, updatePayload);
+    let updateLead = await workerleadRepo.updateLead(leadId, updatePayload);
 
-    // If status is READY_TO_WORK, send app link to worker's WhatsApp
+    await workerOnboardingHistoryService.recordLeadTransition({
+        previousLead: isleadExist,
+        updatedLead: updateLead,
+        newStatus: statustoupdate,
+        callStatus: updatePayload.callStatus,
+        actorId: adminObjectId,
+        actorRole: normalizedRole,
+        remark: updatePayload.remark,
+    });
+
+    // If status is READY_TO_WORK, send app link & create initial Worker profile
     if (statustoupdate === "READY_TO_WORK") {
-        const targetPhone = updateLead?.phone || isleadExist.phone;
-        const targetName = updateLead?.name || isleadExist.name || "Partner";
-        const appLink = data.applink || updateLead?.applink || isleadExist.applink || "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner";
-
-        if (targetPhone) {
-            console.log(`[WhatsApp] Triggering Ready-To-Work app link for ${targetName} (${targetPhone}) with link: ${appLink}`);
-            sendWorkerAppLinkWhatsapp(targetPhone, targetName, appLink).catch((err) => {
-                console.error("[WhatsApp] Error sending Ready-to-Work app link:", err.message);
-            });
-        }
+        updateLead = await handleReadyToWorkSideEffects({
+            previousLead: isleadExist,
+            updatedLead: updateLead,
+            applinkOverride: data.applink,
+            actorId: adminObjectId,
+            actorRole: normalizedRole,
+        });
     }
 
     // If status is SCHEDULED and callStatus is CONNECT, trigger schedule call notification
@@ -956,6 +1263,45 @@ const importLeadsFromXls = async (filePath, options = {}) => {
     });
 };
 
+const retryWorkerAppLinkWhatsapp = async (leadId, user = null, applinkOverride = "") => {
+    if (!leadId || !Types.ObjectId.isValid(leadId)) {
+        throw new Error("Valid Lead ID is required");
+    }
+
+    const lead = await workerleadRepo.getLeadById(leadId);
+    if (!lead) {
+        throw new Error("No record found for this ID");
+    }
+
+    const eligibleStatuses = new Set([
+        "READY_TO_WORK",
+        "AppDownLoad&SignIn",
+        "videoCallRequested",
+        "videoCallCompleted",
+        "verified",
+    ]);
+    if (!eligibleStatuses.has(lead.status)) {
+        throw new Error(`Lead must be READY_TO_WORK before sending Partner App link (current: ${lead.status})`);
+    }
+
+    return await dispatchWorkerAppLinkAndTrack({
+        lead,
+        applinkOverride,
+        actorId: user ? (user.id || user._id) : null,
+        actorRole: user?.role,
+        isRetry: true,
+    });
+};
+
+const getLeadOnboardingHistory = async (leadId) => {
+    if (!leadId || !Types.ObjectId.isValid(leadId)) {
+        throw new Error("Valid Lead ID is required");
+    }
+    const lead = await workerleadRepo.getLeadById(leadId);
+    const workerId = lead?.workerId || null;
+    return await workerOnboardingHistoryService.getLeadTimeline(leadId, workerId);
+};
+
 module.exports = {
     sendOtp,
     verifyOtp,
@@ -971,5 +1317,7 @@ module.exports = {
     getleadbyAdminRole,
     updateleadStatusbyAdminRole,
     getleadCountByTheirRoleAndId,
-    getLeadsByStatusAndAdmin
+    getLeadsByStatusAndAdmin,
+    getLeadOnboardingHistory,
+    retryWorkerAppLinkWhatsapp
 };

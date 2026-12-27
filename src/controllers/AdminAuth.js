@@ -17,13 +17,13 @@ const AdminLogin = async (req, res) => {
     try {
         console.log("[AUTH LOGIN] Request received", {
             phone: req.body?.phone ? req.body.phone.slice(-4) : 'unknown',  // Log last 4 digits only
-            hasOtp: !!req.body?.otp,
+            hasPassword: !!req.body?.password,
             timestamp: new Date().toISOString()
         });
 
-        // If OTP provided -> verify and login
-        if (req.body && req.body.phone && req.body.otp) {
-            const { accessToken, refreshToken } = await AdminLoginService.verifyOtp(req.body.phone, req.body.otp);
+        // If phone and password provided -> verify password and login
+        if (req.body && req.body.phone && req.body.password) {
+            const { accessToken, refreshToken } = await AdminLoginService.verifyOtp(req.body.phone, req.body.password);
             const options = getCookieOptions();
 
             res.cookie("refreshToken", refreshToken, {
@@ -43,7 +43,7 @@ const AdminLogin = async (req, res) => {
                 maxAge: 45 * 60 * 1000 // 45 minutes (matches adminToken)
             });
 
-            console.log("[AUTH LOGIN] OTP verification successful", {
+            console.log("[AUTH LOGIN] Password verification successful", {
                 phone: req.body.phone.slice(-4),
                 tokenExpiryAccess: new Date(Date.now() + 45 * 60 * 1000),
                 tokenExpiryRefresh: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),

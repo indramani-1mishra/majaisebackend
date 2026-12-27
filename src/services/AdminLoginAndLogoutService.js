@@ -3,7 +3,7 @@ const adminRepository = require("../repository/adminrepository");
 const { JWT_SECRET, REFRESH_SECRET } = require("../config/serverConfig");
 const { generateSecureOtp, hashOtp: hashOtpUtil, verifyOtp: verifyOtpUtil } = require("../utils/jenratesixdigitOtp");
 const sendOtpThroughWhatsapp = require("../utils/sendOtpThroughWhatsapp");
-
+const bcrypt = require("bcrypt");
 
 
 const AdminLogout = async (adminId) => {
@@ -118,9 +118,9 @@ const requestforOtp = async (phone) => {
     };
 };
 
-const verifyOtp = async (phone, otp) => {
-    if (!phone || !otp) {
-        throw new Error("Phone number and OTP are required");
+const verifyOtp = async (phone, password) => {
+    if (!phone || !password) {
+        throw new Error("Phone number and PASSWORD are required");
     }
 
     const admin = await adminRepository.findAdminByPhone(phone, true);
@@ -139,10 +139,13 @@ const verifyOtp = async (phone, otp) => {
         throw new Error(`Account locked due to failed attempts. Try again in ${minutesLeft} minutes`);
     }
 
-    // Verify OTP hash
-    const isOtpValid = await verifyOtpUtil(otp, admin.otp);
+    if (!admin.password) {
+        throw new Error("Password is not set for this account. Contact administrator.");
+    }
 
-    if (!isOtpValid) {
+    // Verify password hash
+    const isPasswordValid = await bcrypt.compare(password, admin.password);
+    if (!isPasswordValid) {
         // Increment failed attempts
         const newAttempts = (admin.loginAttempts || 0) + 1;
         const MAX_ATTEMPTS = 5;
@@ -161,25 +164,18 @@ const verifyOtp = async (phone, otp) => {
                 loginAttempts: newAttempts
             });
             const attemptsLeft = MAX_ATTEMPTS - newAttempts;
-            throw new Error(`Invalid OTP. ${attemptsLeft} attempts remaining.`);
+            throw new Error(`Invalid password. ${attemptsLeft} attempts remaining.`);
         }
     }
 
-    // Check OTP expiry
-    if (new Date() > admin.otpExpires) {
-        throw new Error("OTP has expired");
-    }
-
-    // Clear OTP fields and reset login attempts on successful verification
+    // Clear lock and reset login attempts on successful verification
     await adminRepository.updateAdmin(admin._id, {
-        otp: null,
-        otpExpires: null,
         lastLogin: new Date(),
         loginAttempts: 0,        // Reset attempts on success
         lockUntil: null          // Clear lock
     });
 
-    // Generate access token after successful OTP verification
+    // Generate access token after successful password verification
     const accessToken = jwt.sign(
         { id: admin._id, role: admin.role, name: admin.name },
         JWT_SECRET,
@@ -199,8 +195,8 @@ const verifyOtp = async (phone, otp) => {
         refreshToken,
 
     };
-};
 
+}
 const getmyprofile = async (adminId) => {
     try {
         const admin = await adminRepository.getAdminById(adminId);

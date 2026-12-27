@@ -15,8 +15,9 @@ const sendWorkerAppLinkWhatsapp = async (
 ) => {
     try {
         if (!phone) {
-            console.error("[WhatsApp] Phone number is required to send worker app link");
-            return;
+            const error = "Phone number is required to send worker app link";
+            console.error(`[WhatsApp] ${error}`);
+            return { sent: false, mode: "skipped", error };
         }
 
         // Clean phone number to E.164 format without '+'
@@ -24,16 +25,23 @@ const sendWorkerAppLinkWhatsapp = async (
         if (cleanPhone.length === 10) {
             cleanPhone = `91${cleanPhone}`;
         }
+        if (cleanPhone.length < 10) {
+            const error = `Invalid phone number for WhatsApp: ${phone}`;
+            console.error(`[WhatsApp] ${error}`);
+            return { sent: false, mode: "skipped", error };
+        }
 
         const name = workerName || "Partner";
         const link = appLink || "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner";
 
         if (!PHONE_NUMBER_ID || !WHATSAPP_TOKEN) {
-            console.warn("[WhatsApp] WhatsApp credentials missing in server config.");
-            return;
+            const error = "WhatsApp credentials missing in server config";
+            console.warn(`[WhatsApp] ${error}.`);
+            return { sent: false, mode: "skipped", error };
         }
 
         // 1. Attempt to send via Meta WhatsApp Template (single variable {{1}} for name)
+        let templateReason = "";
         try {
             const templatePayload = {
                 messaging_product: "whatsapp",
@@ -70,12 +78,19 @@ const sendWorkerAppLinkWhatsapp = async (
                 }
             );
 
+            const messageId = response.data?.messages?.[0]?.id || null;
             console.log(`[WhatsApp] Worker Ready-To-Work template (${templateName}) sent to ${cleanPhone}:`, response.data);
-            return response.data;
+            return {
+                sent: true,
+                mode: "template",
+                messageId,
+                data: response.data,
+            };
         } catch (templateError) {
+            templateReason = templateError.response?.data?.error?.message || templateError.message;
             console.warn(
                 `[WhatsApp] Template '${templateName}' failed, falling back to direct text message:`,
-                templateError.response?.data?.error?.message || templateError.message
+                templateReason
             );
         }
 
@@ -104,13 +119,25 @@ const sendWorkerAppLinkWhatsapp = async (
             }
         );
 
+        const messageId = textResponse.data?.messages?.[0]?.id || null;
         console.log(`[WhatsApp] Worker Ready-To-Work text message sent to ${cleanPhone}:`, textResponse.data);
-        return textResponse.data;
+        return {
+            sent: true,
+            mode: "text",
+            messageId,
+            data: textResponse.data,
+        };
     } catch (error) {
+        const reason = error.response?.data?.error?.message || error.message || "Unknown WhatsApp delivery error";
         console.error(
             "[WhatsApp] Error sending Worker Ready-To-Work WhatsApp message:",
             error.response ? error.response.data : error.message
         );
+        return {
+            sent: false,
+            mode: "failed",
+            error: reason,
+        };
     }
 };
 

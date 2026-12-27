@@ -94,10 +94,14 @@ const workerLeadSchema = new mongoose.Schema(
                 "call_attempt",
                 "SCHEDULED",
                 "READY_TO_WORK",
-                "verified",
                 "jrLabel",
                 "stafflabel",
                 "NOT_RELEVANT",
+                "AppDownLoad&SignIn",
+                "videoCallRequested",
+                "videoCallCompleted",
+                "verified",
+                "rejected"
             ],
             default: "APPLIED",
             index: true,
@@ -142,6 +146,12 @@ const workerLeadSchema = new mongoose.Schema(
             default: null,
             index: true
         },
+        workerId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Worker",
+            default: null,
+            index: true
+        },
         assignedStaffAt: { type: Date, default: null },
         assignedHrAt: { type: Date, default: null },
         assignedJrStaffAt: { type: Date, default: null },
@@ -162,6 +172,45 @@ const workerLeadSchema = new mongoose.Schema(
             default: "https://play.google.com/store/apps/details?id=com.safehandlifecare.partner",
             trim: true,
         },
+        whatsappStatus: {
+            type: String,
+            enum: ["NOT_SENT", "SENT", "FAILED"],
+            default: "NOT_SENT",
+            index: true,
+        },
+        whatsappMessageId: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+        whatsappSentAt: {
+            type: Date,
+            default: null,
+        },
+        whatsappLastError: {
+            type: String,
+            default: "",
+            trim: true,
+        },
+        whatsappRetryCount: {
+            type: Number,
+            default: 0,
+            min: 0,
+        },
+        againAplied: {
+            type: Boolean,
+            default: false,
+        },
+        applyHightory: [{
+            againAplied: {
+                type: Boolean,
+                default: false,
+            },
+            againApplieadAt: {
+                type: Date,
+                default: Date.now,
+            }
+        }],
 
         statusHistory: [
             {

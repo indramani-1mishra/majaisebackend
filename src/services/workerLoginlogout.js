@@ -4,7 +4,7 @@ const { JWT_SECRET, REFRESH_SECRET } = require("../config/serverConfig");
 const { generateSecureOtp, hashOtp, verifyOtp } = require("../utils/jenratesixdigitOtp");
 const sendOtpThroughWhatsapp = require("../utils/sendOtpThroughWhatsapp");
 const jwt = require("jsonwebtoken");
-
+const workerLeadRepository = require("../repository/workerleadRepo");
 const generateTokens = (worker) => {
     const accessToken = jwt.sign(
         { id: worker._id, role: worker.role || "worker" },
@@ -48,48 +48,50 @@ const sendOtpService = async (phone) => {
 const verifyOtpService = async (phone, otp, fcmToken) => {
     try {
         const worker = await workerRepository.findWorkerByPhone(phone);
-        console.log("Worker:", worker);
+
         if (!worker) {
             throw new Error("Worker not found");
         }
         const workerOtp = worker.otp;
-        console.log("Worker OTP:", workerOtp);
-        console.log("User provided OTP:", otp);
+
         if (!workerOtp) {
             throw new Error("OTP not found");
         }
-        if (worker.phone === "0000000000" && otp === "123456") {
-            await workerRepository.updateWorker(worker._id, {
-                otp: null,
-                otpExpires: null,
-                isPhoneVerified: true,
-                isOnline: true,
-                fcmToken: fcmToken || "",
-            });
-            const { accessToken, refreshToken } = generateTokens(worker);
-            await workerRepository.saveRefreshToken(worker._id, refreshToken);
+        /** if (worker.phone === "0000000000" && otp === "123456") {
+             await workerRepository.updateWorker(worker._id, {
+                 otp: null,
+                 otpExpires: null,
+                 isPhoneVerified: true,
+                 isOnline: true,
+                 fcmToken: fcmToken || "",
+             });
+             const { accessToken, refreshToken } = generateTokens(worker);
+        await workerRepository.saveRefreshToken(worker._id, refreshToken);
 
-            return {
-                worker: {
-                    _id: worker._id,
-                    email: worker.email,
-                    role: worker.role,
-                    name: worker.name,
-                    phone: worker.phone,
-                    isPhoneVerified: true,   // ✅ return updated value directly
-                    test: worker.test,
-                    testMark: worker.testMark,
-                    testResult: worker.testResult,
-                    vcallVerification: worker.vcallVerification,
-                    documentsUpload: worker.documentsUpload,
-                    bankDetails: worker.bankDetails,
-                    fullWorkerApproved: worker.fullWorkerApproved,
-                    workerId: worker.workerId || null
-                },
-                accessToken,
-                refreshToken
-            };
-        }
+        return {
+            worker: {
+                _id: worker._id,
+                email: worker.email,
+                role: worker.role,
+                name: worker.name,
+                phone: worker.phone,
+                isPhoneVerified: true,   // ✅ return updated value directly
+                test: worker.test,
+                testMark: worker.testMark,
+                testResult: worker.testResult,
+                vcallVerification: worker.vcallVerification,
+                documentsUpload: worker.documentsUpload,
+                bankDetails: worker.bankDetails,
+                fullWorkerApproved: worker.fullWorkerApproved,
+                workerId: worker.workerId || null
+            },
+            accessToken,
+            refreshToken
+        };
+    }
+             
+             */
+
         if (worker.otpExpires < Date.now()) {
             throw new Error("OTP expired");
         }
@@ -101,7 +103,7 @@ const verifyOtpService = async (phone, otp, fcmToken) => {
         // check if otp is expired
 
 
-        await workerRepository.updateWorker(worker._id, {
+        const updateWoker = await workerRepository.updateWorker(worker._id, {
             otp: null,
             otpExpires: null,
             isPhoneVerified: true,
@@ -111,7 +113,11 @@ const verifyOtpService = async (phone, otp, fcmToken) => {
 
         const { accessToken, refreshToken } = generateTokens(worker);
         await workerRepository.saveRefreshToken(worker._id, refreshToken);
+        const workerlead = await workerLeadRepository.getLeadByPhone(updateWoker.phone || phone);
 
+        if (workerlead && workerlead.status === "READY_TO_WORK") {
+            //  const
+        }
         return {
             worker: {
                 _id: worker._id,

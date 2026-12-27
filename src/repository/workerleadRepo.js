@@ -1,6 +1,7 @@
 const { workerLeaControlDate, SHOW_LEAD_ROLE_PERMISSIONS } = require("../config/workerleadpermisson");
 const WorkerLead = require("../modals/workerlead");
 const mongoose = require("mongoose");
+const { getPhoneLookupCandidates } = require("../utils/phoneHelper");
 require("../modals/adminModal");
 
 const createLead = async (lead) => {
@@ -77,13 +78,21 @@ const deleteLead = async (id) => {
 };
 
 const getLeadByPhone = async (phone) => {
-    return await WorkerLead.findOne({ phone });
+    const candidates = getPhoneLookupCandidates(phone);
+    if (candidates.length === 0) return null;
+    return await WorkerLead.findOne({ phone: { $in: candidates } });
 };
 const getLeadByFacebookLeadId = async (facebookLeadId) => {
     return await WorkerLead.findOne({ facebookLeadId });
 };
 const updateLeadByPhone = async (phone, lead) => {
-    return await WorkerLead.findOneAndUpdate({ phone }, lead, { returnDocument: 'after' }).populate("assignedHr", "name");
+    const candidates = getPhoneLookupCandidates(phone);
+    if (candidates.length === 0) return null;
+    return await WorkerLead.findOneAndUpdate(
+        { phone: { $in: candidates } },
+        lead,
+        { returnDocument: 'after' }
+    ).populate("assignedHr", "name");
 };
 
 

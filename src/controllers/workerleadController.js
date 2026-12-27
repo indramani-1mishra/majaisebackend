@@ -370,6 +370,45 @@ const getLeadsByStatusAndAdmin = async (req, res) => {
     }
 };
 
+const getLeadOnboardingHistory = async (req, res) => {
+    try {
+        const leadId = req.params.leadId || req.params.id || req.query.leadId;
+        const history = await workerleadService.getLeadOnboardingHistory(leadId);
+        return res.status(200).json({
+            success: true,
+            data: history,
+            message: "Onboarding history fetched successfully"
+        });
+    } catch (error) {
+        return res.status(400).json({
+            success: false,
+            error: error.message
+        });
+    }
+};
+
+const retryWorkerAppLinkWhatsapp = async (req, res) => {
+    try {
+        const leadId = req.params.id || req.params.leadId || req.body?.leadId;
+        const applinkOverride = req.body?.applink || "";
+        const result = await workerleadService.retryWorkerAppLinkWhatsapp(leadId, req.user, applinkOverride);
+
+        return res.status(200).json({
+            success: true,
+            data: result.lead,
+            whatsapp: result.whatsapp,
+            message: result.whatsapp?.sent
+                ? "Partner App WhatsApp message sent successfully"
+                : `WhatsApp send failed: ${result.whatsapp?.error || "Unknown error"}`
+        });
+    } catch (error) {
+        return res.status(400).json({
+            success: false,
+            error: error.message
+        });
+    }
+};
+
 module.exports = {
     sendOtp,
     verifyOtp,
@@ -386,5 +425,7 @@ module.exports = {
     getWorkerLeadsbyRole,
     updateleadStatusbyAdminRole,
     getleadCountByTheirRoleAndId,
-    getLeadsByStatusAndAdmin
+    getLeadsByStatusAndAdmin,
+    getLeadOnboardingHistory,
+    retryWorkerAppLinkWhatsapp
 };

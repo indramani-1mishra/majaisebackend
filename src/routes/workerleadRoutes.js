@@ -35,8 +35,12 @@ router.get("/scheduled", authMiddleware, workerleadController.getScheduledLeads)
 router.get("/getall", authMiddleware, isPermission("workerLead", "view"), workerleadController.getAllLeads);
 router.get("/", authMiddleware, isPermission("workerLead", "view"), workerleadController.getAllLeads);
 
+router.get("/history/:leadId", authMiddleware, isPermission("workerLead", "view"), workerleadController.getLeadOnboardingHistory);
 router.get("/get/:id", authMiddleware, isPermission("workerLead", "view"), workerleadController.getLeadById);
 router.get("/:id", authMiddleware, isPermission("workerLead", "view"), workerleadController.getLeadById);
+
+router.post("/:id/retry-whatsapp", authMiddleware, isPermission("workerLead", "update"), workerleadController.retryWorkerAppLinkWhatsapp);
+router.post("/retry-whatsapp/:id", authMiddleware, isPermission("workerLead", "update"), workerleadController.retryWorkerAppLinkWhatsapp);
 
 router.put("/schedule/:id", authMiddleware, isPermission("workerLead", "update"), workerleadController.scheduleCall);
 router.patch("/schedule/:id", authMiddleware, isPermission("workerLead", "update"), workerleadController.scheduleCall);

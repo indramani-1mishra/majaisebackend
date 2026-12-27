@@ -23,6 +23,7 @@ const isAllowedOrigin = (origin) => {
         cleanOrigin === 'https://www.safehandlifecare.com' ||
         cleanOrigin === 'http://localhost:3000' ||
         cleanOrigin === 'http://127.0.0.1:3000' ||
+        cleanOrigin === 'http://192.168.1.26:3000' ||
         cleanOrigin.endsWith('.safehandlifecare.com') ||
         cleanOrigin.endsWith('.vercel.app') ||
         cleanOrigin.includes('ccavenue.com') ||

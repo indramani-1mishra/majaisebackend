@@ -9,6 +9,7 @@ const JobCard = require("../modals/jobcartModel");
 const getdate = require("../utils/getCurrentDate");
 const jobcartRepository = require("../repository/jobcartRepository");
 const { convertAddressToCordinate } = require("../utils/convertAdresstoCordinate");
+const { normalizePhoneLast10 } = require("../utils/phoneHelper");
 
 // Auto-generate coordinates from worker address
 const autoGeocodeAddress = async (parts) => {
@@ -505,6 +506,59 @@ const getWorkersPendingApproval = async () => {
     return await workerRepository.findWorkerPendingHasToApprove();
 };
 
+const createPartialProfileFromLead = async (data = {}) => {
+    try {
+        const normalizedPhone = normalizePhoneLast10(data?.phone);
+        if (!normalizedPhone || normalizedPhone.length !== 10) {
+            throw new Error(`Valid 10-digit phone number is required (${data?.phone || ""})`);
+        }
+
+        const sourceOfRecruitment = data?.sourceOfRecruitment || data?.sourseofRecrutment;
+        if (sourceOfRecruitment !== "BYWORKERLEAD") {
+            throw new Error(`Invalid sourceOfRecruitment: ${sourceOfRecruitment}`);
+        }
+
+        const existingWorker = await workerRepository.findWorkerByPhone(normalizedPhone);
+        if (existingWorker) {
+            const linkPatch = {};
+            if (!existingWorker.workerleadId && data.workerleadId) {
+                linkPatch.workerleadId = data.workerleadId;
+            }
+            if (!existingWorker.ashindstaff && data.ashindstaff) {
+                linkPatch.ashindstaff = data.ashindstaff;
+            }
+
+            const linkedWorker = Object.keys(linkPatch).length > 0
+                ? await workerRepository.updateWorker(existingWorker._id, linkPatch)
+                : existingWorker;
+
+            return {
+                success: true,
+                alreadyExists: true,
+                worker: linkedWorker || existingWorker
+            };
+        }
+
+        const { sourseofRecrutment: _legacySource, ...rest } = data;
+        const workerPayload = {
+            ...rest,
+            phone: normalizedPhone,
+            sourceOfRecruitment: "BYWORKERLEAD",
+            fullWorkerApproved: false,
+            workerId: null
+        };
+
+        const createdWorker = await workerRepository.createWorker(workerPayload);
+        return {
+            success: true,
+            alreadyExists: false,
+            worker: createdWorker
+        };
+    } catch (error) {
+        throw new Error(error.message || "Error while creating initial worker profile");
+    }
+};
+
 module.exports = {
     createWorker,
     updateWorker,
@@ -522,5 +576,6 @@ module.exports = {
     submitWorkerTest,
     updateBankDetails,
     uploadDocuments,
-    getWorkersPendingApproval
+    getWorkersPendingApproval,
+    createPartialProfileFromLead
 };

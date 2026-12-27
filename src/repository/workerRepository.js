@@ -2,6 +2,7 @@ const Worker = require("../modals/workerModel");
 const Service = require("../modals/serviceModel");
 const Skill = require("../modals/skillModel");
 const Admin = require("../modals/adminModal");
+const { getPhoneLookupCandidates } = require("../utils/phoneHelper");
 
 
 
@@ -17,7 +18,9 @@ const findWorkerByEmail = async (email) => {
 };
 
 const findWorkerByPhone = async (phone) => {
-    return await Worker.findOne({ phone });
+    const candidates = getPhoneLookupCandidates(phone);
+    if (candidates.length === 0) return null;
+    return await Worker.findOne({ phone: { $in: candidates } });
 };
 
 const findWorkerById = async (id) => {
