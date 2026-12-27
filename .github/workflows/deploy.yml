@@ -32,6 +32,31 @@ jobs:
             ${{ secrets.DOCKERHUB_USERNAME }}/maajaisibackend:${{ github.sha }}
             ${{ secrets.DOCKERHUB_USERNAME }}/maajaisibackend:latest
 
+      - name: Prepare EC2 folders (fix mistaken default.conf dir)
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          script: |
+            set -e
+            mkdir -p ~/maajaisibackend/nginx
+            if [ -d ~/maajaisibackend/nginx/default.conf ]; then
+              echo "Removing auto-created directory ~/maajaisibackend/nginx/default.conf"
+              sudo rm -rf ~/maajaisibackend/nginx/default.conf
+            fi
+
+      - name: Upload docker-compose.yml and nginx/default.conf
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          source: "docker-compose.yml,nginx/default.conf"
+          target: "maajaisibackend"
+
       - name: Deploy on EC2 via SSH
         uses: appleboy/ssh-action@v1.0.3
         env:
@@ -47,11 +72,17 @@ jobs:
             set -e
             cd ~/maajaisibackend
 
+            # Verify nginx/default.conf is a real file before starting Compose
+            test -f nginx/default.conf
+
             # Pull the newly pushed Docker image
             docker compose pull
 
             # Restart containers cleanly with the new image tag
             docker compose up -d --remove-orphans
+
+            # Show container status
+            docker compose ps
 
             # Clean up old dangling images to save disk space
             docker image prune -f
