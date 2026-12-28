@@ -19,7 +19,7 @@ const isAllowedOrigin = (origin) => {
     if (!origin) return true;
     const cleanOrigin = origin.toLowerCase().trim();
     if (
-        cleanOrigin === 'https://maajaisehealthcare.vercel.app' ||
+        cleanOrigin === 'https://maajaisehealthcare-bxa6.vercel.app' ||
         cleanOrigin === 'http://localhost:3000' ||
         cleanOrigin === 'http://127.0.0.1:3000' ||
         cleanOrigin === 'http://192.168.1.26:3000' ||
