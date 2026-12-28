@@ -39,7 +39,9 @@ const verifyOtpController = async (req, res) => {
         res.status(200).json({
             success: true,
             message: "Authentication successful",
-            data: client
+            data: client,
+            accessToken,
+            refreshToken
         });
     } catch (error) {
         res.status(400).json({ success: false, message: error.message });
@@ -80,7 +82,7 @@ const resendOtpController = async (req, res) => {
 
 const logoutController = async (req, res) => {
     try {
-        const refreshToken = req.cookies.clientRefreshToken;
+        const refreshToken = req.cookies?.clientRefreshToken || req.body?.refreshToken;
         if (refreshToken) {
             const jwt = require("jsonwebtoken");
             const { REFRESH_SECRET } = require("../config/serverConfig");
@@ -102,7 +104,7 @@ const logoutController = async (req, res) => {
 
 const refreshTokenController = async (req, res) => {
     try {
-        const oldRefreshToken = req.cookies.clientRefreshToken;
+        const oldRefreshToken = req.cookies?.clientRefreshToken || req.body?.refreshToken;
         if (!oldRefreshToken) {
             throw new Error("Refresh token missing");
         }
@@ -112,7 +114,12 @@ const refreshTokenController = async (req, res) => {
         res.cookie("clientAccessToken", accessToken, getCookieOptions(15 * 60 * 1000));
         res.cookie("clientRefreshToken", refreshToken, getCookieOptions(7 * 24 * 60 * 60 * 1000));
 
-        res.status(200).json({ success: true, message: "Token refreshed" });
+        res.status(200).json({
+            success: true,
+            message: "Token refreshed",
+            accessToken,
+            refreshToken
+        });
     } catch (error) {
         res.status(401).json({ success: false, message: error.message });
     }

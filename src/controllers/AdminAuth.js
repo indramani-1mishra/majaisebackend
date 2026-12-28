@@ -8,7 +8,7 @@ const isProduction = NODE_ENV === "production";
 const getCookieOptions = () => ({
     httpOnly: true,
     secure: isProduction,
-    sameSite: "lax",
+    sameSite: "none",
     path: "/",
     // Allow access in non-secure contexts during development
 });

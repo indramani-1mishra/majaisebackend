@@ -19,14 +19,10 @@ const isAllowedOrigin = (origin) => {
     if (!origin) return true;
     const cleanOrigin = origin.toLowerCase().trim();
     if (
-        cleanOrigin === 'https://safehandlifecare.com' ||
-        cleanOrigin === 'https://www.safehandlifecare.com' ||
+        cleanOrigin === 'https://maajaisehealthcare.vercel.app' ||
         cleanOrigin === 'http://localhost:3000' ||
         cleanOrigin === 'http://127.0.0.1:3000' ||
         cleanOrigin === 'http://192.168.1.26:3000' ||
-        cleanOrigin.endsWith('.safehandlifecare.com') ||
-        cleanOrigin.endsWith('.vercel.app') ||
-        cleanOrigin.includes('ccavenue.com') ||
         cleanOrigin.includes('kotak.com')
     ) {
         return true;

@@ -1,5 +1,6 @@
 const adminRepository = require("../repository/adminrepository");
 const jwt = require("jsonwebtoken");
+const bcrypt = require("bcrypt");
 const { JWT_SECRET } = require("../config/serverConfig");
 const {
     createAdminPermissionRepository,
@@ -80,6 +81,10 @@ const createAdminService = async (data) => {
         throw new Error("Role is required");
     }
 
+    if (!data.password || String(data.password).trim().length < 6) {
+        throw new Error("Password is required (minimum 6 characters)");
+    }
+
 
     // Phone Validation
     if (!/^\d{10}$/.test(data.phone)) {
@@ -102,12 +107,12 @@ const createAdminService = async (data) => {
     }
 
 
-    const payload = { ...data };
+    const payload = { ...data, password: String(data.password).trim() };
     if (payload.managing_City !== undefined) {
         payload.managing_City = normalizeManagingCities(payload.managing_City) || [];
     }
 
-    // Create Admin
+    // Create Admin (password is hashed automatically by adminModal pre('save') hook)
     const admin =
         await adminRepository.createAdmin(payload);
 
@@ -124,8 +129,9 @@ const createAdminService = async (data) => {
         });
     }
 
-
-    return admin;
+    const adminSafe = admin.toObject ? admin.toObject() : { ...admin };
+    delete adminSafe.password;
+    return adminSafe;
 };
 
 const approveAdminService = async (id, adminId) => {
@@ -160,13 +166,22 @@ const updateAdminService = async (id, data) => {
     }
 
     const payload = { ...data };
+    if (payload.password && String(payload.password).trim()) {
+        if (String(payload.password).trim().length < 6) {
+            throw new Error("Password must be at least 6 characters");
+        }
+        payload.password = await bcrypt.hash(String(payload.password).trim(), 10);
+    } else {
+        delete payload.password;
+    }
     if (payload.managing_City !== undefined) {
         payload.managing_City = normalizeManagingCities(payload.managing_City) || [];
     }
 
     const updateData = await adminRepository.updateAdmin(id, payload);
-
-    return updateData;
+    const safeUpdate = updateData?.toObject ? updateData.toObject() : { ...updateData };
+    delete safeUpdate.password;
+    return safeUpdate;
 
 };
 
@@ -183,6 +198,7 @@ const getAllAdminsService = async (query) => {
     });
 
     adminsPlain.forEach(admin => {
+        delete admin.password;
         admin.permissions = permissionsMap[admin._id.toString()] || [];
     });
 
@@ -195,6 +211,7 @@ const getAdminByIdService = async (id) => {
         throw new Error("Admin not found");
     }
     const adminObj = admin.toObject();
+    delete adminObj.password;
     const permission = await getAdminPermissionByAdminIdRepository(id);
     adminObj.permissions = permission ? permission.permissions : [];
     return adminObj;

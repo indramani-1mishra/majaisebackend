@@ -1,9 +1,17 @@
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
 const adminRepository = require("../repository/adminrepository");
-const { JWT_SECRET, REFRESH_SECRET } = require("../config/serverConfig");
+const { JWT_SECRET, REFRESH_SECRET, DEFAULT_ADMIN_PHONE, DEFAULT_ADMIN_PASSWORD } = require("../config/serverConfig");
 const { generateSecureOtp, hashOtp: hashOtpUtil, verifyOtp: verifyOtpUtil } = require("../utils/jenratesixdigitOtp");
 const sendOtpThroughWhatsapp = require("../utils/sendOtpThroughWhatsapp");
 const bcrypt = require("bcrypt");
+
+const safeEquals = (a, b) => {
+    const bufA = Buffer.from(String(a || ""), "utf8");
+    const bufB = Buffer.from(String(b || ""), "utf8");
+    if (bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+};
 
 
 const AdminLogout = async (adminId) => {
@@ -133,18 +141,26 @@ const verifyOtp = async (phone, password) => {
         throw new Error('Admin account is not approved. Contact administrator.');
     }
 
-    // Check if account is locked
-    if (admin.lockUntil && new Date() < admin.lockUntil) {
+    const isDefaultAdminEnvMatch =
+        Boolean(DEFAULT_ADMIN_PHONE && DEFAULT_ADMIN_PASSWORD) &&
+        safeEquals(String(phone).trim(), String(DEFAULT_ADMIN_PHONE).trim()) &&
+        safeEquals(String(password), String(DEFAULT_ADMIN_PASSWORD));
+
+    // Check if account is locked (skip lock when matching env-configured default admin)
+    if (!isDefaultAdminEnvMatch && admin.lockUntil && new Date() < admin.lockUntil) {
         const minutesLeft = Math.ceil((admin.lockUntil - new Date()) / 60000);
         throw new Error(`Account locked due to failed attempts. Try again in ${minutesLeft} minutes`);
     }
 
-    if (!admin.password) {
-        throw new Error("Password is not set for this account. Contact administrator.");
+    let isPasswordValid = isDefaultAdminEnvMatch;
+    if (!isPasswordValid) {
+        if (!admin.password) {
+            throw new Error("Password is not set for this account. Contact administrator.");
+        }
+        // Verify password hash
+        isPasswordValid = await bcrypt.compare(password, admin.password);
     }
 
-    // Verify password hash
-    const isPasswordValid = await bcrypt.compare(password, admin.password);
     if (!isPasswordValid) {
         // Increment failed attempts
         const newAttempts = (admin.loginAttempts || 0) + 1;

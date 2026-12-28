@@ -173,9 +173,10 @@ const addProductToCartController = async (req, res) => {
 const updateProductCartItemController = async (req, res) => {
     try {
         const userId = req.user.id || req.user._id;
-        const { itemId, quantity } = req.body;
+        const itemId = req.params.itemId || req.body.itemId;
+        const { quantity } = req.body;
 
-        if (!itemId || !quantity) {
+        if (!itemId || quantity === undefined || quantity === null) {
             return res.status(400).json({ success: false, message: "itemId and quantity are required" });
         }
 
