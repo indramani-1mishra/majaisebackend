@@ -1,6 +1,6 @@
 /**
  * Rental Equipment Tax Invoice Template
- * Executive print-ready HTML invoice for Safehand Lifecare
+ * Executive print-ready HTML invoice for MaajaisiCare
  */
 
 const { resolveOrderGstContext, splitGstAmount } = require("./gstStateHelper");
@@ -66,7 +66,7 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
             : (gstType ? gstType === "CGST_SGST" : undefined),
     });
     const effectiveIsSameState = resolvedGstCtx.isSameState;
-    const effectiveCompanyGstin = companyGstin || resolvedGstCtx.companyGstin || "09ABTCS3294F1ZP";
+    const effectiveCompanyGstin = companyGstin || resolvedGstCtx.companyGstin || process.env.COMPANY_GSTIN || "Pending Update";
     const effectivePlaceState = placeOfSupplyState || resolvedGstCtx.placeOfSupplyState;
     const effectivePlaceCode = placeOfSupplyStateCode || resolvedGstCtx.placeOfSupplyStateCode;
     const effectiveCompanyStateCode = companyStateCode || resolvedGstCtx.companyStateCode;
@@ -492,13 +492,13 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
         <!-- HEADER -->
         <div class="header">
             <div>
-                <div class="company-logo">SafeHand Lifecare</div>
+                <div class="company-logo">MaajaisiCare</div>
                 <div class="company-tagline">Services at your doorstep</div>
                 <div class="company-meta">
-                    <strong>Safehand Lifecare Private Limited</strong><br>
-                    A-1609 Tower 4, NX One, Greater Noida West, UP 201318<br>
-                    Phone: 0120-6580106 &nbsp;|&nbsp; Email: Account@safehandlifecare.com<br>
-                    GSTIN: ${effectiveCompanyGstin} (State: ${effectiveCompanyStateCode}) &nbsp;|&nbsp; Web: www.safehandlifecare.com
+                    <strong>MaajaisiCare</strong><br>
+                    B-26 Satyawati Colony, Ashok Vihar Phase 3, Near Laxmibai College, New Delhi - 110052<br>
+                    Phone: +91 93104 47686 &nbsp;|&nbsp; Email: support@majaisicare.com<br>
+                    GSTIN: ${effectiveCompanyGstin} (State: ${effectiveCompanyStateCode}) &nbsp;|&nbsp; Web: www.majaisicare.com
                 </div>
             </div>
             <div class="invoice-badge-block">
@@ -558,13 +558,13 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
         <div class="calculation-section">
             <div class="bank-details-box">
                 <div class="bank-title">Bank Transfer Details (For Online / Balance Payment)</div>
-                <div class="bank-row"><strong>Account Name:</strong> Safehand Lifecare Private Limited</div>
-                <div class="bank-row"><strong>Bank Name:</strong> Kotak Mahindra Bank</div>
-                <div class="bank-row"><strong>Account No:</strong> 4054784947</div>
-                <div class="bank-row"><strong>IFSC Code:</strong> KKBK0005032</div>
-                <div class="bank-row"><strong>Branch:</strong> Noida Sector 6</div>
+                <div class="bank-row"><strong>Account Name:</strong> MaajaisiCare</div>
+                <div class="bank-row"><strong>Bank Name:</strong> ${process.env.COMPANY_BANK_NAME || "Shared on confirmation"}</div>
+                <div class="bank-row"><strong>Account No:</strong> ${process.env.COMPANY_BANK_ACCOUNT || "Shared on confirmation"}</div>
+                <div class="bank-row"><strong>IFSC Code:</strong> ${process.env.COMPANY_BANK_IFSC || "Shared on confirmation"}</div>
+                <div class="bank-row"><strong>Branch:</strong> ${process.env.COMPANY_BANK_BRANCH || "New Delhi"}</div>
                 <div class="bank-row" style="margin-top: 6px;">
-                    <span class="upi-badge">UPI: safehandlifecare@kotak</span>
+                    <span class="upi-badge">UPI: ${process.env.COMPANY_UPI_ID || "Shared on confirmation"}</span>
                 </div>
             </div>
 
@@ -614,7 +614,7 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
             <div class="notes-title">Important Terms &amp; Declarations:</div>
             1. This document serves as an official Tax Invoice &amp; Payment Receipt issued under the GST Act for Medical Equipment Rental Services (SAC 997312).<br>
             2. Outstanding rental dues (if any) must be cleared prior to handover or on the scheduled billing dates.<br>
-            3. Safehand Lifecare delivers prompt healthcare equipment and services directly at your doorstep.<br>
+            3. MaajaisiCare delivers prompt healthcare equipment and services directly at your doorstep.<br>
             4. This is a computer-generated tax document and does not require a physical signature for digital transactions.
         </div>
 
@@ -628,7 +628,7 @@ const generateRentalInvoiceTemplate = (invoiceData = {}) => {
                 <div class="digital-seal-box">
                     [ Digitally Verified &amp; Sealed ]
                 </div>
-                <div class="sig-line">Safehand Lifecare Pvt. Ltd.</div>
+                <div class="sig-line">MaajaisiCare</div>
             </div>
         </div>
     </div>

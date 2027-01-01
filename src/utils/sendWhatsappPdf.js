@@ -1,117 +1,49 @@
-const axios = require("axios");
-const { WHATSAPP_TOKEN, PHONE_NUMBER_ID } = require("../config/serverConfig");
-const { messaging } = require("firebase-admin");
+const { sendEmailFallback } = require("./sendEmailFallback");
 
-const cleanPhoneNumber = (phone) => {
-    if (!phone) return "";
-    let clean = phone.toString().replace(/\D/g, "");
-    if (clean.length === 10) {
-        clean = `91${clean}`;
-    }
-    return clean;
+const sendWhatsappPdf = async (phoneNumber, pdfUrl, filename = "job_card.pdf", caption = "", email = null) => {
+  // [WHATSAPP DISABLED - using email for now]
+  /*
+  const axios = require("axios");
+  const { WHATSAPP_TOKEN, PHONE_NUMBER_ID } = require("../config/serverConfig");
+  await axios.post(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, { type: "document", document: { link: pdfUrl, filename, caption } }, ...);
+  */
+
+  return await sendEmailFallback({
+    to: email,
+    subject: `MaajaisiCare Document — ${filename}`,
+    heading: "Your Document Is Ready",
+    metaLabel: "Document Delivery",
+    phone: phoneNumber,
+    bodyLines: [caption || "Please find your MaajaisiCare PDF document attached or available via the link below."],
+    attachmentUrl: pdfUrl,
+    attachmentFilename: filename,
+    linkUrl: pdfUrl,
+    linkLabel: "View / Download PDF",
+  });
 };
 
-const sendWhatsappPdf = async (phoneNumber, pdfUrl, filename = "job_card.pdf", caption = "") => {
-    const cleanPhone = cleanPhoneNumber(phoneNumber);
-    if (!cleanPhone) {
-        throw new Error("Invalid phone number provided for WhatsApp PDF send.");
-    }
+const sendJobPostNotification = async (phoneNumber, data = {}, email = null) => {
+  // [WHATSAPP DISABLED - using email for now]
+  /*
+  const axios = require("axios");
+  const { WHATSAPP_TOKEN, PHONE_NUMBER_ID } = require("../config/serverConfig");
+  await axios.post(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, payload, ...);
+  */
 
-    try {
-        const response = await axios.post(
-            `https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`,
-            {
-                messaging_product: "whatsapp",
-                to: cleanPhone,
-                type: "document",
-                document: {
-                    link: pdfUrl,
-                    filename: filename,
-                    caption: caption
-                },
-            },
-            {
-                headers: {
-                    Authorization: `Bearer ${WHATSAPP_TOKEN}`,
-                    "Content-Type": "application/json",
-                },
-            }
-        );
-        console.log("WhatsApp PDF sent successfully:", response.data);
-        return response.data;
-    } catch (error) {
-        console.error("Failed to send WhatsApp PDF:", error.response?.data || error.message);
-        throw error;
-    }
+  const { caption, workername, imageurl } = data || {};
+  return await sendEmailFallback({
+    to: email,
+    subject: `MaajaisiCare New Job Alert — ${workername || "Staff"}`,
+    heading: `Hello ${workername || "Care Partner"}`,
+    metaLabel: "Job Notification",
+    phone: phoneNumber,
+    bodyLines: [caption || "A new care job opportunity is available on MaajaisiCare."],
+    linkUrl: imageurl || "",
+    linkLabel: "View Job Poster",
+  });
 };
-
-const sendJobPostNotification = async (phoneNumber, data) => {
-    try {
-        const cleanPhone = cleanPhoneNumber(phoneNumber);
-        const { caption, workername, imageurl } = data;
-        const payload = {
-            messaging_product: "whatsapp",
-            to: cleanPhone,
-            type: 'template',
-            template: {
-                name: "jobpostmessage",
-                language: {
-                    code: "en"
-                },
-                components: [
-                    {
-                        type: "header",
-                        parameters: [
-                            {
-                                type: "image",
-                                image: {
-                                    link: imageurl
-                                }
-                            }
-
-                        ]
-                    },
-                    {
-                        type: "body",
-                        parameters: [
-                            {
-                                type: "text",
-                                text: workername
-                            },
-                            {
-                                type: "text",
-                                text: caption
-                            }
-                        ]
-                    },
-
-                ]
-            }
-
-        }
-
-        const response = await axios.post(
-            `https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`,
-            payload,
-            {
-                headers: {
-                    Authorization: `Bearer ${WHATSAPP_TOKEN}`,
-                    "Content-Type": "application/json",
-                },
-            }
-        );
-        console.log("WhatsApp Notification sent successfully:", response.data);
-        return response.data;
-
-    } catch (error) {
-        console.log("error in send job notification in whatsapp" + error);
-        throw error;
-    }
-}
-
-
 
 module.exports = {
-    sendWhatsappPdf,
-    sendJobPostNotification
+  sendWhatsappPdf,
+  sendJobPostNotification,
 };

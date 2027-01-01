@@ -331,7 +331,7 @@ const generateAdminPdfTemplate = (jobcart, worker, mode = 'assignment') => {
                 </tbody>
             </table>
 
-            ${netRevenue ? `<div class="profit-box"><div style="font-size: 10px; opacity: 0.8">Net Revenue for SafeHand</div><div style="font-size: 20px; font-weight: 900">${netRevenue}</div></div>` : ''}
+            ${netRevenue ? `<div class="profit-box"><div style="font-size: 10px; opacity: 0.8">Net Revenue for MaajaisiCare</div><div style="font-size: 20px; font-weight: 900">${netRevenue}</div></div>` : ''}
         </div>
     </body>
     </html>

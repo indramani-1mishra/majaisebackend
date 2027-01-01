@@ -1,91 +1,37 @@
-const axios = require("axios");
-const { PHONE_NUMBER_ID, WHATSAPP_TOKEN } = require("../config/serverConfig");
+const { sendEmailFallback } = require("./sendEmailFallback");
 
 const sendInvoiceOnWhatsapp = async (
-    phone,
-    url,
-    filename,
-    recipientName,
-    service,
-    templatename = "purchase_receipt_1"
+  phone,
+  url,
+  filename,
+  recipientName,
+  service,
+  templatename = "purchase_receipt_1",
+  email = null
 ) => {
+  // [WHATSAPP DISABLED - using email for now]
+  /*
+  const axios = require("axios");
+  const { PHONE_NUMBER_ID, WHATSAPP_TOKEN } = require("../config/serverConfig");
+  await axios.post(`https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`, payload, ...);
+  */
 
-    if (!phone) {
-        console.warn("No phone number provided");
-        return;
-    }
-
-    const payload = {
-        messaging_product: "whatsapp",
-        to: `91${phone}`,
-        type: "template",
-
-        template: {
-            name: templatename,
-
-            language: {
-                code: "en_US",
-            },
-
-            components: [
-                {
-                    type: "header",
-
-                    parameters: [
-                        {
-                            type: "document",
-
-                            document: {
-                                link: url,
-                                filename: filename || "invoice.pdf"
-                            }
-                        }
-                    ]
-                },
-
-                {
-                    type: "body",
-
-                    parameters: [
-                        {
-                            type: "text",
-                            text: recipientName || "Customer"
-                        },
-                        {
-                            type: "text",
-                            text: service || "Healthcare Service"
-                        }
-                    ]
-                }
-            ]
-        }
-    };
-
-    try {
-
-        const response = await axios.post(
-            `https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`,
-            payload,
-            {
-                headers: {
-                    Authorization: `Bearer ${WHATSAPP_TOKEN}`,
-                    "Content-Type": "application/json"
-                }
-            }
-        );
-
-        // console.log("WhatsApp PDF sent successfully");
-        // console.log(response.data);
-
-    } catch (error) {
-
-        console.error(
-            "Error sending WhatsApp PDF:",
-            error.response?.data || error.message
-        );
-    }
+  return await sendEmailFallback({
+    to: email,
+    subject: `MaajaisiCare Invoice — ${service || "Healthcare Service"}`,
+    heading: `Thank you, ${recipientName || "Customer"}!`,
+    metaLabel: "Invoice / Receipt",
+    phone,
+    bodyLines: [
+      `Please find your MaajaisiCare invoice for <strong>${service || "Healthcare Service"}</strong> attached below.`,
+    ],
+    attachmentUrl: url,
+    attachmentFilename: filename || "invoice.pdf",
+    linkUrl: url,
+    linkLabel: "Download Invoice PDF",
+  });
 };
 
 module.exports = {
-    sendInvoiceOnWhatsapp
+  sendInvoiceOnWhatsapp,
 };

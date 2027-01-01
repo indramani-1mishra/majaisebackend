@@ -85,7 +85,7 @@ const generateWorkerPdfTemplate = (jobcart, worker, client) => {
 <body>
     <div class="container">
         <div class="header">
-            <h1>SafeHand</h1>
+            <h1>MaajaisiCare</h1>
             <p>Your Trusted Healthcare Partner</p>
         </div>
 
@@ -175,7 +175,7 @@ const generateWorkerPdfTemplate = (jobcart, worker, client) => {
 
         <div class="footer">
             <p>This is an automatically generated job card</p>
-            <p>Please contact SafeHand support for any queries</p>
+            <p>Please contact MaajaisiCare support for any queries</p>
         </div>
     </div>
 </body>

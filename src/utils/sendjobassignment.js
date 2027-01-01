@@ -1,96 +1,41 @@
-const axios = require("axios");
-const { PHONE_NUMBER_ID, WHATSAPP_TOKEN } = require("../config/serverConfig");
+const { sendEmailFallback } = require("./sendEmailFallback");
 
 const sendPdfonwhatsapp = async (
-    phone,
-    pdfurl,
-    name,
-    servicename,
-    filename = "job_assignment.pdf",
-    templatename
+  phone,
+  pdfurl,
+  name,
+  servicename,
+  filename = "job_assignment.pdf",
+  templatename,
+  email = null
 ) => {
-    try {
+  // [WHATSAPP DISABLED - using email for now]
+  /*
+  const axios = require("axios");
+  const { PHONE_NUMBER_ID, WHATSAPP_TOKEN } = require("../config/serverConfig");
+  await axios.post(`https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`, payload, ...);
+  */
 
-        if (!phone || !pdfurl || !templatename) {
-            throw new Error("Missing required fields");
-        }
+  const safeName = String(name || "User").replace(/\n|\t/g, " ").trim();
+  const safeServiceName = String(servicename || "Service").replace(/\n|\t/g, " ").trim();
 
-        // sanitize values
-        const safeName = String(name || "User")
-            .replace(/\n|\t/g, " ")
-            .trim();
-
-        const safeServiceName = String(servicename || "Service")
-            .replace(/\n|\t/g, " ")
-            .trim();
-
-        const url = `https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`;
-
-        const payload = {
-            messaging_product: "whatsapp",
-            to: `91${phone}`,
-            type: "template",
-            template: {
-                name: templatename,
-                language: {
-                    code: "en_US",
-                },
-                components: [
-                    {
-                        type: "header",
-                        parameters: [
-                            {
-                                type: "document",
-                                document: {
-                                    link: pdfurl,
-                                    filename: filename,
-                                },
-                            },
-                        ],
-                    },
-                    {
-                        type: "body",
-                        parameters: templatename === "admin_assignment_pdf" ? [
-                            {
-                                type: "text",
-                                text: safeServiceName,
-                            },
-                        ] : [
-                            {
-                                type: "text",
-                                text: safeName,
-                            },
-                            {
-                                type: "text",
-                                text: safeServiceName,
-                            },
-                        ]
-                    },
-                ],
-            },
-        };
-
-
-        const response = await axios.post(url, payload, {
-            headers: {
-                Authorization: `Bearer ${WHATSAPP_TOKEN}`,
-                "Content-Type": "application/json",
-            },
-        });
-
-        return response.data;
-
-    } catch (error) {
-
-        console.log(
-            "Error sending WhatsApp PDF:",
-            error.response?.data || error.message
-        );
-
-        return null;
-    }
+  return await sendEmailFallback({
+    to: email,
+    subject: `MaajaisiCare Job Assignment — ${safeServiceName}`,
+    heading: `Hello ${safeName}`,
+    metaLabel: templatename || "Job Assignment",
+    phone,
+    bodyLines: [
+      `Your job assignment document for <strong>${safeServiceName}</strong> is ready.`,
+      "Please review the attached PDF for full details.",
+    ],
+    attachmentUrl: pdfurl,
+    attachmentFilename: filename,
+    linkUrl: pdfurl,
+    linkLabel: "View Job Assignment PDF",
+  });
 };
 
 module.exports = {
-    sendPdfonwhatsapp,
+  sendPdfonwhatsapp,
 };

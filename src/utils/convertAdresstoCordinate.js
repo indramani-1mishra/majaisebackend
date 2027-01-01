@@ -23,7 +23,7 @@ const queryGeocodeCandidate = async (query) => {
     try {
         const osmUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(cleanQuery)}&limit=1`;
         const osmResponse = await axios.get(osmUrl, {
-            headers: { "User-Agent": "SafeHand-Healthcare-App/1.0" },
+            headers: { "User-Agent": "MaajaisiCare-Healthcare-App/1.0" },
             timeout: 8000
         });
         if (osmResponse.data && osmResponse.data.length > 0) {
@@ -105,7 +105,7 @@ const convertCordinateToAddress = async (lat, lng) => {
     try {
         const osmUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`;
         const osmResponse = await axios.get(osmUrl, {
-            headers: { "User-Agent": "SafeHand-Healthcare-App/1.0" },
+            headers: { "User-Agent": "MaajaisiCare-Healthcare-App/1.0" },
             timeout: 10000
         });
         if (osmResponse.data && osmResponse.data.display_name) {

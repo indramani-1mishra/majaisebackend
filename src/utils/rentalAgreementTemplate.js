@@ -1,6 +1,6 @@
 /**
  * Rental Agreement Template
- * Executive print-ready 3-Page HTML agreement for Safehand Lifecare
+ * Executive print-ready 3-Page HTML agreement for MaajaisiCare
  * 
  * Page 1: Rental Agreement Details, Schedule of Equipment & Financial Summary
  * Page 2: ANNEXURE: INSTALLATION PHOTOS & KYC VERIFICATION
@@ -447,14 +447,14 @@ const generateRentalAgreementTemplate = (orderData = {}) => {
         <!-- HEADER -->
         <div class="header">
             <div>
-                <div class="company-logo">SafeHand Lifecare</div>
+                <div class="company-logo">MaajaisiCare</div>
                 <div class="company-tagline">Services at your doorstep</div>
             </div>
             <div class="company-meta">
-                <strong>Safehand Lifecare Private Limited</strong><br>
-                A-1609 Tower 4, NX One, Greater Noida West, UP 201318<br>
-                Phone: 0120-6580106 &nbsp;|&nbsp; Email: Account@safehandlifecare.com<br>
-                GSTIN: 09ABTCS3294F1ZP &nbsp;|&nbsp; Web: www.safehandlifecare.com
+                <strong>MaajaisiCare</strong><br>
+                B-26 Satyawati Colony, Ashok Vihar Phase 3, Near Laxmibai College, New Delhi - 110052<br>
+                Phone: +91 93104 47686 &nbsp;|&nbsp; Email: support@majaisicare.com<br>
+                GSTIN: ${process.env.COMPANY_GSTIN || "Pending Update"} &nbsp;|&nbsp; Web: www.majaisicare.com
             </div>
         </div>
 
@@ -488,11 +488,11 @@ const generateRentalAgreementTemplate = (orderData = {}) => {
             <!-- LESSOR -->
             <div class="party-box lessor">
                 <div class="party-title">Party 1: Lessor (Service Provider)</div>
-                <div class="party-row"><strong>Company:</strong> Safehand Lifecare Pvt. Ltd.</div>
-                <div class="party-row"><strong>CIN/GSTIN:</strong> 09ABTCS3294F1ZP</div>
-                <div class="party-row"><strong>Support:</strong> 0120-6580106</div>
-                <div class="party-row"><strong>Email:</strong> support@safehandlifecare.com</div>
-                <div class="party-row"><strong>Address:</strong> Greater Noida West, UP 201318</div>
+                <div class="party-row"><strong>Company:</strong> MaajaisiCare</div>
+                <div class="party-row"><strong>CIN/GSTIN:</strong> ${process.env.COMPANY_GSTIN || "Pending Update"}</div>
+                <div class="party-row"><strong>Support:</strong> +91 93104 47686</div>
+                <div class="party-row"><strong>Email:</strong> support@majaisicare.com</div>
+                <div class="party-row"><strong>Address:</strong> B-26 Satyawati Colony, Ashok Vihar Phase 3, New Delhi - 110052</div>
             </div>
 
             <!-- HIRER -->
@@ -572,7 +572,7 @@ const generateRentalAgreementTemplate = (orderData = {}) => {
         <!-- HEADER -->
         <div class="header">
             <div>
-                <div class="company-logo">SafeHand Lifecare</div>
+                <div class="company-logo">MaajaisiCare</div>
                 <div class="company-tagline">Services at your doorstep</div>
             </div>
             <div class="company-meta">
@@ -612,7 +612,7 @@ const generateRentalAgreementTemplate = (orderData = {}) => {
             <div style="border: 1px dashed #cbd5e1; border-radius: 6px; padding: 24px; text-align: center; background: #f8fafc;">
                 <div style="font-weight: 700; font-size: 11px; color: #0f766e; margin-bottom: 4px;">✓ Equipment Installation &amp; Handover Verified</div>
                 <div style="font-size: 9.5px; color: #64748b; max-width: 520px; margin: 0 auto;">
-                    All listed medical equipment has been inspected, installed, and demonstrated at the client premises by Safehand certified technicians in full operational condition.
+                    All listed medical equipment has been inspected, installed, and demonstrated at the client premises by MaajaisiCare certified technicians in full operational condition.
                 </div>
             </div>
             `}
@@ -666,7 +666,7 @@ const generateRentalAgreementTemplate = (orderData = {}) => {
         <!-- HEADER -->
         <div class="header">
             <div>
-                <div class="company-logo">SafeHand Lifecare</div>
+                <div class="company-logo">MaajaisiCare</div>
                 <div class="company-tagline">Services at your doorstep</div>
             </div>
             <div class="company-meta">
@@ -685,13 +685,13 @@ const generateRentalAgreementTemplate = (orderData = {}) => {
         <div class="terms-section">
             <div class="terms-title">Standard Terms &amp; Conditions of Equipment Rental</div>
             <ol class="terms-list">
-                <li><strong>Title and Ownership:</strong> The rented medical equipment, accessories, and manuals remain the exclusive and absolute property of Safehand Lifecare Private Limited at all times. The Hirer acquires only a temporary, non-transferable right to possess and operate the equipment during the agreed rental period.</li>
+                <li><strong>Title and Ownership:</strong> The rented medical equipment, accessories, and manuals remain the exclusive and absolute property of MaajaisiCare at all times. The Hirer acquires only a temporary, non-transferable right to possess and operate the equipment during the agreed rental period.</li>
                 <li><strong>Acceptance and Working Condition:</strong> The Hirer acknowledges having physically inspected the equipment upon delivery, found it to be in pristine working condition, complete with all specified medical attachments and accessories as documented in Page 2 (Annexure).</li>
                 <li><strong>Safe Operation &amp; Maintenance:</strong> The Hirer agrees to operate the equipment strictly in accordance with manufacturer guidelines, operating manuals, and medical advice. Hirer shall not alter, repair, tamper with, or service the equipment through any unauthorized third party.</li>
                 <li><strong>Security Deposit &amp; Refund Policy:</strong> The refundable security deposit of ${formatCurrency(depositTotal)} will be refunded to the Hirer via original payment source or bank transfer upon return and handover of the equipment, subject to physical inspection and technical diagnostics within 3–5 working days. Any outstanding rental dues, unreturned accessories, or repair expenses will be adjusted from the deposit.</li>
-                <li><strong>Damage, Loss, or Theft Liability:</strong> The Hirer assumes full responsibility for any loss, theft, physical damage, power-surge malfunction, or liquid spillage occurring during the rental tenure. Any required repair or replacement charges as determined by Safehand shall be borne entirely by the Hirer.</li>
-                <li><strong>Rental Extension &amp; Retrieval:</strong> The Hirer must notify Safehand at least 48 hours prior to the expiry of the rental period to request an extension or arrange retrieval. Failure to return the equipment upon tenure completion shall incur standard daily rental charges until physical recovery.</li>
-                <li><strong>Default, Termination &amp; Repossession:</strong> In case of non-payment of rental charges or breach of terms, Safehand Lifecare reserves the unrestricted right to terminate this agreement immediately and safely repossess the equipment from the delivery premises without prior notice.</li>
+                <li><strong>Damage, Loss, or Theft Liability:</strong> The Hirer assumes full responsibility for any loss, theft, physical damage, power-surge malfunction, or liquid spillage occurring during the rental tenure. Any required repair or replacement charges as determined by MaajaisiCare shall be borne entirely by the Hirer.</li>
+                <li><strong>Rental Extension &amp; Retrieval:</strong> The Hirer must notify MaajaisiCare at least 48 hours prior to the expiry of the rental period to request an extension or arrange retrieval. Failure to return the equipment upon tenure completion shall incur standard daily rental charges until physical recovery.</li>
+                <li><strong>Default, Termination &amp; Repossession:</strong> In case of non-payment of rental charges or breach of terms, MaajaisiCare reserves the unrestricted right to terminate this agreement immediately and safely repossess the equipment from the delivery premises without prior notice.</li>
                 <li><strong>Dispute Resolution &amp; Jurisdiction:</strong> All disputes, differences, or legal actions arising from or related to this agreement shall be governed by the laws of India and subject to the exclusive jurisdiction of the competent courts of Gautam Buddha Nagar (Uttar Pradesh), India.</li>
             </ol>
         </div>
@@ -713,7 +713,7 @@ const generateRentalAgreementTemplate = (orderData = {}) => {
                 <div class="digital-seal-box">
                     [ Digitally Verified &amp; Operations Sealed ]
                 </div>
-                <div class="sig-title">Safehand Lifecare Private Limited</div>
+                <div class="sig-title">MaajaisiCare</div>
                 <div class="sig-sub">Authorized Signatory &amp; Company Seal</div>
                 <div class="sig-sub" style="margin-top: 1px;">Date: ${agreementDate}</div>
             </div>
@@ -721,7 +721,7 @@ const generateRentalAgreementTemplate = (orderData = {}) => {
 
         <!-- PAGE 3 FOOTER -->
         <div class="page-footer">
-            <div>Safehand Lifecare Private Limited &nbsp;|&nbsp; Support: 0120-6580106 &nbsp;|&nbsp; Web: www.safehandlifecare.com</div>
+            <div>MaajaisiCare &nbsp;|&nbsp; Support: +91 93104 47686 &nbsp;|&nbsp; Web: www.majaisicare.com</div>
             <div>Page 3 of 3</div>
         </div>
     </div>

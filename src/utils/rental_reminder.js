@@ -1,82 +1,42 @@
-const axios = require("axios");
-const { WHATSAPP_TOKEN, PHONE_NUMBER_ID } = require("../config/serverConfig");
+const { sendEmailFallback } = require("./sendEmailFallback");
 
-function formatPhoneNumber(phone) {
-    if (!phone) return "";
-    let clean = String(phone).replace(/\D/g, "");
+const sendRentalReminder = async (phone, nameOrStatus, statusOrName, email = null) => {
+  if (!phone && !email) {
+    console.warn("[Rental Reminder] Cannot send reminder: phone/email missing.");
+    return;
+  }
 
-    // If phone has 10 digits, prepend 91 (India)
-    if (clean.length === 10) {
-        clean = `91${clean}`;
-    }
+  // Support both signatures: (phone, name, status) and (phone, status, name)
+  let customerName = "Customer";
+  let reminderStatus = "expired";
 
-    return clean;
-}
+  if (nameOrStatus === "expired" || nameOrStatus === "pending payment") {
+    reminderStatus = nameOrStatus;
+    customerName = statusOrName || "Customer";
+  } else {
+    customerName = nameOrStatus || "Customer";
+    reminderStatus = statusOrName || "expired";
+  }
 
-const sendRentalReminder = async (phone, nameOrStatus, statusOrName) => {
-    if (!phone) {
-        console.warn("[WhatsApp] Cannot send rental reminder: phone number is missing.");
-        return;
-    }
+  // [WHATSAPP DISABLED - using email for now]
+  /*
+  const axios = require("axios");
+  const { WHATSAPP_TOKEN, PHONE_NUMBER_ID } = require("../config/serverConfig");
+  await axios.post(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, payload, ...);
+  */
 
-    // Support both signatures: (phone, name, status) and (phone, status, name)
-    let customerName = "Customer";
-    let reminderStatus = "expired";
-
-    if (nameOrStatus === "expired" || nameOrStatus === "pending payment") {
-        reminderStatus = nameOrStatus;
-        customerName = statusOrName || "Customer";
-    } else {
-        customerName = nameOrStatus || "Customer";
-        reminderStatus = statusOrName || "expired";
-    }
-
-    const newphone = formatPhoneNumber(phone);
-    console.log(`[WhatsApp] Sending rental reminder to ${newphone} (${customerName}, status: ${reminderStatus})`);
-
-    const payload = {
-        messaging_product: "whatsapp",
-        to: newphone,
-        type: "template",
-        template: {
-            name: "rental_reminder",
-            language: {
-                code: "en"
-            },
-            components: [
-                {
-                    type: "body",
-                    parameters: [
-                        {
-                            type: "text",
-                            text: customerName
-                        },
-                        {
-                            type: "text",
-                            text: reminderStatus
-                        }
-                    ]
-                }
-            ]
-        }
-    };
-
-    try {
-        const response = await axios.post(
-            `https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`,
-            payload,
-            {
-                headers: {
-                    Authorization: `Bearer ${WHATSAPP_TOKEN}`,
-                    "Content-Type": "application/json"
-                }
-            }
-        );
-        console.log(`[WhatsApp] Rental reminder sent successfully to ${newphone}:`, response.data);
-        return response.data;
-    } catch (error) {
-        console.error(`[WhatsApp] Error sending rental reminder to ${customerName} (${newphone}):`, error.response?.data || error.message);
-    }
+  return await sendEmailFallback({
+    to: email,
+    subject: `MaajaisiCare Rental Reminder — ${reminderStatus}`,
+    heading: `Hello ${customerName}`,
+    metaLabel: "Rental Reminder",
+    phone,
+    bodyLines: [
+      `This is a reminder from <strong>MaajaisiCare</strong> regarding your medical equipment rental.`,
+      `<strong>Status:</strong> ${reminderStatus}`,
+      "Please contact +91 93104 47686 if you need assistance or renewal support.",
+    ],
+  });
 };
 
 module.exports = sendRentalReminder;

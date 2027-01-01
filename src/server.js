@@ -15,30 +15,33 @@ const { NODE_ENV } = require('./config/serverConfig')
 
 
 const app = express();
-const isAllowedOrigin = (origin) => {
-    if (!origin) return true;
-    const cleanOrigin = origin.toLowerCase().trim();
-    if (
-        cleanOrigin === 'https://maajaisehealthcare-bxa6.vercel.app' ||
-        cleanOrigin === 'http://localhost:3000' ||
-        cleanOrigin === 'http://127.0.0.1:3000' ||
-        cleanOrigin === 'http://192.168.1.26:3000' ||
-        cleanOrigin.includes('kotak.com')
-    ) {
-        return true;
-    }
-    return false;
-};
 
-const corsOptions = {
-    origin: "*",
+
+
+const allowedOrigins = [
+    "https://maajaisecare.netlify.app",
+    "http://localhost:5173"
+];
+
+app.use(cors({
+    origin: function (origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, true);
+        } else {
+            callback(new Error("Not allowed by CORS"));
+        }
+    },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin']
-};
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"]
+}));
 
 // Middlewares
-app.use(cors(corsOptions));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Routes
+app.use("/api/cities", cityRoutes);
 app.use(express.json());
 app.use(express.json({ limit: "50mb" }))
 app.use(express.urlencoded({ limit: "50mb", extended: true }))

@@ -28,7 +28,7 @@ const sendMailOnAdmin = async (enqueryData, to = EMAIL_USER_ID, subject = "New E
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>New Enquiry - SafeHand Lifecare</title>
+  <title>New Enquiry - MaajaisiCare</title>
 </head>
 <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7fb;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f7fb; padding: 40px 20px;">
@@ -38,8 +38,8 @@ const sendMailOnAdmin = async (enqueryData, to = EMAIL_USER_ID, subject = "New E
           
           <!-- Header -->
           <tr>
-            <td style="background: linear-gradient(135deg, ${isUrgent ? '#ef4444' : '#10b981'} 0%, ${isUrgent ? '#b91c1c' : '#059669'} 100%); padding: 40px 30px; text-align: center;">
-              <h1 style="margin: 0; color: #ffffff; font-size: 26px; font-weight: 700;">SafeHand Lifecare Pvt Ltd</h1>
+            <td style="background: linear-gradient(135deg, ${isUrgent ? '#E45745' : '#1E1B3A'} 0%, ${isUrgent ? '#b91c1c' : '#2D2954'} 100%); padding: 40px 30px; text-align: center;">
+              <h1 style="margin: 0; color: #ffffff; font-size: 26px; font-weight: 700;">MaajaisiCare</h1>
               <p style="margin: 8px 0 0; color: #ffffff; opacity: 0.9; font-size: 14px;">${enquiryLabel.toUpperCase()}</p>
             </td>
           </tr>
@@ -103,14 +103,14 @@ const sendMailOnAdmin = async (enqueryData, to = EMAIL_USER_ID, subject = "New E
           <!-- Call to Action -->
           <tr>
             <td style="padding: 0 30px 30px; text-align: center;">
-              <a href="tel:${enqueryData.phone}" style="display: inline-block; background-color: #10b981; color: #ffffff; padding: 12px 25px; border-radius: 6px; text-decoration: none; font-weight: 700; font-size: 14px; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2);">📞 CALL CUSTOMER NOW</a>
+              <a href="tel:${enqueryData.phone}" style="display: inline-block; background-color: #E45745; color: #ffffff; padding: 12px 25px; border-radius: 999px; text-decoration: none; font-weight: 700; font-size: 14px; box-shadow: 0 4px 12px rgba(228, 87, 69, 0.28);">📞 CALL CUSTOMER NOW</a>
             </td>
           </tr>
 
           <!-- Footer -->
           <tr>
             <td style="background-color: #f8fafc; padding: 25px 30px; text-align: center; border-top: 1px solid #e2e8f0;">
-              <p style="margin: 0; color: #64748b; font-size: 12px;">SafeHand Lifecare Pvt Ltd. © ${new Date().getFullYear()}</p>
+              <p style="margin: 0; color: #64748b; font-size: 12px;">MaajaisiCare © ${new Date().getFullYear()}</p>
               <p style="margin: 5px 0 0; color: #94a3b8; font-size: 11px;">This is an automated system notification.</p>
             </td>
           </tr>

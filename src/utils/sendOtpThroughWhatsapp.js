@@ -1,68 +1,28 @@
-const axios = require("axios");
-const { WHATSAPP_TOKEN, PHONE_NUMBER_ID } = require("../config/serverConfig");
+const { sendEmailFallback } = require("./sendEmailFallback");
 
-const sendOtpThroughWhatsapp = async (phone, otp) => {
-    // Sanitizing phone number: remove any non-digit characters
-    let cleanPhone = phone.toString().replace(/\D/g, "");
+const sendOtpThroughWhatsapp = async (phone, otp, email = null) => {
+  // [WHATSAPP DISABLED - using email for now]
+  /*
+  const axios = require("axios");
+  const { WHATSAPP_TOKEN, PHONE_NUMBER_ID } = require("../config/serverConfig");
+  let cleanPhone = phone.toString().replace(/\D/g, "");
+  if (cleanPhone.length === 10) cleanPhone = `91${cleanPhone}`;
+  const url = `https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`;
+  ...
+  */
 
-    // If it's a 10-digit number, prepend 91 (India)
-    if (cleanPhone.length === 10) {
-        cleanPhone = `91${cleanPhone}`;
-    }
-
-    const url = `https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`;
-
-    console.log(`[WhatsApp] Attempting to send OTP to: ${cleanPhone} (OTP: ${otp})`);
-
-    try {
-        const payload = {
-            messaging_product: "whatsapp",
-            to: cleanPhone,
-            type: "template",
-            template: {
-                name: "safehandotp",
-                language: {
-                    code: "en_US", // Matches English (US) in your screenshot
-                },
-                components: [
-                    {
-                        type: "body",
-                        parameters: [
-                            {
-                                type: "text",
-                                text: otp,
-                            },
-                        ],
-                    },
-                    {
-                        type: "button",
-                        sub_type: "url",
-                        index: "0",
-                        parameters: [
-                            {
-                                type: "text",
-                                text: otp,
-                            },
-                        ],
-                    },
-                ],
-            },
-        };
-
-        const response = await axios.post(url, payload, {
-            headers: {
-                Authorization: `Bearer ${WHATSAPP_TOKEN}`,
-                "Content-Type": "application/json",
-            },
-        });
-
-        console.log("[WhatsApp] API Success Response:", JSON.stringify(response.data, null, 2));
-        return response.data;
-    } catch (error) {
-        const errorData = error.response ? error.response.data : error.message;
-        console.error("[WhatsApp] API Error Details:", JSON.stringify(errorData, null, 2));
-        throw new Error(`WhatsApp Send Error: ${JSON.stringify(errorData)}`);
-    }
+  return await sendEmailFallback({
+    to: email,
+    subject: "MaajaisiCare — Your Verification OTP",
+    heading: "Your One-Time Password (OTP)",
+    metaLabel: "OTP Verification",
+    phone,
+    otp,
+    bodyLines: [
+      "Use the OTP below to verify your MaajaisiCare account.",
+      "Do not share this code with anyone. It expires shortly.",
+    ],
+  });
 };
 
 module.exports = sendOtpThroughWhatsapp;

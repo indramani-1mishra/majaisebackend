@@ -1,5 +1,5 @@
 const generateServiceInvoiceTemplate = (paymentdetails) => {
-    // GST is 0% because healthcare services provided by Safehand Lifecare are exempt from GST under Indian tax laws.
+    // GST is 0% because healthcare services provided by MaajaisiCare are exempt from GST under Indian tax laws.
     const {
         jobCardId,
         amount,
@@ -29,17 +29,17 @@ const generateServiceInvoiceTemplate = (paymentdetails) => {
     const statusColor = paymentStatus === 'paid' ? '#16a34a' : paymentStatus === 'failed' ? '#dc2626' : '#d97706';
     const statusBg = paymentStatus === 'paid' ? '#dcfce7' : paymentStatus === 'failed' ? '#fee2e2' : '#fef3c7';
 
-    const logoUrl = paymentdetails.logoUrl || 'https://www.safehandlifecare.com/logo.png';
-    const letterheadBgImage = paymentdetails.backgroundImage || 'https://www.safehandlifecare.com/opengraph-image.jpg';
+    const logoUrl = paymentdetails.logoUrl || '';
+    const letterheadBgImage = paymentdetails.backgroundImage || '';
     const letterheadBgStyle = `background-image: url('${logoUrl}'), url('${letterheadBgImage}'); background-size: 38%, cover; background-position: center center, center center; background-repeat: no-repeat, no-repeat;`;
 
     const invoiceNo = invoiceNumber || (jobCardId ? jobCardId.toString().slice(-6).toUpperCase() : 'XXXXXX');
     const invoiceRef = jobCardId ? '#' + jobCardId.toString().slice(-8).toUpperCase() : 'N/A';
     const paymentId = paymentdetails._id ? '#' + paymentdetails._id.toString().slice(-10).toUpperCase() : 'N/A';
-    const comPanyAccountNumber = '4054784947';
-    const comPanyIfsc = 'KKBK0005032';
-    const comPanyBankName = 'Kotak Mahindra Bank';
-    const comPanyBranch = 'Noida Sector 6';
+    const comPanyAccountNumber = process.env.COMPANY_BANK_ACCOUNT || "Shared on confirmation";
+    const comPanyIfsc = process.env.COMPANY_BANK_IFSC || "Shared on confirmation";
+    const comPanyBankName = process.env.COMPANY_BANK_NAME || "Shared on confirmation";
+    const comPanyBranch = process.env.COMPANY_BANK_BRANCH || "New Delhi";
 
     const proofBlock = proofUrl
         ? `<div class="proof-section">&#128206; <strong>Payment Proof:</strong> <a href="${proofUrl}" target="_blank">${proofUrl}</a></div>`
@@ -50,7 +50,7 @@ const generateServiceInvoiceTemplate = (paymentdetails) => {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Invoice - Safehand Lifecare</title>
+    <title>Invoice - MaajaisiCare</title>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
     <style>
         *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
@@ -236,18 +236,18 @@ const generateServiceInvoiceTemplate = (paymentdetails) => {
             <div class="header-wave"></div>
             <div class="header-wave2"></div>
             <div class="company-block">
-                <div class="company-name">Safehand Lifecare Private Limited</div>
+                <div class="company-name">MaajaisiCare</div>
                 <div class="company-sub">Healthcare &middot; Wellness &middot; Trust</div>
                 <div class="company-details">
-                    A-1609 Tower 4, NX One, Greater Noida West, UP 201318<br>
-                    &#128222; 0120-6580106 &nbsp;|&nbsp; &#9993; Account@safehandlifecare.com<br>
-                    &#127760; www.safehandlifecare.com
+                    B-26 Satyawati Colony, Ashok Vihar Phase 3, Near Laxmibai College, New Delhi - 110052<br>
+                    &#128222; +91 93104 47686 &nbsp;|&nbsp; &#9993; support@majaisicare.com<br>
+                    &#127760; www.majaisicare.com
                 </div>
-                <div class="gstin-badge">GSTIN:09ABTCS3294F1ZP&nbsp;|&nbsp; State: 09 &ndash; Uttar Pradesh</div>
+                <div class="gstin-badge">GSTIN:${process.env.COMPANY_GSTIN || "Pending Update"}&nbsp;|&nbsp; State: 09 &ndash; Uttar Pradesh</div>
             </div>
             <div class="invoice-badge">
                 <div class="invoice-tag">Invoice</div>
-                <div class="invoice-num">No. <span>#SHL-${invoiceNo}</span></div>
+                <div class="invoice-num">No. <span>#MC-${invoiceNo}</span></div>
                 <div class="invoice-num" style="margin-top:6px">Date: <span>${formatDate(paymentDate || createdAt)}</span></div>
             </div>
         </div>
@@ -384,10 +384,10 @@ const generateServiceInvoiceTemplate = (paymentdetails) => {
         <!-- FOOTER -->
         <div class="footer-divider"></div>
         <div class="invoice-footer">
-            <div class="footer-brand">Safehand Lifecare Pvt. Ltd.</div>
+            <div class="footer-brand">MaajaisiCare</div>
             <div class="footer-note">
-                Thank you for choosing Safehand Lifecare.<br>
-                Queries: Account@safehandlifecare.com &nbsp;|&nbsp; 0120-6580106
+                Thank you for choosing MaajaisiCare.<br>
+                Queries: support@majaisicare.com &nbsp;|&nbsp; +91 93104 47686
             </div>
         </div>
 
