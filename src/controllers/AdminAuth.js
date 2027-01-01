@@ -148,7 +148,7 @@ const AdminRefreshToken = async (req, res) => {
 
 const AdminLogout = async (req, res) => {
     try {
-        const refreshToken = req.cookies.refreshToken;
+        const refreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
         const options = getCookieOptions();
 
         if (refreshToken) {
